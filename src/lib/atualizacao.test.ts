@@ -34,3 +34,13 @@ test('para de procurar depois da limpeza', () => {
   mudarVisibilidade('visible')
   expect(update).not.toHaveBeenCalled()
 })
+
+// Procurar offline faz o iOS mostrar "Desative o modo avião para acessar dados".
+test('não procura versão nova sem internet', () => {
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  const update = vi.fn().mockResolvedValue(undefined)
+  const parar = observarAtualizacao({ update })
+  mudarVisibilidade('visible')
+  expect(update).not.toHaveBeenCalled()
+  parar()
+})

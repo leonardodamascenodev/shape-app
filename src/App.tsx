@@ -1,8 +1,41 @@
-import { useEffect, useState } from 'react'
+import { domAnimation, LazyMotion, MotionConfig } from 'motion/react'
+import { useEffect, useLayoutEffect, useState, type ComponentType } from 'react'
 import { useRegisterSW } from 'virtual:pwa-register/react'
 import { AvisoAtualizacao } from './components/AvisoAtualizacao'
+import { BarraAbas } from './components/BarraAbas'
+import { TelaCoach } from './features/coach/TelaCoach'
+import { TelaDieta } from './features/dieta/TelaDieta'
+import { TelaHoje } from './features/hoje/TelaHoje'
+import { PortaInstalacao } from './features/instalar/PortaInstalacao'
+import { TelaProgresso } from './features/progresso/TelaProgresso'
+import { TelaTreino } from './features/treino/TelaTreino'
 import { observarAtualizacao } from './lib/atualizacao'
+import { useAba, type Aba } from './lib/rotas'
 import { estaInstalado } from './lib/standalone'
+
+const telas: Record<Aba, ComponentType> = {
+  hoje: TelaHoje,
+  treino: TelaTreino,
+  dieta: TelaDieta,
+  progresso: TelaProgresso,
+  coach: TelaCoach,
+}
+
+function Abas() {
+  const aba = useAba()
+  const Tela = telas[aba]
+  useLayoutEffect(() => {
+    // Com chaves: scrollTo pode devolver uma Promise, e o React a chamaria como limpeza.
+    window.scrollTo(0, 0)
+  }, [aba])
+
+  return (
+    <>
+      <Tela />
+      <BarraAbas ativa={aba} />
+    </>
+  )
+}
 
 export function App() {
   const [registro, setRegistro] = useState<ServiceWorkerRegistration>()
@@ -14,17 +47,15 @@ export function App() {
   useEffect(() => (registro ? observarAtualizacao(registro) : undefined), [registro])
 
   return (
-    <main className="flex min-h-dvh flex-col justify-center px-6 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
-      <h1 className="text-5xl font-bold tracking-tight">Shape</h1>
-      {estaInstalado() ? (
-        <p className="mt-4 text-lg text-neutral-300">Instalado. O app está rodando pelo ícone.</p>
-      ) : (
-        <p className="mt-4 text-lg text-neutral-300">
-          Aberto no navegador. Para instalar no iPhone, abra no Safari, toque em Compartilhar e depois em “Adicionar à
-          Tela de Início”.
-        </p>
-      )}
-      <AvisoAtualizacao visivel={temVersaoNova} aoAtualizar={() => void updateServiceWorker()} />
-    </main>
+    <LazyMotion features={domAnimation} strict>
+      <MotionConfig reducedMotion="user">
+        {/* O relógio do iPhone é sempre branco: precisa de fundo escuro nos dois temas. */}
+        <div aria-hidden className="fixed inset-x-0 top-0 z-30 h-[env(safe-area-inset-top)] bg-black" />
+        <PortaInstalacao instalado={estaInstalado()}>
+          <Abas />
+        </PortaInstalacao>
+        <AvisoAtualizacao visivel={temVersaoNova} aoAtualizar={() => void updateServiceWorker()} />
+      </MotionConfig>
+    </LazyMotion>
   )
 }

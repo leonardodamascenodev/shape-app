@@ -7,8 +7,9 @@ export function observarAtualizacao(
   doc: Document = document,
 ): () => void {
   const procurar = () => {
-    if (doc.visibilityState !== 'visible') return
-    // Sem internet a busca falha; a próxima volta ao app tenta de novo.
+    // Offline, a busca faria o iOS pedir para desativar o modo avião.
+    if (doc.visibilityState !== 'visible' || !navigator.onLine) return
+    // onLine pode errar (Wi-Fi sem internet); a próxima volta ao app tenta de novo.
     registro.update().catch(() => {})
   }
   doc.addEventListener('visibilitychange', procurar)

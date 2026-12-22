@@ -1,7 +1,84 @@
 @import 'tailwindcss';
 
-html {
-  background: #0b0b0c;
-  color: #fff;
-  font-family: -apple-system, 'SF Pro Display', system-ui, sans-serif;
+/* Escuro é o padrão; o claro só entra quando o aparelho pede. */
+:root {
+  color-scheme: dark;
+  --altura-barra: 56px;
+  --fundo: #000;
+  --superficie: #1c1c1e;
+  --elevada: #2c2c2e;
+  --texto: #fff;
+  --texto-2: #a1a1a8;
+  --linha: rgb(255 255 255 / 0.12);
+  --material: rgb(22 22 24 / 0.78);
+  --acento: #fc4c02;
+  --acento-texto: #ff6a2b;
+  --peca-1: #e5e5ea;
+  --peca-2: #636366;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --fundo: #f2f2f7;
+    --superficie: #fff;
+    --elevada: #fff;
+    --texto: #000;
+    --texto-2: #5f5f65;
+    --linha: rgb(0 0 0 / 0.12);
+    --material: rgb(249 249 251 / 0.82);
+    /* #FC4C02 em texto pequeno não tem contraste sobre fundo claro. */
+    --acento-texto: #c23a00;
+    --peca-1: #1c1c1e;
+    --peca-2: #aeaeb2;
+  }
+}
+
+@theme inline {
+  --font-sans: -apple-system, 'SF Pro Display', system-ui, sans-serif;
+  --color-fundo: var(--fundo);
+  --color-superficie: var(--superficie);
+  --color-elevada: var(--elevada);
+  --color-texto: var(--texto);
+  --color-texto-2: var(--texto-2);
+  --color-linha: var(--linha);
+  --color-acento: var(--acento);
+  --color-acento-texto: var(--acento-texto);
+  --color-peca-1: var(--peca-1);
+  --color-peca-2: var(--peca-2);
+}
+
+@layer base {
+  html {
+    background: var(--fundo);
+    color: var(--texto);
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  a,
+  button {
+    touch-action: manipulation;
+    -webkit-touch-callout: none;
+    user-select: none;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--acento-texto);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@utility material {
+  background: var(--material);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
 }
