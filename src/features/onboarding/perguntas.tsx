@@ -1,5 +1,5 @@
-import { Check } from 'lucide-react'
-import type { ComponentType, ReactNode } from 'react'
+import type { ComponentType } from 'react'
+import { Opcao } from '../../components/controles'
 import type { Sinal } from '../../db/tipos'
 import { dataLocal } from '../../lib/datas'
 import type { Objetivo } from '../../lib/metas'
@@ -41,22 +41,6 @@ export const LIMITACOES_TEXTO: Record<Limitacao, string> = {
   joelho: 'Joelho',
   lombar: 'Lombar',
   punho: 'Punho ou cotovelo',
-}
-
-function Opcao({ ativa, aoTocar, children }: { ativa: boolean; aoTocar: () => void; children: ReactNode }) {
-  return (
-    <button
-      type="button"
-      aria-pressed={ativa}
-      onClick={aoTocar}
-      className={`flex min-h-16 w-full items-center gap-4 rounded-2xl bg-superficie px-5 py-3 text-left ring-inset transition-transform active:scale-[0.98] ${
-        ativa ? 'ring-3 ring-acento' : 'ring-1 ring-linha'
-      }`}
-    >
-      <span className="flex-1">{children}</span>
-      <Check aria-hidden size={24} strokeWidth={3} className={ativa ? 'text-acento-texto' : 'invisible'} />
-    </button>
-  )
 }
 
 function Escolha<T extends string | number>(p: {

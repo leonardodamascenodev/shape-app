@@ -12,7 +12,7 @@ function metasDe(perfil: DadosPerfil, pesoKg: number): Metas {
   const { sexo, objetivo, alturaCm, dias, nascimento } = perfil
   const idade = idadeEm(nascimento, dataLocal())
   if (objetivo === 'definir' && !podeDefinir({ idade, alturaCm, pesoKg })) {
-    throw new ErroRegistro('Com esse peso, cortar calorias não é seguro. Troque o objetivo no perfil.')
+    throw new ErroRegistro('Com esses dados, cortar calorias não é seguro. Troque o objetivo antes.')
   }
   return calcularMetas({ sexo, objetivo, idade, alturaCm, pesoKg, diasPorSemana: dias.length })
 }

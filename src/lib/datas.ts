@@ -48,6 +48,14 @@ export function dataPorExtenso(data: DataLocal): string {
     .replace('-feira', '')
 }
 
+/** 150 → "2min30" */
+export function duracao(segundos: number): string {
+  const min = Math.floor(segundos / 60)
+  const s = segundos % 60
+  if (!min) return `${s} s`
+  return s ? `${min}min${doisDigitos(s)}` : `${min} min`
+}
+
 function assinarDia(aoMudar: () => void) {
   let timer: ReturnType<typeof setTimeout>
   const agendar = () => {

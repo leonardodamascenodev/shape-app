@@ -15,11 +15,11 @@ export function TituloGrande({ children }: { children: string }) {
         style={{ opacity: compacto }}
         className="material pointer-events-none fixed inset-x-0 top-0 z-10 border-b border-linha pt-[env(safe-area-inset-top)]"
       >
-        <p className="flex h-11 items-center justify-center text-[17px] font-semibold">{children}</p>
+        <p className="truncate px-16 text-center text-[17px] leading-11 font-semibold">{children}</p>
       </m.div>
       <m.h1
         style={{ opacity: grande, scale: escala }}
-        className="origin-bottom-left pt-11 text-[40px] leading-tight font-bold tracking-tight"
+        className="origin-bottom-left pt-11 pr-12 text-[40px] leading-tight font-bold tracking-tight wrap-break-word"
       >
         {children}
       </m.h1>

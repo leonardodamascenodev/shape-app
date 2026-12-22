@@ -1,3 +1,4 @@
+import { Check } from 'lucide-react'
 import type { ComponentProps, ReactNode } from 'react'
 
 /** Ação principal da tela: no máximo uma por vez. */
@@ -41,4 +42,23 @@ export function Aviso({ children }: { children: ReactNode }) {
 
 export function Cartao({ className = '', ...props }: ComponentProps<'section'>) {
   return <section {...props} className={`rounded-[20px] bg-superficie p-5 ${className}`} />
+}
+
+type PropsOpcao = { ativa: boolean; desativada?: boolean; aoTocar: () => void; children: ReactNode }
+
+export function Opcao({ ativa, desativada, aoTocar, children }: PropsOpcao) {
+  return (
+    <button
+      type="button"
+      aria-pressed={ativa}
+      disabled={desativada}
+      onClick={aoTocar}
+      className={`flex min-h-16 w-full items-center gap-4 rounded-2xl bg-superficie px-5 py-3 text-left ring-inset transition-transform active:scale-[0.98] disabled:opacity-50 ${
+        ativa ? 'ring-3 ring-acento' : 'ring-1 ring-linha'
+      }`}
+    >
+      <span className="flex-1">{children}</span>
+      <Check aria-hidden size={24} strokeWidth={3} className={ativa ? 'text-acento-texto' : 'invisible'} />
+    </button>
+  )
 }

@@ -1,23 +1,49 @@
-import { Peca } from '../../components/Peca'
-import { TelaEmBreve } from '../../components/TelaEmBreve'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { Settings } from 'lucide-react'
+import { Tela } from '../../components/Tela'
+import { banco } from '../../db/banco'
+import { precisaLembrar } from '../../db/backup'
+import type { Perfil } from '../../db/tipos'
+import { dataPorExtenso, useHoje } from '../../lib/datas'
+import { CartaoAgua } from './CartaoAgua'
+import { CartaoMetas } from './CartaoMetas'
+import { CartaoPeso } from './CartaoPeso'
+import { CartaoTreino } from './CartaoTreino'
+import { LembreteBackup } from './LembreteBackup'
 
-const anilhas = [
-  { x: 72, altura: 236, cor: 'fill-acento' },
-  { x: 116, altura: 236, cor: 'fill-acento' },
-  { x: 160, altura: 176, cor: 'fill-peca-1' },
-  { x: 204, altura: 120, cor: 'fill-peca-2' },
-]
+export function TelaHoje({ perfil }: { perfil: Perfil }) {
+  const hoje = useHoje()
+  const dados = useLiveQuery(async () => {
+    const [plano, feitos, peso, agua, config] = await Promise.all([
+      banco.plano.toArray(),
+      banco.treinosFeitos.toArray(),
+      banco.pesos.orderBy('data').last(),
+      banco.agua.get(hoje),
+      banco.config.get('eu'),
+    ])
+    return { dia: hoje, plano: plano.sort((a, b) => a.ordem - b.ordem), feitos, peso, goles: agua?.goles ?? [], config }
+  }, [hoje])
 
-export function TelaHoje() {
   return (
-    <TelaEmBreve titulo="Hoje" frase="Seu treino do dia, as metas de comida e o peso numa tela só.">
-      <rect x="-10" y="143" width="300" height="14" rx="7" className="fill-peca-2" />
-      <rect x="46" y="124" width="18" height="52" rx="6" className="fill-peca-2" />
-      {anilhas.map(({ x, altura, cor }, i) => (
-        <Peca key={x} ordem={i} de={{ x: 140 }}>
-          <rect x={x} y={150 - altura / 2} width="36" height={altura} rx="12" className={cor} />
-        </Peca>
-      ))}
-    </TelaEmBreve>
+    <Tela
+      titulo={`Bora, ${perfil.nome}`}
+      acao={
+        <a href="#/ajustes" aria-label="Ajustes" className="grid size-12 place-items-center text-texto-2">
+          <Settings aria-hidden size={26} />
+        </a>
+      }
+    >
+      <p className="mt-1 text-[17px] text-texto-2 first-letter:uppercase">{dataPorExtenso(hoje)}</p>
+      {/* Na virada do dia, os cards recomeçam com os dados do dia novo. */}
+      {dados && dados.dia === hoje && (
+        <div key={hoje} className="mt-5 space-y-3">
+          <CartaoTreino perfil={perfil} hoje={hoje} plano={dados.plano} feitos={dados.feitos} />
+          {dados.config && precisaLembrar(hoje, perfil, dados.config) && <LembreteBackup />}
+          <CartaoPeso hoje={hoje} ultimo={dados.peso} />
+          <CartaoAgua goles={dados.goles} meta={perfil.metas.aguaMl} />
+          <CartaoMetas metas={perfil.metas} />
+        </div>
+      )}
+    </Tela>
   )
 }

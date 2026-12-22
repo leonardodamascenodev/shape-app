@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useState, type ComponentType } from 'react'
 import { useRegisterSW } from 'virtual:pwa-register/react'
 import { AvisoAtualizacao } from './components/AvisoAtualizacao'
 import { BarraAbas } from './components/BarraAbas'
-import { TelaErro } from './components/TelaErro'
+import { ProtecaoErro, TelaErro } from './components/TelaErro'
 import { banco } from './db/banco'
 import type { Perfil } from './db/tipos'
 import { TelaAjustes } from './features/ajustes/TelaAjustes'
@@ -56,7 +56,13 @@ const usePerfil = () =>
 function Conteudo({ perfil, aoResponder }: { perfil: ReturnType<typeof usePerfil>; aoResponder: (r: boolean) => void }) {
   if (perfil === undefined) return null
   if (perfil === 'erro') return <TelaErro />
-  return perfil ? <Abas perfil={perfil} /> : <Onboarding aoResponder={aoResponder} />
+  return perfil ? (
+    <ProtecaoErro>
+      <Abas perfil={perfil} />
+    </ProtecaoErro>
+  ) : (
+    <Onboarding aoResponder={aoResponder} />
+  )
 }
 
 export function App() {

@@ -1,6 +1,6 @@
 import { act, cleanup, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { dataLocal, dataValida, diaDaSemana, idadeEm, somarDias, useHoje } from './datas'
+import { dataLocal, dataValida, diaDaSemana, duracao, idadeEm, somarDias, useHoje } from './datas'
 
 beforeEach(() => vi.useFakeTimers())
 afterEach(() => {
@@ -51,4 +51,8 @@ test('ao voltar do segundo plano em outro dia, hoje se atualiza', () => {
   vi.setSystemTime(new Date(2026, 0, 8, 7)) // o iOS congela os timers
   act(() => void document.dispatchEvent(new Event('visibilitychange')))
   expect(result.current).toBe('2026-01-08')
+})
+
+test.each([[45, '45 s'], [60, '1 min'], [150, '2min30'], [125, '2min05']])('%i segundos vira "%s"', (s, texto) => {
+  expect(duracao(s)).toBe(texto)
 })
