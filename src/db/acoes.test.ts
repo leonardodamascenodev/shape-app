@@ -1,4 +1,3 @@
-import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import {
   adiarLembrete, apagarTreino, beberAgua, concluirOnboarding, desfazerAgua, ErroRegistro, lancarTreino, marcarFeito,

@@ -34,5 +34,5 @@ export default defineConfig({
       },
     }),
   ],
-  test: { environment: 'jsdom' },
+  test: { environment: 'jsdom', setupFiles: ['src/setup.ts'] },
 })
