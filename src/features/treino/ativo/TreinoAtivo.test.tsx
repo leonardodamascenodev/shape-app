@@ -8,11 +8,14 @@ import { iniciarTreino, mudarSessao, salvarSessao } from '../../../db/sessao'
 import { pessoa } from '../../../db/teste'
 import * as som from '../../../lib/som'
 import { abrirApp, escrever, prepararApp, tocar } from '../../../testes'
+import { EXERCICIOS } from '../exercicios'
 import { aquecer, concluir, encerrar, fazerAgora, registrar } from '../sessao'
 
 prepararApp()
 beforeEach(async () => {
   await concluirOnboarding(pessoa)
+  // Quem já viu os guias: aqui o assunto é o treino. A estreia é testada em ComoFazer.test.tsx.
+  await banco.guias.bulkPut(Object.keys(EXERCICIOS).map((exercicio) => ({ exercicio, visto: true as const })))
 })
 
 const passar = (segundos: number) => vi.setSystemTime(Date.now() + segundos * 1000)
@@ -205,24 +208,6 @@ test('gravação recusada mostra o erro e mantém o painel', async () => {
 
 // ---- Opções ----
 
-test('como fazer avança só com toque, do início à volta', async () => {
-  await iniciarTreino('upper')
-  abrirApp()
-  await tocar('Como fazer: Supino reto com barra')
-  const painel = within(await screen.findByRole('dialog'))
-  painel.getByText('Travas de segurança no lugar')
-  painel.getByText('Quicar a barra no peito')
-  await userEvent.click(painel.getByRole('button', { name: 'Próximo' }))
-  painel.getByText('Leve a barra até o meio do peito.')
-  painel.getByText('2 segundos')
-  await userEvent.click(painel.getByRole('button', { name: 'Próximo' }))
-  painel.getByText('1 segundo')
-  expect(painel.getByRole('button', { name: '3. Suba' }).getAttribute('aria-pressed')).toBe('true')
-  await userEvent.click(painel.getByRole('button', { name: 'Ver do início' }))
-  painel.getByText('Travas de segurança no lugar')
-  expect((await sessao()).itens[0]!.feitas).toHaveLength(0)
-})
-
 test('como fazer também abre pelas opções; sem internet, o vídeo explica em vez de abrir', async () => {
   await iniciarTreino('upper')
   abrirApp()
@@ -233,15 +218,6 @@ test('como fazer também abre pelas opções; sem internet, o vídeo explica em 
   act(() => void window.dispatchEvent(new Event('offline')))
   expect(screen.queryByRole('link', { name: /Ver vídeo/ })).toBeNull()
   screen.getByText(/precisa de internet/)
-})
-
-test('a prancha tem só dois passos', async () => {
-  await iniciarTreino('legs')
-  await mudarSessao((s) => fazerAgora(s, s.itens.findIndex((i) => i.exercicio === 'prancha')))
-  abrirApp()
-  await tocar('Como fazer: Prancha')
-  const passos = within(await screen.findByRole('group', { name: 'Passos' })).getAllByRole('button')
-  expect(passos.map((b) => b.textContent)).toEqual(['1. Início', '2. Segure'])
 })
 
 test('"Não deu" grava o ponto, vira a dica da próxima série e some depois de "Deu"', async () => {

@@ -3,7 +3,7 @@ import { bipe } from '../../../lib/som'
 import { useAgora } from '../../../lib/relogio'
 import { posicao, type Sessao } from '../sessao'
 
-const DURACAO_MS = 6000
+export const DURACAO_MS = 6000
 /** Mais atrasado que isso, a tela estava apagada: quem conta é o "acabou há". */
 const ATRASO_MAXIMO_MS = 1500
 

@@ -25,14 +25,12 @@ import { alternativas } from '../guia'
 import * as S from '../sessao'
 import { textoSerie } from '../textos'
 import { Boneco } from './Boneco'
-import { ComoFazer } from './ComoFazer'
 import { FormSerie } from './FormSerie'
 
-type Tela = 'menu' | 'como' | 'trocar' | 'outro' | 'corrigir' | 'pular' | 'encerrar' | 'descartar'
+type Tela = 'menu' | 'trocar' | 'outro' | 'corrigir' | 'pular' | 'encerrar' | 'descartar'
 
 const TITULOS: Record<Tela, string> = {
   menu: 'Opções',
-  como: 'Como fazer',
   trocar: 'Trocar por',
   outro: 'Fazer agora',
   corrigir: 'Corrigir série',
@@ -60,9 +58,9 @@ function Linha({ Icone, children, aoTocar, detalhe }: { Icone?: LucideIcon; chil
   )
 }
 
-type Props = { sessao: S.Sessao; perfil: Perfil; comBipe: boolean; aoFechar: () => void }
+type Props = { sessao: S.Sessao; perfil: Perfil; comBipe: boolean; aoVerComo: () => void; aoFechar: () => void }
 
-export function Opcoes({ sessao, perfil, comBipe, aoFechar }: Props) {
+export function Opcoes({ sessao, perfil, comBipe, aoVerComo, aoFechar }: Props) {
   const [tela, setTela] = useState<Tela>('menu')
   const [serie, setSerie] = useState<Serie | null>(null)
   const { executar, erro, ocupado } = useAcao()
@@ -105,7 +103,7 @@ export function Opcoes({ sessao, perfil, comBipe, aoFechar }: Props) {
         <Lista>
           {onde && (
             <>
-              <Linha Icone={Info} aoTocar={() => setTela('como')}>
+              <Linha Icone={Info} aoTocar={aoVerComo}>
                 Como fazer
               </Linha>
               <Linha Icone={Repeat2} aoTocar={() => setTela('trocar')}>
@@ -170,7 +168,6 @@ export function Opcoes({ sessao, perfil, comBipe, aoFechar }: Props) {
         </div>
       </>
     ),
-    como: () => onde && <ComoFazer exercicio={onde.item.exercicio} nome={onde.item.nome} />,
     trocar: () => {
       if (!onde) return null
       const opcoes = alternativas(

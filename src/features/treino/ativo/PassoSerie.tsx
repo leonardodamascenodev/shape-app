@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { Arrastar } from '../../../components/Arrastar'
 import { cronometro } from '../../../lib/datas'
 import { useAgora } from '../../../lib/relogio'
@@ -5,8 +6,10 @@ import { faixa, preencher, serieDeAquecimento, usaCarga, type ItemSessao } from 
 import type { posicao, Sessao } from '../sessao'
 import { blocoDaSerie } from '../tecnica'
 import { motivoDaCarga, textoCarga } from '../textos'
+import { DURACAO_MS } from './AlertaDescanso'
 import { Boneco } from './Boneco'
 import { BlocoDaSerie } from './Conferencia'
+import { LinhaRegulagem } from './Regulagem'
 
 type Onde = NonNullable<ReturnType<typeof posicao>>
 
@@ -19,9 +22,43 @@ function DescansoAcabou({ fim }: { fim: string }) {
   )
 }
 
-type Props = { sessao: Sessao; onde: Onde; anteriores: ItemSessao[]; ocupado: boolean; aoVerComo: () => void; aoConcluir: () => void; aoCancelarAquecimento: () => void }
+/** O alerta "Bora!" cobre a tela e deixa os toques passarem: só dá para abrir algo depois que ele sai. */
+function useSemAlerta(fim: string | undefined): boolean {
+  const [livre, setLivre] = useState(() => !fim || Date.now() - Date.parse(fim) >= DURACAO_MS)
+  useEffect(() => {
+    if (livre || !fim) return
+    const liberar = () => setLivre(true)
+    const timer = setTimeout(liberar, Math.max(0, Date.parse(fim) + DURACAO_MS - Date.now()))
+    window.addEventListener('click', liberar)
+    return () => {
+      clearTimeout(timer)
+      window.removeEventListener('click', liberar)
+    }
+  }, [livre, fim])
+  return livre
+}
 
-export function PassoSerie({ sessao, onde, anteriores, ocupado, aoVerComo, aoConcluir, aoCancelarAquecimento }: Props) {
+type Props = {
+  sessao: Sessao
+  onde: Onde
+  anteriores: ItemSessao[]
+  ocupado: boolean
+  /** Ainda não viu o guia deste exercício. */
+  novo: boolean
+  /** Presente quando o guia deve abrir sozinho. */
+  aoEstrear?: () => void
+  /** undefined quando o exercício não tem o que regular. */
+  regulagem?: { texto?: string; aoAnotar: () => void }
+  aoVerComo: () => void
+  aoConcluir: () => void
+  aoCancelarAquecimento: () => void
+}
+
+export function PassoSerie({ sessao, onde, anteriores, ocupado, novo, aoEstrear, regulagem, aoVerComo, aoConcluir, aoCancelarAquecimento }: Props) {
+  const semAlerta = useSemAlerta(sessao.descanso?.fim)
+  useEffect(() => {
+    if (semAlerta) aoEstrear?.()
+  }, [semAlerta, aoEstrear])
   const { item, numero, total } = onde
   const { aquecendo } = sessao
   const { kg, n } = aquecendo ? serieDeAquecimento(item, anteriores) : preencher(item, anteriores)
@@ -40,7 +77,7 @@ export function PassoSerie({ sessao, onde, anteriores, ocupado, aoVerComo, aoCon
         className="relative flex max-h-[250px] min-h-[110px] flex-[1_1_250px] overflow-hidden rounded-[24px]"
       >
         <Boneco exercicio={item.exercicio} className="flex-1" />
-        <span aria-hidden className="absolute right-3 bottom-3 rounded-full bg-black/75 px-4 py-2 text-[16px] font-semibold text-white">
+        <span aria-hidden className={`absolute right-3 bottom-3 rounded-full px-4 py-2 text-[16px] font-semibold text-white ${novo ? 'bg-[#c23a00] ring-2 ring-white' : 'bg-black/75'}`}>
           Como fazer
         </span>
       </button>
@@ -64,6 +101,7 @@ export function PassoSerie({ sessao, onde, anteriores, ocupado, aoVerComo, aoCon
           <p className="mt-1 text-[17px] leading-snug text-texto-2">Pare quando ainda sobrarem {sessao.ficha.rir} repetições.</p>
         )}
         {bloco && <BlocoDaSerie bloco={bloco} />}
+        {regulagem && (regulagem.texto || numero > 1) && <LinhaRegulagem texto={regulagem.texto} aoTocar={regulagem.aoAnotar} className="mt-2" />}
         {aquecendo && (
           <button type="button" onClick={aoCancelarAquecimento} className="min-h-12 self-start text-[17px] font-medium text-acento-texto">
             Ir direto para a série

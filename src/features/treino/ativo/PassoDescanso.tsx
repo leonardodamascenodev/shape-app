@@ -5,10 +5,11 @@ import { Arrastar } from '../../../components/Arrastar'
 import { BotaoSecundario } from '../../../components/controles'
 import { cronometro } from '../../../lib/datas'
 import { useAgora } from '../../../lib/relogio'
-import { preencher, recordesDe, type ItemSessao } from '../cargas'
+import { preencher, recordesDe, validas, type ItemSessao } from '../cargas'
 import { ajustarDescanso, desfazer, pularDescanso, ultimaSerie, type posicao, type Sessao } from '../sessao'
 import { ROTULO_RECORDE, textoCarga, textoSerie } from '../textos'
 import { Boneco } from './Boneco'
+import { LinhaRegulagem } from './Regulagem'
 
 const AJUSTE_MS = 8000
 const RAIO = 132
@@ -51,10 +52,13 @@ type Props = {
   /** O que já foi feito antes de cada exercício. */
   anteriores: (exercicio: string) => ItemSessao[]
   ocupado: boolean
+  /** Exercícios com regulagem para anotar e ainda sem nada escrito. */
+  semRegulagem: (exercicio: string) => boolean
+  aoAnotar: (exercicio: string) => void
   mudar: (f: (s: Sessao) => Sessao) => void
 }
 
-export function PassoDescanso({ sessao, onde, anteriores, ocupado, mudar }: Props) {
+export function PassoDescanso({ sessao, onde, anteriores, ocupado, semRegulagem, aoAnotar, mudar }: Props) {
   // Some sozinho: se foi o bolso que arrastou, os botões não ficam expostos.
   const [ajusteAte, setAjusteAte] = useState(0)
   useEffect(() => {
@@ -93,6 +97,9 @@ export function PassoDescanso({ sessao, onde, anteriores, ocupado, mudar }: Prop
             </m.p>
           )}
           {feito && <p className="text-[21px] font-semibold tabular-nums">{textoSerie(feito, ultima.serie)}</p>}
+          {feito && validas(feito).length === 1 && semRegulagem(feito.exercicio) && (
+            <LinhaRegulagem aoTocar={() => aoAnotar(feito.exercicio)} className="justify-center" />
+          )}
           {ajusteAte > 0 && ultima && (
             <BotaoSecundario className="mt-3 min-h-14 rounded-2xl px-6" disabled={ocupado} onClick={() => mudar(desfazer)}>
               Desfazer série

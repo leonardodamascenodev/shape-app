@@ -1,22 +1,27 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ChevronDown, Ellipsis } from 'lucide-react'
-import { useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { Aviso } from '../../../components/controles'
 import { Painel } from '../../../components/Painel'
 import { banco } from '../../../db/banco'
+import { marcarVisto } from '../../../db/acoes'
 import { mudarSessao } from '../../../db/sessao'
-import type { Perfil, TreinoFeito } from '../../../db/tipos'
+import type { Guiado, Perfil, TreinoFeito } from '../../../db/tipos'
 import { useAcao } from '../../../lib/acao'
 import { cronometro } from '../../../lib/datas'
 import { useAgora } from '../../../lib/relogio'
 import { prepararSom } from '../../../lib/som'
 import { preencher, serieDeAquecimento, validas, vezesAnteriores } from '../cargas'
+import { info } from '../exercicios'
+import { GUIA } from '../guia'
+import { PREPARO } from '../preparo'
 import * as S from '../sessao'
-import { ComoFazer } from './ComoFazer'
+import { ComoFazer, type Passo as PassoDoGuia } from './ComoFazer'
 import { FormSerie } from './FormSerie'
 import { Opcoes } from './Opcoes'
 import { PassoDescanso } from './PassoDescanso'
 import { PassoSerie } from './PassoSerie'
+import { PainelRegulagem } from './Regulagem'
 import { Resumo } from './Resumo'
 
 function Relogio({ inicio }: { inicio: string }) {
@@ -45,23 +50,47 @@ function Andamento({ sessao }: { sessao: S.Sessao }) {
 }
 
 /** Vence sozinho: quando o descanso acaba, a tela passa para a próxima série. */
-function Passo(props: { sessao: S.Sessao; feitos: TreinoFeito[]; ocupado: boolean; mudar: (f: (s: S.Sessao) => S.Sessao) => void; aoVerComo: () => void }) {
-  const { sessao, feitos, ocupado, mudar, aoVerComo } = props
+type PropsPasso = {
+  sessao: S.Sessao
+  feitos: TreinoFeito[]
+  guias: Guiado[]
+  ocupado: boolean
+  /** Outro painel aberto: o guia espera. */
+  coberto: boolean
+  mudar: (f: (s: S.Sessao) => S.Sessao) => void
+  aoEstrear: (exercicio: string) => void
+  /** Começou a registrar: o guia não abre mais por cima. */
+  aoComecar: (exercicio: string) => void
+  aoVerComo: () => void
+  aoAnotar: (exercicio: string) => void
+}
+
+function Passo({ sessao, feitos, guias, ocupado, coberto, mudar, aoEstrear, aoComecar, aoVerComo, aoAnotar }: PropsPasso) {
   const agora = useAgora()
   const onde = S.posicao(sessao)!
   const anteriores = (id: string) => vezesAnteriores(feitos, id)
+  const { exercicio, feitas } = onde.item
+  const guiado = (id: string) => guias.find((g) => g.exercicio === id)
+  const novo = !!GUIA[exercicio] && !guiado(exercicio)?.visto
+  // Quem já registrou uma série não é interrompido: só o botão fica em destaque.
+  const estreia = novo && !coberto && !feitas.length && !anteriores(exercicio).length
+  const estrear = useCallback(() => aoEstrear(exercicio), [aoEstrear, exercicio])
   if (sessao.descanso && agora < Date.parse(sessao.descanso.fim)) {
-    return <PassoDescanso sessao={sessao} onde={onde} anteriores={anteriores} ocupado={ocupado} mudar={mudar} />
+    return <PassoDescanso sessao={sessao} onde={onde} anteriores={anteriores} ocupado={ocupado} semRegulagem={(id) => !!PREPARO[id]?.regulagem && !guiado(id)?.regulagem} aoAnotar={aoAnotar} mudar={mudar} />
   }
   return (
     <PassoSerie
       sessao={sessao}
       onde={onde}
-      anteriores={anteriores(onde.item.exercicio)}
+      anteriores={anteriores(exercicio)}
       ocupado={ocupado}
+      novo={novo}
+      aoEstrear={estreia ? estrear : undefined}
+      regulagem={PREPARO[exercicio]?.regulagem ? { texto: guiado(exercicio)?.regulagem, aoAnotar: () => aoAnotar(exercicio) } : undefined}
       aoVerComo={aoVerComo}
       aoCancelarAquecimento={() => mudar(S.cancelarAquecimento)}
       aoConcluir={() => {
+        aoComecar(exercicio)
         prepararSom()
         const quando = new Date()
         mudar((s) => S.concluir(s, quando))
@@ -72,13 +101,35 @@ function Passo(props: { sessao: S.Sessao; feitos: TreinoFeito[]; ocupado: boolea
 
 export function TreinoAtivo({ perfil, sessao, comBipe }: { perfil: Perfil; sessao: S.Sessao; comBipe: boolean }) {
   const [opcoes, setOpcoes] = useState(false)
-  const [como, setComo] = useState(false)
+  const [como, setComo] = useState<{ exercicio: string; comecaEm: PassoDoGuia } | null>(null)
+  const [anotando, setAnotando] = useState<string | null>(null)
+  // Se gravar o "visto" falhar, o guia não volta a abrir enquanto a tela estiver aberta.
+  const estreados = useRef(new Set<string>())
   const passo = useAcao()
   const confirmacao = useAcao()
   const feitos = useLiveQuery(() => banco.treinosFeitos.toArray())
+  const guias = useLiveQuery(() => banco.guias.toArray())
+  const estrear = useCallback((exercicio: string) => {
+    if (estreados.current.has(exercicio)) return
+    estreados.current.add(exercicio)
+    setComo({ exercicio, comecaEm: 'Ajuste' })
+  }, [])
   const onde = S.posicao(sessao)
-  if (!feitos) return null
+  if (!feitos || !guias) return null
 
+  const guiado = (id: string) => guias.find((g) => g.exercicio === id)
+  const verComo = () => {
+    if (!onde) return
+    const { exercicio } = onde.item
+    setOpcoes(false)
+    setComo({ exercicio, comecaEm: guiado(exercicio)?.visto ? 'Movimento' : 'Ajuste' })
+  }
+  const fecharComo = () => {
+    if (!como) return
+    estreados.current.add(como.exercicio)
+    marcarVisto(como.exercicio).catch(() => {})
+    setComo(null)
+  }
   const mudar = (f: (s: S.Sessao) => S.Sessao) => void passo.executar(() => mudarSessao(f))
   const anteriores = onde ? vezesAnteriores(feitos, onde.item.exercicio) : []
 
@@ -109,7 +160,20 @@ export function TreinoAtivo({ perfil, sessao, comBipe }: { perfil: Perfil; sessa
       <div className="mb-3">
         <Andamento sessao={sessao} />
       </div>
-      {onde ? <Passo sessao={sessao} feitos={feitos} ocupado={passo.ocupado} mudar={mudar} aoVerComo={() => setComo(true)} /> : <Resumo sessao={sessao} feitos={feitos} />}
+      {onde ? (
+        <Passo
+          sessao={sessao}
+          feitos={feitos}
+          guias={guias}
+          ocupado={passo.ocupado}
+          coberto={opcoes || !!como || !!anotando || !!sessao.concluindo}
+          mudar={mudar}
+          aoEstrear={estrear}
+          aoComecar={(id) => void estreados.current.add(id)}
+          aoVerComo={verComo}
+          aoAnotar={setAnotando}
+        />
+      ) : <Resumo sessao={sessao} feitos={feitos} />}
       {passo.erro && (
         <div className="mt-3">
           <Aviso>{passo.erro}</Aviso>
@@ -136,12 +200,24 @@ export function TreinoAtivo({ perfil, sessao, comBipe }: { perfil: Perfil; sessa
           />
         </Painel>
       )}
-      {como && onde && (
-        <Painel titulo="Como fazer" aoFechar={() => setComo(false)}>
-          <ComoFazer key={onde.item.exercicio} exercicio={onde.item.exercicio} nome={onde.item.nome} />
+      {como && (
+        <Painel titulo={info(como.exercicio).nome} aoFechar={fecharComo}>
+          <ComoFazer
+            key={como.exercicio}
+            exercicio={como.exercicio}
+            nome={info(como.exercicio).nome}
+            limitacoes={perfil.limitacoes}
+            regulagem={guiado(como.exercicio)?.regulagem}
+            comecaEm={como.comecaEm}
+            aoAnotar={() => setAnotando(como.exercicio)}
+            aoFechar={fecharComo}
+          />
         </Painel>
       )}
-      {opcoes && <Opcoes sessao={sessao} perfil={perfil} comBipe={comBipe} aoFechar={() => setOpcoes(false)} />}
+      {anotando && (
+        <PainelRegulagem exercicio={anotando} nome={info(anotando).nome} texto={guiado(anotando)?.regulagem} aoFechar={() => setAnotando(null)} />
+      )}
+      {opcoes && <Opcoes sessao={sessao} perfil={perfil} comBipe={comBipe} aoVerComo={verComo} aoFechar={() => setOpcoes(false)} />}
     </main>
   )
 }
