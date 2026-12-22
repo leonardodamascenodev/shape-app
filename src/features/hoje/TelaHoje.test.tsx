@@ -115,3 +115,18 @@ test('o segundo toque de um toque duplo não desfaz o treino nem soma água', as
   expect(await banco.treinosFeitos.count()).toBe(1)
   expect(await banco.agua.count()).toBe(0)
 })
+
+test('quem já usava o app escolhe máquinas com um toque, e o cartão some', async () => {
+  await comPerfil({ preferencia: undefined })
+  await screen.findByText('Supino reto com barra')
+  await tocar('Prefiro máquinas')
+  await screen.findByText('Supino máquina')
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Prefiro máquinas' })).toBeNull())
+  expect((await banco.perfil.get('eu'))!.preferencia).toBe('maquinas')
+})
+
+test('quem já escolheu não vê o cartão', async () => {
+  await comPerfil()
+  await screen.findByText('Supino reto com barra')
+  expect(screen.queryByRole('button', { name: 'Prefiro máquinas' })).toBeNull()
+})

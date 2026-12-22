@@ -54,13 +54,18 @@ const FOTOS = {
   'supino-smith': 'Smith_Machine_Bench_Press',
 }
 
+/** Tiradas quase no escuro: sem clarear, não dá para ver o aparelho. */
+const ESCURAS = ['remada-maquina', 'supino-inclinado-maquina', 'elevacao-lateral-polia', 'agachamento-hack']
+
 await mkdir('public/exercicios', { recursive: true })
 for (const [id, pasta] of Object.entries(FOTOS)) {
   await Promise.all(
     [0, 1].map(async (i) => {
       const resposta = await fetch(`${ORIGEM}/${pasta}/${i}.jpg`)
       if (!resposta.ok) throw new Error(`${pasta}/${i}.jpg: ${resposta.status}`)
-      await sharp(Buffer.from(await resposta.arrayBuffer()))
+      const original = sharp(Buffer.from(await resposta.arrayBuffer()))
+      if (ESCURAS.includes(id)) original.gamma(1, 1.7)
+      await original
         .resize({ width: 640, height: 640, fit: 'inside', withoutEnlargement: true })
         .webp({ quality: 70 })
         .toFile(`public/exercicios/${id}-${i}.webp`)

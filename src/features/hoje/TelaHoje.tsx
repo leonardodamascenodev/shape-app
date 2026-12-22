@@ -9,6 +9,7 @@ import { dataPorExtenso, useHoje } from '../../lib/datas'
 import { CartaoAgua } from './CartaoAgua'
 import { CartaoMetas } from './CartaoMetas'
 import { CartaoPeso } from './CartaoPeso'
+import { CartaoPreferencia } from './CartaoPreferencia'
 import { CartaoTreino } from './CartaoTreino'
 import { LembreteBackup } from './LembreteBackup'
 
@@ -61,6 +62,7 @@ export function TelaHoje({ perfil }: { perfil: Perfil }) {
       {/* Na virada do dia, os cards recomeçam com os dados do dia novo. */}
       {dados && dados.dia === hoje && (
         <div key={hoje} className="mt-5 space-y-3" onClickCapture={segurar}>
+          {!perfil.preferencia && <CartaoPreferencia emTreino={!!dados.sessao} aoMudar={pausar} />}
           <CartaoTreino perfil={perfil} hoje={hoje} plano={dados.plano} feitos={dados.feitos} sessao={dados.sessao} aoMudar={pausar} />
           {dados.config && precisaLembrar(hoje, perfil, dados.config) && <LembreteBackup />}
           <CartaoPeso hoje={hoje} ultimo={dados.peso} />

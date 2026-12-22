@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { beberAgua, concluirOnboarding, lancarTreino, marcarFeito } from './acoes'
+import { beberAgua, concluirOnboarding, escolherPreferencia, lancarTreino, marcarFeito } from './acoes'
 import { concluir, registrar, trocar } from '../features/treino/sessao'
 import { arquivoDoBackup, enviarBackup, ErroBackup, lerBackup, montarBackup, precisaLembrar, restaurarBackup } from './backup'
 import { banco } from './banco'
@@ -74,7 +74,7 @@ test.each(['', '{', 'null', '[]', '42'])('recusa o texto "%s"', (texto) => {
 })
 
 test('arquivo de versão mais nova pede para atualizar', () => {
-  expect(() => lerBackup('{"app":"shape","formato":3}')).toThrow(/Atualize o Shape/)
+  expect(() => lerBackup('{"app":"shape","formato":4}')).toThrow(/Atualize o Shape/)
 })
 
 test('falha no meio da importação mantém os dados anteriores', async () => {
@@ -153,7 +153,28 @@ test('importa o backup da etapa 2 e troca o treino em andamento', async () => {
   expect(await banco.emAndamento.count()).toBe(0)
 })
 
+test('ida e volta com preferência e técnica; o formato 2, sem elas, continua valendo', async () => {
+  await escolherPreferencia('maquinas')
+  await banco.treinosFeitos.clear()
+  await iniciarTreino('upper')
+  await mudarSessao((s) => registrar(concluir(s, new Date()), { kg: 40, n: 8, tecnica: 'nao', faltou: 1 }))
+  const antes = await tudo()
+  const b = JSON.parse(JSON.stringify(await montarBackup()))
+  await restaurarBackup(lerBackup(JSON.stringify(b)))
+  expect(await tudo()).toMatchObject({ perfil: antes.perfil!, plano: antes.plano!, emAndamento: antes.emAndamento! })
+
+  b.formato = 2
+  delete b.dados.perfil[0].preferencia
+  delete b.dados.emAndamento[0].itens[0].feitas[0].tecnica
+  delete b.dados.emAndamento[0].itens[0].feitas[0].faltou
+  await restaurarBackup(lerBackup(JSON.stringify(b)))
+  expect((await banco.perfil.get('eu'))!.preferencia).toBeUndefined()
+})
+
 test.each<[string, (b: Solto) => void]>([
+  ['técnica desconhecida', (b) => (b.dados.treinosFeitos[0].sessao.itens[0].feitas[0].tecnica = 'talvez')],
+  ['ponto que não existe', (b) => (b.dados.treinosFeitos[0].sessao.itens[0].feitas[0].faltou = 2)],
+  ['preferência desconhecida', (b) => (b.dados.perfil[0].preferencia = 'elástico')],
   ['repetições em texto', (b) => (b.dados.treinosFeitos[0].sessao.itens[0].feitas[0].n = '8')],
   ['carga negativa', (b) => (b.dados.treinosFeitos[0].sessao.itens[0].feitas[0].kg = -1)],
   ['esforço fora da escala', (b) => (b.dados.treinosFeitos[0].sessao.esforco = 11)],

@@ -12,6 +12,7 @@ import { useAgora } from '../../../lib/relogio'
 import { prepararSom } from '../../../lib/som'
 import { preencher, validas, vezesAnteriores } from '../cargas'
 import * as S from '../sessao'
+import { ComoFazer } from './ComoFazer'
 import { FormSerie } from './FormSerie'
 import { Opcoes } from './Opcoes'
 import { PassoDescanso } from './PassoDescanso'
@@ -44,8 +45,8 @@ function Andamento({ sessao }: { sessao: S.Sessao }) {
 }
 
 /** Vence sozinho: quando o descanso acaba, a tela passa para a próxima série. */
-function Passo(props: { sessao: S.Sessao; feitos: TreinoFeito[]; ocupado: boolean; mudar: (f: (s: S.Sessao) => S.Sessao) => void }) {
-  const { sessao, feitos, ocupado, mudar } = props
+function Passo(props: { sessao: S.Sessao; feitos: TreinoFeito[]; ocupado: boolean; mudar: (f: (s: S.Sessao) => S.Sessao) => void; aoVerComo: () => void }) {
+  const { sessao, feitos, ocupado, mudar, aoVerComo } = props
   const agora = useAgora()
   const onde = S.posicao(sessao)!
   const anteriores = (id: string) => vezesAnteriores(feitos, id)
@@ -58,6 +59,7 @@ function Passo(props: { sessao: S.Sessao; feitos: TreinoFeito[]; ocupado: boolea
       onde={onde}
       anteriores={anteriores(onde.item.exercicio)}
       ocupado={ocupado}
+      aoVerComo={aoVerComo}
       aoCancelarAquecimento={() => mudar(S.cancelarAquecimento)}
       aoConcluir={() => {
         prepararSom()
@@ -70,6 +72,7 @@ function Passo(props: { sessao: S.Sessao; feitos: TreinoFeito[]; ocupado: boolea
 
 export function TreinoAtivo({ perfil, sessao, comBipe }: { perfil: Perfil; sessao: S.Sessao; comBipe: boolean }) {
   const [opcoes, setOpcoes] = useState(false)
+  const [como, setComo] = useState(false)
   const passo = useAcao()
   const confirmacao = useAcao()
   const feitos = useLiveQuery(() => banco.treinosFeitos.toArray())
@@ -106,7 +109,7 @@ export function TreinoAtivo({ perfil, sessao, comBipe }: { perfil: Perfil; sessa
       <div className="mb-3">
         <Andamento sessao={sessao} />
       </div>
-      {onde ? <Passo sessao={sessao} feitos={feitos} ocupado={passo.ocupado} mudar={mudar} /> : <Resumo sessao={sessao} feitos={feitos} />}
+      {onde ? <Passo sessao={sessao} feitos={feitos} ocupado={passo.ocupado} mudar={mudar} aoVerComo={() => setComo(true)} /> : <Resumo sessao={sessao} feitos={feitos} />}
       {passo.erro && (
         <div className="mt-3">
           <Aviso>{passo.erro}</Aviso>
@@ -122,6 +125,7 @@ export function TreinoAtivo({ perfil, sessao, comBipe }: { perfil: Perfil; sessa
             key={sessao.concluindo}
             item={onde.item}
             inicial={sessao.aquecendo ? serieDeAquecimento(onde.item, anteriores) : preencher(onde.item, anteriores)}
+            perguntar={!sessao.aquecendo}
             acao="Confirmar"
             ocupado={confirmacao.ocupado}
             erro={confirmacao.erro}
@@ -130,6 +134,11 @@ export function TreinoAtivo({ perfil, sessao, comBipe }: { perfil: Perfil; sessa
               void confirmacao.executar(() => mudarSessao((s) => S.registrar(s, serie)))
             }}
           />
+        </Painel>
+      )}
+      {como && onde && (
+        <Painel titulo="Como fazer" aoFechar={() => setComo(false)}>
+          <ComoFazer key={onde.item.exercicio} exercicio={onde.item.exercicio} nome={onde.item.nome} />
         </Painel>
       )}
       {opcoes && <Opcoes sessao={sessao} perfil={perfil} comBipe={comBipe} aoFechar={() => setOpcoes(false)} />}

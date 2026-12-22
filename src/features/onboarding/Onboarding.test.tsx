@@ -39,6 +39,10 @@ test('fluxo completo grava só no fim e cai em Hoje', async () => {
   await continuar()
   await tocar(/^Iniciante/)
   await continuar()
+  await continuar()
+  expect(screen.getByRole('alert').textContent).toMatch(/Escolha/)
+  await tocar(/^Prefiro máquinas/)
+  await continuar()
   await tocar('Tontura ou desmaio')
   screen.getByText(/liberação de um médico/)
   await continuar()
@@ -50,7 +54,7 @@ test('fluxo completo grava só no fim e cai em Hoje', async () => {
   await screen.findByRole('navigation')
   expect(await banco.perfil.get('eu')).toMatchObject({
     nome: 'Ana Teste', nascimento: '1990-03-15', sexo: 'feminino', alturaCm: 165, objetivo: 'ganhar', dias: [1, 3, 5],
-    minutos: 60, experiencia: 'iniciante', prontidao: ['tontura'], limitacoes: ['ombro'], metas: { pesoBase: 60.5 },
+    minutos: 60, experiencia: 'iniciante', preferencia: 'maquinas', prontidao: ['tontura'], limitacoes: ['ombro'], metas: { pesoBase: 60.5 },
   })
   expect(await banco.cinturas.count()).toBe(0)
 })
@@ -124,6 +128,8 @@ test('falha ao gravar mostra o erro e deixa tentar de novo', async () => {
   await tocar(/^45 minutos/)
   await continuar()
   await tocar(/^Já treino/)
+  await continuar()
+  await tocar(/^Misto/)
   await continuar()
   await continuar()
   await continuar()

@@ -10,6 +10,7 @@ export const pessoa: Respostas = {
   dias: [1, 2, 4, 5, 6],
   minutos: 60,
   experiencia: 'intermediario',
+  preferencia: 'misto',
   prontidao: [],
   limitacoes: [],
   pesoKg: 60,

@@ -3,7 +3,7 @@ import { Opcao } from '../../components/controles'
 import type { Sinal } from '../../db/tipos'
 import { dataLocal } from '../../lib/datas'
 import type { Objetivo } from '../../lib/metas'
-import type { Limitacao } from '../treino/plano'
+import type { Limitacao, Preferencia } from '../treino/plano'
 import { definirLiberado, type Campo, type Rascunho } from './rascunho'
 
 type PropsCampo = { r: Rascunho; mudar: (parte: Partial<Rascunho>) => void }
@@ -41,6 +41,11 @@ export const LIMITACOES_TEXTO: Record<Limitacao, string> = {
   joelho: 'Joelho',
   lombar: 'Lombar',
   punho: 'Punho ou cotovelo',
+}
+
+export const PREFERENCIAS: Record<Preferencia, { nome: string; detalhe: string }> = {
+  maquinas: { nome: 'Prefiro máquinas', detalhe: 'Só máquina e polia, quando houver uma para o mesmo músculo.' },
+  misto: { nome: 'Misto', detalhe: 'Barra, halteres e máquinas.' },
 }
 
 function Escolha<T extends string | number>(p: {
@@ -261,6 +266,19 @@ export const PERGUNTAS: Pergunta[] = [
           { valor: 'iniciante', nome: 'Iniciante', detalhe: 'Menos de 6 meses seguidos, ou voltando de uma pausa longa.' },
           { valor: 'intermediario', nome: 'Já treino', detalhe: 'Mais de 6 meses seguidos e à vontade com os exercícios.' },
         ]}
+      />
+    ),
+  },
+  {
+    campo: 'preferencia',
+    nome: 'Equipamento',
+    titulo: 'Máquinas ou peso livre?',
+    ajuda: 'Para ganhar músculo, os dois dão resultado parecido. Dá para mudar depois.',
+    Resposta: ({ r, mudar }) => (
+      <Escolha
+        valor={r.preferencia}
+        aoEscolher={(preferencia) => mudar({ preferencia })}
+        opcoes={(['maquinas', 'misto'] as const).map((valor) => ({ valor, ...PREFERENCIAS[valor] }))}
       />
     ),
   },

@@ -21,10 +21,11 @@ import type { Perfil } from '../../../db/tipos'
 import { useAcao } from '../../../lib/acao'
 import { usaCarga, type Serie } from '../cargas'
 import { info } from '../exercicios'
-import { alternativas, GUIA } from '../guia'
+import { alternativas } from '../guia'
 import * as S from '../sessao'
 import { textoSerie } from '../textos'
 import { Boneco } from './Boneco'
+import { ComoFazer } from './ComoFazer'
 import { FormSerie } from './FormSerie'
 
 type Tela = 'menu' | 'como' | 'trocar' | 'outro' | 'corrigir' | 'pular' | 'encerrar' | 'descartar'
@@ -59,32 +60,6 @@ function Linha({ Icone, children, aoTocar, detalhe }: { Icone?: LucideIcon; chil
   )
 }
 
-export function ComoFazer({ exercicio, nome }: { exercicio: string; nome: string }) {
-  const guia = GUIA[exercicio]
-  if (!guia) return <p className="text-[17px]">Ainda não há instruções para {nome}.</p>
-  return (
-    <>
-      <Boneco exercicio={exercicio} nome={nome} className="h-56 rounded-[20px]" />
-      <h3 className="mt-4 text-[24px] leading-tight font-bold tracking-tight">{nome}</h3>
-      <p className="mt-1 text-[17px] text-texto-2">
-        {guia.primario}
-        {guia.secundarios.length > 0 && `, com ajuda de ${guia.secundarios.join(', ').toLowerCase()}`}
-      </p>
-      <ul className="mt-4 space-y-2.5 text-[18px] leading-snug">
-        {guia.dicas.map((d) => (
-          <li key={d}>{d}</li>
-        ))}
-      </ul>
-      <h4 className="mt-6 text-[19px] font-bold text-erro">Evite</h4>
-      <ul className="mt-2 space-y-2.5 text-[18px] leading-snug">
-        {guia.erros.map((e) => (
-          <li key={e}>{e}</li>
-        ))}
-      </ul>
-    </>
-  )
-}
-
 type Props = { sessao: S.Sessao; perfil: Perfil; comBipe: boolean; aoFechar: () => void }
 
 export function Opcoes({ sessao, perfil, comBipe, aoFechar }: Props) {
@@ -108,13 +83,13 @@ export function Opcoes({ sessao, perfil, comBipe, aoFechar }: Props) {
 
   if (serie) {
     const item = sessao.itens.find((i) => i.feitas.some((f) => f.em === serie.em))
-    const salvar = async (nova: { kg: number | null; n: number } | null) => {
+    const salvar = async (nova: S.Valores | null) => {
       if (await executar(() => mudarSessao((s) => S.corrigir(s, serie.em, nova)))) setSerie(null)
     }
     return (
       <Painel titulo={item?.nome ?? 'Corrigir série'} aoFechar={() => setSerie(null)}>
         {item && (
-          <FormSerie item={item} inicial={serie} acao="Salvar série" ocupado={ocupado} erro={erro} aoSalvar={(v) => void salvar(v)}>
+          <FormSerie item={item} inicial={serie} perguntar={!serie.aquecimento} acao="Salvar série" ocupado={ocupado} erro={erro} aoSalvar={(v) => void salvar(v)}>
             <BotaoTexto className="w-full text-erro" disabled={ocupado} onClick={() => void salvar(null)}>
               Apagar série
             </BotaoTexto>
@@ -202,6 +177,7 @@ export function Opcoes({ sessao, perfil, comBipe, aoFechar }: Props) {
         onde.item.exercicio,
         sessao.itens.map((i) => i.exercicio),
         perfil.limitacoes,
+        perfil.preferencia,
       )
       if (!opcoes.length) {
         return (

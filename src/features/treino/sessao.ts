@@ -26,6 +26,9 @@ export type Sessao = {
   nota?: string
 }
 
+/** O que a pessoa confirma numa série. */
+export type Valores = Pick<Serie, 'kg' | 'n' | 'tecnica' | 'faltou'>
+
 const DESCANSO_AQUECIMENTO = 60
 const PARADA_MS = 3 * 60 * 60 * 1000
 
@@ -79,11 +82,11 @@ export const concluir = (s: Sessao, agora: Date): Sessao =>
 export const cancelarConclusao = (s: Sessao): Sessao => ({ ...s, concluindo: null })
 
 /** Só registra o que foi arrastado antes: um segundo "Confirmar" não acha nada para gravar. */
-export function registrar(s: Sessao, { kg, n }: { kg: number | null; n: number }): Sessao {
+export function registrar(s: Sessao, valores: Valores): Sessao {
   const onde = posicao(s)
   if (!onde || !s.concluindo) return s
   const { item, indice } = onde
-  const serie: Serie = { kg, n, em: s.concluindo, ...(s.aquecendo && { aquecimento: true as const }) }
+  const serie: Serie = { ...valores, em: s.concluindo, ...(s.aquecendo && { aquecimento: true as const }) }
   const segundos = s.aquecendo ? DESCANSO_AQUECIMENTO : item.descanso
   return avancar({
     ...semAquecer(s),
@@ -118,11 +121,9 @@ export function desfazer(s: Sessao): Sessao {
 }
 
 /** Muda ou apaga (null) a série terminada em `em`. */
-export function corrigir(s: Sessao, em: string, nova: { kg: number | null; n: number } | null): Sessao {
-  const itens = s.itens.map((item) => ({
-    ...item,
-    feitas: item.feitas.flatMap((f) => (f.em !== em ? [f] : nova ? [{ ...f, ...nova }] : [])),
-  }))
+export function corrigir(s: Sessao, em: string, nova: Valores | null): Sessao {
+  const trocarSerie = ({ tecnica: _, faltou: __, ...f }: Serie) => (nova ? [{ ...f, ...nova }] : [])
+  const itens = s.itens.map((item) => ({ ...item, feitas: item.feitas.flatMap((f) => (f.em === em ? trocarSerie(f) : [f])) }))
   // Sem a série que abriu o descanso, ele não tem mais razão de ser.
   const descanso = !nova && s.descanso?.inicio === em ? null : s.descanso
   const mudada = { ...s, itens, descanso }

@@ -1,14 +1,14 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test, vi } from 'vitest'
-import { concluirOnboarding } from '../../../db/acoes'
+import { concluirOnboarding, escolherPreferencia } from '../../../db/acoes'
 import { banco } from '../../../db/banco'
 import { lerBackup, montarBackup, restaurarBackup } from '../../../db/backup'
 import { iniciarTreino, mudarSessao, salvarSessao } from '../../../db/sessao'
 import { pessoa } from '../../../db/teste'
 import * as som from '../../../lib/som'
 import { abrirApp, escrever, prepararApp, tocar } from '../../../testes'
-import { concluir, encerrar, registrar } from '../sessao'
+import { aquecer, concluir, encerrar, fazerAgora, registrar } from '../sessao'
 
 prepararApp()
 beforeEach(async () => {
@@ -205,12 +205,113 @@ test('gravação recusada mostra o erro e mantém o painel', async () => {
 
 // ---- Opções ----
 
-test('como fazer mostra músculos, dicas e erros', async () => {
+test('como fazer avança só com toque, do início à volta', async () => {
+  await iniciarTreino('upper')
+  abrirApp()
+  await tocar('Como fazer: Supino reto com barra')
+  const painel = within(await screen.findByRole('dialog'))
+  painel.getByText('Travas de segurança no lugar')
+  painel.getByText('Quicar a barra no peito')
+  await userEvent.click(painel.getByRole('button', { name: 'Próximo' }))
+  painel.getByText('Leve a barra até o meio do peito.')
+  painel.getByText('2 segundos')
+  await userEvent.click(painel.getByRole('button', { name: 'Próximo' }))
+  painel.getByText('1 segundo')
+  expect(painel.getByRole('button', { name: '3. Suba' }).getAttribute('aria-pressed')).toBe('true')
+  await userEvent.click(painel.getByRole('button', { name: 'Ver do início' }))
+  painel.getByText('Travas de segurança no lugar')
+  expect((await sessao()).itens[0]!.feitas).toHaveLength(0)
+})
+
+test('como fazer também abre pelas opções; sem internet, o vídeo explica em vez de abrir', async () => {
   await iniciarTreino('upper')
   abrirApp()
   await opcao('Como fazer')
-  await screen.findByText('Quicar a barra no peito.')
-  screen.getByText(/Peito/)
+  const link = await screen.findByRole('link', { name: /Ver vídeo/ })
+  expect(new URL(link.getAttribute('href')!).searchParams.get('search_query')).toMatch(/Supino reto com barra/)
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  act(() => void window.dispatchEvent(new Event('offline')))
+  expect(screen.queryByRole('link', { name: /Ver vídeo/ })).toBeNull()
+  screen.getByText(/precisa de internet/)
+})
+
+test('a prancha tem só dois passos', async () => {
+  await iniciarTreino('legs')
+  await mudarSessao((s) => fazerAgora(s, s.itens.findIndex((i) => i.exercicio === 'prancha')))
+  abrirApp()
+  await tocar('Como fazer: Prancha')
+  const passos = within(await screen.findByRole('group', { name: 'Passos' })).getAllByRole('button')
+  expect(passos.map((b) => b.textContent)).toEqual(['1. Início', '2. Segure'])
+})
+
+test('"Não deu" grava o ponto, vira a dica da próxima série e some depois de "Deu"', async () => {
+  await iniciarTreino('upper')
+  abrirApp()
+  await screen.findByRole('region', { name: 'Confira antes de começar' })
+  await tocar('Concluí a série')
+  await escrever(/Carga/, '60')
+  expect(screen.queryByRole('button', { name: 'Pés firmes no chão' })).toBeNull()
+  await tocar('Não deu')
+  await tocar('Pés firmes no chão')
+  await tocar('Confirmar')
+  await screen.findByRole('timer')
+  expect((await sessao()).itens[0]!.feitas).toMatchObject([{ kg: 60, tecnica: 'nao', faltou: 1 }])
+
+  passar(200)
+  await screen.findByRole('region', { name: 'Acerte nesta série' }, { timeout: 2000 })
+  await tocar('Concluí a série')
+  expect(screen.getByRole('button', { name: 'Não deu' }).getAttribute('aria-pressed')).toBe('false')
+  await tocar('Deu')
+  await tocar('Confirmar')
+  await screen.findByRole('timer')
+  passar(200)
+  await screen.findByRole('region', { name: 'Pense nisto' }, { timeout: 2000 })
+})
+
+test('confirmar sem responder grava a série sem resposta', async () => {
+  await iniciarTreino('upper')
+  abrirApp()
+  await tocar('Concluí a série')
+  await escrever(/Carga/, '60')
+  await tocar('Confirmar')
+  await screen.findByRole('timer')
+  expect((await sessao()).itens[0]!.feitas[0]).not.toHaveProperty('tecnica')
+})
+
+test('o aquecimento não pergunta da técnica', async () => {
+  await iniciarTreino('upper')
+  await mudarSessao((s) => concluir(aquecer(s), new Date()))
+  abrirApp()
+  await screen.findByRole('button', { name: 'Confirmar' })
+  expect(screen.queryByRole('button', { name: 'Não deu' })).toBeNull()
+})
+
+test('corrigir série muda a resposta e devolve a dica normal', async () => {
+  await iniciarTreino('upper')
+  await mudarSessao((s) => registrar(concluir(s, new Date()), { kg: 60, n: 8, tecnica: 'nao', faltou: 0 }))
+  passar(200)
+  abrirApp()
+  await screen.findByRole('region', { name: 'Acerte nesta série' })
+  await opcao('Corrigir série')
+  await tocar(/60 kg × 8/)
+  expect((await screen.findByRole('button', { name: 'Travas de segurança no lugar' })).getAttribute('aria-pressed')).toBe('true')
+  await tocar('Deu')
+  await tocar('Salvar série')
+  await screen.findByRole('region', { name: 'Pense nisto' })
+  expect((await sessao()).itens[0]!.feitas[0]).not.toHaveProperty('faltou')
+})
+
+test('stiff no Smith aceita só a barra', async () => {
+  await escolherPreferencia('maquinas')
+  await iniciarTreino('lower')
+  await mudarSessao((s) => fazerAgora(s, 1))
+  abrirApp()
+  await titulo('Stiff no Smith')
+  await tocar('Concluí a série')
+  await escrever(/Soma das anilhas/, '0')
+  await tocar('Confirmar')
+  await screen.findByRole('timer')
+  screen.getByText('Só a barra × 8')
 })
 
 test('trocar exercício', async () => {

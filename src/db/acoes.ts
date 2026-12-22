@@ -1,5 +1,5 @@
 import { diasParaLancar } from '../features/treino/fila'
-import { gerarPlano, type TreinoId } from '../features/treino/plano'
+import { gerarPlano, type Preferencia, type TreinoId } from '../features/treino/plano'
 import { dataLocal, idadeEm, somarDias, type DataLocal } from '../lib/datas'
 import { calcularMetas, podeDefinir, type Metas } from '../lib/metas'
 import { banco } from './banco'
@@ -49,7 +49,16 @@ export async function salvarPerfil(dados: DadosPerfil): Promise<void> {
       ? metasDe(dados, await ultimoPeso(atual))
       : atual.metas
     await banco.perfil.put({ ...dados, id: 'eu', metas, criadoEm: atual.criadoEm })
-    if (mudou(atual, dados, ['experiencia', 'minutos', 'limitacoes'])) await banco.plano.bulkPut(gerarPlano(dados))
+    if (mudou(atual, dados, ['experiencia', 'minutos', 'limitacoes', 'preferencia'])) await banco.plano.bulkPut(gerarPlano(dados))
+  })
+}
+
+/** Refaz as fichas. Treinos feitos e o treino em andamento têm cópia própria e não mudam. */
+export async function escolherPreferencia(preferencia: Preferencia): Promise<void> {
+  await banco.transaction('rw', banco.perfil, banco.plano, async () => {
+    const perfil = { ...(await perfilAtual()), preferencia }
+    await banco.perfil.put(perfil)
+    await banco.plano.bulkPut(gerarPlano(perfil))
   })
 }
 

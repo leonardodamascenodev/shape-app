@@ -1,5 +1,5 @@
 import type { ItemSessao } from '../features/treino/cargas'
-import type { Experiencia, Limitacao, Minutos, Treino, TreinoId } from '../features/treino/plano'
+import type { Experiencia, Limitacao, Minutos, Preferencia, Treino, TreinoId } from '../features/treino/plano'
 import type { DataLocal } from '../lib/datas'
 import type { Metas, Objetivo, Sexo } from '../lib/metas'
 
@@ -16,6 +16,8 @@ export type DadosPerfil = {
   dias: number[]
   minutos: Minutos
   experiencia: Experiencia
+  /** Ausente em quem começou antes de a pergunta existir: vale como misto, e Hoje pergunta. */
+  preferencia?: Preferencia
   prontidao: Sinal[]
   limitacoes: Limitacao[]
 }

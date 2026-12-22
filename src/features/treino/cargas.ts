@@ -10,6 +10,10 @@ export type Serie = {
   /** Instante em que a série terminou. Identifica a série. */
   em: string
   aquecimento?: true
+  /** Resposta a "Deu pra fazer assim?". Ausente quando a pessoa não respondeu. */
+  tecnica?: 'deu' | 'nao'
+  /** Qual dos 2 pontos do guia faltou. */
+  faltou?: 0 | 1
 }
 
 export type ItemSessao = ItemFicha & {
@@ -19,7 +23,7 @@ export type ItemSessao = ItemFicha & {
   pulado?: true
 }
 
-export type Sugestao = { kg: number | null; motivo: 'primeira' | 'subir' | 'descer' | 'manter' }
+export type Sugestao = { kg: number | null; motivo: 'primeira' | 'subir' | 'tecnica' | 'descer' | 'manter' }
 export type Recorde = 'carga' | 'reps' | 'tempo' | '1rm'
 
 /** "6–8", "12" ou "40–60 s". */
@@ -60,7 +64,7 @@ export function daMesmaFaixa(item: ItemFicha, anteriores: ItemSessao[]): ItemSes
   return iguais.length ? iguais : anteriores
 }
 
-/** Dupla progressão: primeiro sobe as repetições dentro da faixa, depois a carga. */
+/** Dupla progressão: primeiro sobe as repetições dentro da faixa, depois a carga. Técnica antes da carga. */
 export function sugerir(item: ItemFicha, historico: ItemSessao[]): Sugestao {
   const anteriores = daMesmaFaixa(item, historico)
   const ultima = anteriores[0]
@@ -72,6 +76,7 @@ export function sugerir(item: ItemFicha, historico: ItemSessao[]): Sugestao {
   if (ultima.reps !== item.reps) return { kg, motivo: 'manter' }
   const previstas = validas(ultima).slice(0, ultima.series)
   if (previstas.length === ultima.series && previstas.every((s) => s.kg === kg && s.n >= max)) {
+    if (previstas.some((s) => s.tecnica === 'nao')) return { kg, motivo: 'tecnica' }
     return { kg: kg + AUMENTO[info(item.exercicio).carga], motivo: 'subir' }
   }
 
@@ -94,7 +99,7 @@ export function preencher(item: ItemSessao, historico: ItemSessao[]): { kg: numb
   if (anterior) {
     return { kg: anterior.kg, n: naUltimaVez?.kg === anterior.kg ? naUltimaVez.n : anterior.n }
   }
-  const mesmaCarga = sugestao.motivo === 'manter' && (naUltimaVez?.kg ?? null) === sugestao.kg
+  const mesmaCarga = ['manter', 'tecnica'].includes(sugestao.motivo) && (naUltimaVez?.kg ?? null) === sugestao.kg
   return { kg: sugestao.kg, n: mesmaCarga && naUltimaVez ? naUltimaVez.n : faixa(item.reps).min }
 }
 

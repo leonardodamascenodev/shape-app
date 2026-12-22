@@ -4,7 +4,7 @@ App de treino, dieta e progresso para iPhone. É um PWA: um site que se instala 
 
 **Abrir:** https://leonardodamascenodev.github.io/shape-app/
 
-> Etapa 3 de 7, primeira entrega: o app conduz o treino série por série, com cargas, descanso, recordes e sugestão da próxima carga. A edição do plano e o volume por músculo vêm na segunda entrega. Dieta, gráficos e Coach entram nas próximas etapas.
+> Etapa 3 de 7, em andamento: o app conduz o treino série por série, com cargas, descanso, recordes e sugestão da próxima carga. Dá para treinar só em máquinas, e cada exercício tem a demonstração em 3 passos. A edição do plano e o volume por músculo vêm a seguir. Dieta, gráficos e Coach entram nas próximas etapas.
 
 ## Instalar no iPhone
 
@@ -15,8 +15,14 @@ App de treino, dieta e progresso para iPhone. É um PWA: um site que se instala 
 
 Quando houver versão nova, o app mostra um aviso. Ele só troca de versão quando você toca em **Atualizar**.
 
+## Máquinas ou peso livre
+
+Em Ajustes → **Equipamento**, "Prefiro máquinas" troca barra e halteres por máquina ou polia, com as mesmas séries e repetições. As limitações continuam valendo, e o histórico não muda. No Smith, a carga é a soma das anilhas, sem a barra.
+
 ## Durante o treino
 
+- **Como fazer:** toque na foto do exercício. São 3 passos, com setas e o ritmo de cada parte.
+- **Deu pra fazer assim?** Resposta opcional ao confirmar a série. Com um "Não deu", o app mostra o que acertar e só sugere mais carga quando a técnica sair.
 - **Registrar:** arraste **Concluí a série** até o fim, ajuste carga e repetições se mudaram e confirme. O descanso começa sozinho e conta desde o arraste.
 - **Mexer no descanso:** arraste **Ajustar ou desfazer** para ver −15 s, +15 s, Pular e Desfazer série. Tudo que muda o treino pede arraste, para o bolso não apertar nada.
 - **Aviso:** com o app aberto, a tela pisca em laranja e toca um bipe baixo, por cima da música. O modo silencioso cala o bipe, e dá para desligar em **⋯**.
@@ -65,6 +71,9 @@ O app não tem servidor. O que você registrar fica só no aparelho, e nenhum da
 - Gasto em repouso: fórmula de Mifflin-St Jeor (1990), multiplicada por um fator de atividade.
 - Proteína de 2 g por kg: dentro da faixa do posicionamento da ISSN (2017).
 - Cada músculo cerca de 2 vezes por semana: meta-análise de Schoenfeld e colegas (2016).
+- Máquina ou peso livre: Haugen e colegas (2023) não acharam diferença em hipertrofia, com poucos estudos. A força melhora mais no tipo de exercício treinado.
+- Demonstração em passos, com setas e pouco texto: princípios de segmentação, sinalização e coerência de Mayer.
+- Dicas sobre o efeito do movimento ("empurre o chão"): Chua e colegas (2021) viram vantagem; McKay e colegas (2024), corrigindo o viés de publicação, acharam efeito quase nulo no desempenho. O app usa esse formato por ser curto, sem prometer resultado.
 - Recorde de força estimada: fórmula de Epley, até 12 repetições.
 
 As fotos dos exercícios são do [free-exercise-db](https://github.com/yuhonas/free-exercise-db), em domínio público.

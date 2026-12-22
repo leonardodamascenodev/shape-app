@@ -4,7 +4,7 @@ import { dataLocal, dataValida, somarDias, type DataLocal } from '../lib/datas'
 import { banco } from './banco'
 import { SINAIS, type Config, type Perfil } from './tipos'
 
-const FORMATO = 2
+const FORMATO = 3
 
 type Linha = Record<string, unknown>
 export type Backup = { app: 'shape'; formato: typeof FORMATO; exportadoEm: string; dados: Record<string, Linha[]> }
@@ -73,7 +73,16 @@ const NOTA: Regra = (v) => typeof v === 'string'
 
 const itemSessao = {
   ...ITEM,
-  feitas: lista(forma({ kg: ou(numero, null), n: positivo, em: instante, aquecimento: um(true, undefined) })),
+  feitas: lista(
+    forma({
+      kg: ou(numero, null),
+      n: positivo,
+      em: instante,
+      aquecimento: um(true, undefined),
+      tecnica: um('deu', 'nao', undefined),
+      faltou: um(0, 1, undefined),
+    }),
+  ),
   extras: ou(Number.isInteger, undefined),
   pulado: um(true, undefined),
 }
@@ -121,6 +130,7 @@ const TABELAS: Record<string, { chave: string; linha: Regra }> = {
       dias: semRepetir(lista(um(0, 1, 2, 3, 4, 5, 6), 1)),
       minutos: um(45, 60, 75),
       experiencia: um('iniciante', 'intermediario'),
+      preferencia: um('maquinas', 'misto', undefined),
       prontidao: semRepetir(lista(um(...SINAIS))),
       limitacoes: semRepetir(lista(um('ombro', 'joelho', 'lombar', 'punho'))),
       metas: forma({
@@ -180,9 +190,9 @@ export function lerBackup(conteudo: string): Backup {
 
   const danificado = new ErroBackup('Esse backup está incompleto ou danificado. Seus dados não mudaram.')
   const { formato } = b
-  // O formato 1, da etapa 2, não tinha treino em andamento.
+  // O formato 1 não tinha treino em andamento. O 2 não tinha preferência nem técnica, que são opcionais.
   const dados = formato === 1 && objeto(b.dados) ? { ...b.dados, emAndamento: [] } : b.dados
-  if ((formato !== 1 && formato !== FORMATO) || !instante(b.exportadoEm) || !objeto(dados)) throw danificado
+  if (!um(1, 2, FORMATO)(formato) || !instante(b.exportadoEm) || !objeto(dados)) throw danificado
   for (const [nome, { chave, linha }] of Object.entries(TABELAS)) {
     const linhas = dados[nome]
     if (!Array.isArray(linhas) || !linhas.every(linha)) throw danificado

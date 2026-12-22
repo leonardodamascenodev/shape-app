@@ -4,7 +4,10 @@ import { Aviso, BotaoPrincipal } from '../../../components/controles'
 import { lerNumero } from '../../../lib/numeros'
 import { aceitaZero, faixa, passo, usaCarga, type ItemSessao } from '../cargas'
 import { info } from '../exercicios'
+import type { Valores } from '../sessao'
+import type { Tecnica } from '../tecnica'
 import { ROTULO_CARGA, unidade } from '../textos'
+import { DeuPraFazer } from './Conferencia'
 
 const KG_MAXIMO = 500
 const REPS_MAXIMO = 100
@@ -49,18 +52,24 @@ function Numero({ rotulo, nome, valor, passo, min, aoMudar }: PropsNumero) {
 
 type Props = {
   item: ItemSessao
-  inicial: { kg: number | null; n: number }
+  inicial: Valores
+  /** Pergunta se deu para manter a técnica. No aquecimento, não. */
+  perguntar: boolean
   acao: string
   ocupado: boolean
   erro: string | null
-  aoSalvar: (serie: { kg: number | null; n: number }) => void
+  aoSalvar: (serie: Valores) => void
   children?: ReactNode
 }
 
 /** Carga e repetições de uma série, já preenchidas. */
-export function FormSerie({ item, inicial, acao, ocupado, erro, aoSalvar, children }: Props) {
+export function FormSerie({ item, inicial, perguntar, acao, ocupado, erro, aoSalvar, children }: Props) {
   const [kg, setKg] = useState(inicial.kg === null ? '' : escrever(inicial.kg))
   const [n, setN] = useState(escrever(inicial.n))
+  const [tecnica, setTecnica] = useState<Tecnica>({
+    ...(inicial.tecnica && { tecnica: inicial.tecnica }),
+    ...(inicial.faltou !== undefined && { faltou: inicial.faltou }),
+  })
   const [falta, setFalta] = useState<string | null>(null)
   const { carga } = info(item.exercicio)
   const comCarga = usaCarga(item.exercicio)
@@ -80,7 +89,7 @@ export function FormSerie({ item, inicial, acao, ocupado, erro, aoSalvar, childr
       return setFalta(segundos ? `Digite o tempo em segundos, até ${maximo}.` : `Digite as repetições, de 1 a ${maximo}.`)
     }
     setFalta(null)
-    aoSalvar({ kg: valorKg, n: valorN })
+    aoSalvar({ kg: valorKg, n: valorN, ...tecnica })
   }
 
   const mensagem = falta ?? erro
@@ -111,6 +120,7 @@ export function FormSerie({ item, inicial, acao, ocupado, erro, aoSalvar, childr
         min={1}
         aoMudar={setN}
       />
+      {perguntar && <DeuPraFazer exercicio={item.exercicio} valor={tecnica} aoMudar={setTecnica} />}
       {mensagem && <Aviso>{mensagem}</Aviso>}
       <BotaoPrincipal type="submit" disabled={ocupado} className="min-h-[72px] rounded-[24px] text-[24px]">
         {acao}

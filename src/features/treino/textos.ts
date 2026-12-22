@@ -52,6 +52,7 @@ export function motivoDaCarga(item: ItemSessao, anteriores: ReturnType<typeof ve
     return `Você chegou ao topo da faixa em todas as séries. Hora de subir.${pino}`
   }
   if (!feitas && motivo === 'descer') return 'Três treinos abaixo da faixa. Reduza 10% e volte a subir.'
+  if (!feitas && motivo === 'tecnica') return 'Você bateu as repetições. Acerte a posição e a carga sobe no próximo.'
   const igual = validas(ultima)[feitas]
   return igual ? `Última vez, nesta série: ${textoSerie(ultima, igual)}.` : ''
 }

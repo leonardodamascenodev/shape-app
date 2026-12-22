@@ -10,7 +10,7 @@ import { useAcao } from '../../lib/acao'
 import { dataPorExtenso, paraDate } from '../../lib/datas'
 import { formatar } from '../../lib/numeros'
 import { ContaDasMetas } from '../onboarding/ContaDasMetas'
-import { DIAS, LIBERACAO, LIMITACOES_TEXTO, OBJETIVOS, PERGUNTAS, SINAIS_TEXTO } from '../onboarding/perguntas'
+import { DIAS, LIBERACAO, LIMITACOES_TEXTO, OBJETIVOS, PERGUNTAS, PREFERENCIAS, SINAIS_TEXTO } from '../onboarding/perguntas'
 import { EditarPerfil } from './EditarPerfil'
 import { TelaBackup } from './TelaBackup'
 
@@ -29,6 +29,7 @@ function resumos(p: Perfil): Record<string, string> {
     dias: DIAS.filter((d) => p.dias.includes(d.n)).map((d) => d.curto).join(', '),
     minutos: p.minutos === 75 ? '75 min ou mais' : `${p.minutos} min`,
     experiencia: p.experiencia === 'iniciante' ? 'Iniciante' : 'Já treina',
+    preferencia: PREFERENCIAS[p.preferencia ?? 'misto'].nome,
     prontidao: p.prontidao.length ? junto(p.prontidao.map((s) => SINAIS_TEXTO[s])) : 'Nada marcado',
     limitacoes: junto(p.limitacoes.map((l) => LIMITACOES_TEXTO[l])),
   }

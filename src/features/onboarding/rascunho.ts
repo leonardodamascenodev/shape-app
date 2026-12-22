@@ -1,6 +1,7 @@
 import { dentro, LIMITES, type DadosPerfil, type Perfil, type Respostas } from '../../db/tipos'
 import { dataLocal, dataValida, idadeEm } from '../../lib/datas'
 import { podeDefinir } from '../../lib/metas'
+import type { Preferencia } from '../treino/plano'
 import { formatar, lerNumero } from '../../lib/numeros'
 
 /** Respostas em andamento, como foram digitadas. */
@@ -8,6 +9,8 @@ export type Rascunho = {
   [C in 'nome' | 'nascimento' | 'altura' | 'peso' | 'cintura']: string
 } & {
   [C in 'sexo' | 'objetivo' | 'minutos' | 'experiencia']: DadosPerfil[C] | null
+} & {
+  preferencia: Preferencia | null
 } & Pick<DadosPerfil, 'dias' | 'prontidao' | 'limitacoes'>
 
 export const rascunhoVazio: Rascunho = {
@@ -21,6 +24,7 @@ export const rascunhoVazio: Rascunho = {
   dias: [],
   minutos: null,
   experiencia: null,
+  preferencia: null,
   prontidao: [],
   limitacoes: [],
 }
@@ -30,6 +34,7 @@ export const rascunhoDe = (perfil: Perfil, pesoKg: number): Rascunho => ({
   altura: formatar(perfil.alturaCm),
   peso: formatar(pesoKg),
   cintura: '',
+  preferencia: perfil.preferencia ?? null,
 })
 
 export const definirLiberado = (r: Rascunho): boolean =>
@@ -66,6 +71,7 @@ export const validacao = {
   dias: (r) => (dentro(r.dias.length, LIMITES.dias) ? null : 'Escolha de 2 a 6 dias. O corpo precisa de pelo menos um de descanso.'),
   minutos: (r) => (r.minutos ? null : 'Escolha uma opção.'),
   experiencia: (r) => (r.experiencia ? null : 'Escolha uma opção.'),
+  preferencia: (r) => (r.preferencia ? null : 'Escolha uma opção.'),
   prontidao: () => null,
   limitacoes: () => null,
 } satisfies Record<keyof Rascunho, (r: Rascunho) => string | null>
@@ -83,6 +89,7 @@ export function paraPerfil(r: Rascunho): DadosPerfil {
     dias: [...r.dias].sort(),
     minutos: r.minutos!,
     experiencia: r.experiencia!,
+    preferencia: r.preferencia!,
     prontidao: r.prontidao,
     limitacoes: r.limitacoes,
   }

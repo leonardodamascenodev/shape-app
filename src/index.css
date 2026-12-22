@@ -9,6 +9,7 @@
   --elevada: #2c2c2e;
   --controle: #2c2c2e;
   --erro: #ff8a80;
+  --certo: #4cd471;
   --perigo: #c8201a;
   --fundo-painel: #1c1c1e;
   --texto: #fff;
@@ -29,6 +30,7 @@
     --elevada: #fff;
     --controle: #e3e3e8;
     --erro: #b3140a;
+    --certo: #14752f;
     --fundo-painel: #f2f2f7;
     --texto: #000;
     --texto-2: #5f5f65;
@@ -48,6 +50,7 @@
   --color-elevada: var(--elevada);
   --color-controle: var(--controle);
   --color-erro: var(--erro);
+  --color-certo: var(--certo);
   --color-perigo: var(--perigo);
   --color-fundo-painel: var(--fundo-painel);
   --color-texto: var(--texto);
@@ -102,9 +105,81 @@
     animation: alternar 1.6s steps(1) infinite;
   }
 
+  /* A foto, a seta e a barra andam juntas e esperam um pouco antes de repetir. */
+  .demonstracao .chega,
+  .demonstracao .enche,
+  .demonstracao .acende,
+  .ritmo {
+    animation: var(--ritmo) linear infinite;
+  }
+  .demonstracao .chega {
+    animation-name: chegar;
+  }
+  .demonstracao .enche {
+    animation-name: encher;
+  }
+  .demonstracao .acende {
+    animation-name: acender;
+  }
+  .ritmo {
+    transform-origin: left;
+    animation-name: esticar;
+  }
+
   /* Uma piscada por segundo, bem abaixo do limite seguro de três. */
   .piscar {
     animation: piscar 1s ease-in-out infinite;
+  }
+}
+
+/* Com movimento reduzido, fica a foto de partida com a seta inteira. */
+@media (prefers-reduced-motion: reduce) {
+  .demonstracao .chega,
+  .ritmo {
+    display: none;
+  }
+}
+
+/* O movimento ocupa os primeiros 55,6% do ciclo: 1 s de 1,8 s ou 2 s de 3,6 s. */
+@keyframes chegar {
+  0%,
+  15% {
+    opacity: 0;
+  }
+  50%,
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes encher {
+  0% {
+    stroke-dashoffset: 1;
+  }
+  55.6%,
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes acender {
+  0%,
+  50% {
+    opacity: 0;
+  }
+  55.6%,
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes esticar {
+  0% {
+    transform: scaleX(0);
+  }
+  55.6%,
+  100% {
+    transform: scaleX(1);
   }
 }
 

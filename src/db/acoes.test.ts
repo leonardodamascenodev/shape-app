@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import {
-  adiarLembrete, apagarTreino, beberAgua, concluirOnboarding, desfazerAgua, ErroRegistro, lancarTreino, marcarFeito,
+  adiarLembrete, apagarTreino, beberAgua, concluirOnboarding, desfazerAgua, ErroRegistro, escolherPreferencia, lancarTreino, marcarFeito,
   recalcularMetas, registrarPeso, salvarPerfil,
 } from './acoes'
+import { livre } from '../features/treino/exercicios'
 import { banco } from './banco'
+import { iniciarTreino } from './sessao'
 import { pessoa } from './teste'
 
 const { pesoKg: _p, cinturaCm: _c, ...perfil } = pessoa
@@ -68,6 +70,19 @@ test('lança treino esquecido de ontem até 7 dias atrás, sem inventar hora', a
   expect(await banco.treinosFeitos.count()).toBe(2)
   await apagarTreino('2026-01-07')
   expect(await banco.treinosFeitos.count()).toBe(1)
+})
+
+test('preferir máquinas refaz as fichas sem tocar no histórico nem no treino em andamento, e misto desfaz', async () => {
+  await concluirOnboarding({ ...pessoa, preferencia: undefined })
+  await lancarTreino('upper', '2026-01-07')
+  await iniciarTreino('lower')
+  const [plano, feitos, sessao] = await Promise.all([banco.plano.toArray(), banco.treinosFeitos.toArray(), banco.emAndamento.toArray()])
+  await escolherPreferencia('maquinas')
+  expect((await banco.plano.get('upper'))!.itens.every((i) => !livre(i.exercicio))).toBe(true)
+  expect(await banco.treinosFeitos.toArray()).toEqual(feitos)
+  expect(await banco.emAndamento.toArray()).toEqual(sessao)
+  await escolherPreferencia('misto')
+  expect(await banco.plano.toArray()).toEqual(plano)
 })
 
 test('mudar limitações refaz o plano e preserva o histórico', async () => {
