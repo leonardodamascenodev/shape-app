@@ -29,7 +29,7 @@ function trajeto([de, ate, curva]: Seta, ponta: number) {
   return { linha: `M${de} Q${cx} ${cy} ${fim}`, ponta: `M${lado(1)} L${ate} L${lado(-1)} Z` }
 }
 
-type Props = { exercicio: string; /** 0 é a posição inicial; 1, a ida; 2, a volta. */ passo: 0 | 1 | 2; /** Pontos numerados na posição inicial, na ordem da lista ao lado. Sem lugar na foto, o número é pulado. */ marcas: (Ponto | undefined)[]; className?: string }
+type Props = { exercicio: string; /** 0 é a posição inicial; 1, a ida; 2, a volta. */ passo: 0 | 1 | 2; /** Pontos numerados na posição inicial, na ordem da lista ao lado. */ marcas: Ponto[]; className?: string }
 
 /**
  * As fotos com o movimento desenhado por cima. No início, os pontos numerados;
@@ -62,7 +62,7 @@ export function Demonstracao({ exercicio, passo, marcas, className = '' }: Props
       <image {...imagem(de)} />
       {passo > 0 && para !== de && <image {...imagem(para)} className="chega" />}
       {passo === 0 &&
-        marcas.map((em, i) => em && (
+        marcas.map((em, i) => (
           <g key={i}>
             <circle cx={em[0]} cy={em[1]} r={17 * u} fill="var(--acento)" stroke="#fff" strokeWidth={3 * u} />
             <text x={em[0]} y={em[1]} dy="0.36em" textAnchor="middle" fill="#fff" fontSize={20 * u} fontWeight="700">

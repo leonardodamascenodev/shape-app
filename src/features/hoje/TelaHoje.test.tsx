@@ -1,6 +1,6 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
-import { concluirOnboarding } from '../../db/acoes'
+import { concluirOnboarding, verGuiaIniciante } from '../../db/acoes'
 import { banco } from '../../db/banco'
 import { pessoa } from '../../db/teste'
 import { abrirApp, escrever, prepararApp, tocar } from '../../testes'
@@ -93,6 +93,7 @@ test('água soma e desfaz', async () => {
 
 test('lembra do backup aos 30 dias, e "Agora não" adia', async () => {
   await comPerfil()
+  await verGuiaIniciante()
   await screen.findByRole('heading', { name: 'Superiores' })
   expect(screen.queryByRole('region', { name: 'Backup' })).toBeNull()
   mudarPara(new Date(2026, 1, 7, 9))

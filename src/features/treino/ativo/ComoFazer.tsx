@@ -38,6 +38,9 @@ function Linha({ marca, children }: { marca: ReactNode; children: ReactNode }) {
   )
 }
 
+/** Os que têm lugar na foto vêm primeiro, para a numeração não pular. */
+const marcadosAntes = (itens: Item[]) => [...itens.filter((i) => i.em), ...itens.filter((i) => !i.em)]
+
 /** O número é o mesmo da foto. Sem lugar na foto, fica um ponto. */
 function Itens({ itens, pegada }: { itens: Item[]; pegada?: Pegada }) {
   return (
@@ -164,7 +167,7 @@ export function ComoFazer({ exercicio, nome, limitacoes, regulagem, comecaEm, ao
   const fases = [guia.ida, ...(guia.volta ? [guia.volta] : [])]
   const partes = ['Início', ...fases.map((f) => f.nome)]
   const fase = parte ? fases[parte - 1] : undefined
-  const itens = passo === 'Ajuste' ? preparo.ajuste : preparo.posicao
+  const itens = marcadosAntes(passo === 'Ajuste' ? preparo.ajuste : preparo.posicao)
 
   const ir = (p: Passo) => {
     setPasso(p)
@@ -186,7 +189,7 @@ export function ComoFazer({ exercicio, nome, limitacoes, regulagem, comecaEm, ao
         <Demonstracao
           exercicio={exercicio}
           passo={passo === 'Movimento' ? parte : 0}
-          marcas={(passo === 'Movimento' ? guia.confere : itens).map((i) => i.em)}
+          marcas={(passo === 'Movimento' ? guia.confere : itens).flatMap((i) => (i.em ? [i.em] : []))}
           className={quadro}
         />
       )}

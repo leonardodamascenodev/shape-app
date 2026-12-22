@@ -56,7 +56,16 @@ export function Onboarding({ aoResponder }: { aoResponder: (respondendo: boolean
 
   function avancar() {
     if (!pergunta) {
-      void executar(() => concluirOnboarding(paraRespostas(r)))
+      // O guia abre uma vez, antes da tela Hoje. Se gravar falhar, o endereço volta.
+      void executar(async () => {
+        window.location.hash = '#/hoje/guia'
+        try {
+          await concluirOnboarding(paraRespostas(r))
+        } catch (erro) {
+          window.location.hash = ''
+          throw erro
+        }
+      })
       return
     }
     const problema = validacao[pergunta.campo](r)

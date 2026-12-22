@@ -9,6 +9,7 @@ import type { Perfil } from '../../db/tipos'
 import { useAcao } from '../../lib/acao'
 import { dataPorExtenso, paraDate } from '../../lib/datas'
 import { formatar } from '../../lib/numeros'
+import { GuiaIniciante } from '../iniciante/GuiaIniciante'
 import { ContaDasMetas } from '../onboarding/ContaDasMetas'
 import { DIAS, LIBERACAO, LIMITACOES_TEXTO, OBJETIVOS, PERGUNTAS, PREFERENCIAS, SINAIS_TEXTO } from '../onboarding/perguntas'
 import { EditarPerfil } from './EditarPerfil'
@@ -56,6 +57,7 @@ export function TelaAjustes({ perfil, sub }: { perfil: Perfil; sub: string | nul
   if (!dados) return null
   const { pesoKg, config } = dados
 
+  if (sub === 'guia') return <GuiaIniciante perfil={perfil} voltar={{ href: '#/ajustes', nome: 'Ajustes' }} />
   if (sub === 'backup') return <TelaBackup config={config} />
   const pergunta = EDITAVEIS.find((p) => sub === `perfil/${p.campo}`)
   if (pergunta) return <EditarPerfil key={pergunta.campo} perfil={perfil} pesoKg={pesoKg} pergunta={pergunta} />
@@ -66,6 +68,9 @@ export function TelaAjustes({ perfil, sub }: { perfil: Perfil; sub: string | nul
       <ul className="mt-5 overflow-hidden rounded-[20px] bg-superficie">
         <Linha href="#/ajustes/backup" nome="Backup">
           {config?.ultimoBackup ? dataPorExtenso(config.ultimoBackup) : 'Nenhum ainda'}
+        </Linha>
+        <Linha href="#/ajustes/guia" nome="Guia do iniciante">
+          6 cards
         </Linha>
       </ul>
 

@@ -1,11 +1,13 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Settings } from 'lucide-react'
+import { ChevronRight, Settings } from 'lucide-react'
 import { useRef, type MouseEvent } from 'react'
 import { Tela } from '../../components/Tela'
 import { banco } from '../../db/banco'
 import { precisaLembrar } from '../../db/backup'
 import type { Perfil } from '../../db/tipos'
 import { dataPorExtenso, useHoje } from '../../lib/datas'
+import { CartaoGuia } from '../iniciante/CartaoGuia'
+import { GuiaIniciante } from '../iniciante/GuiaIniciante'
 import { CartaoAgua } from './CartaoAgua'
 import { CartaoMetas } from './CartaoMetas'
 import { CartaoPeso } from './CartaoPeso'
@@ -34,7 +36,12 @@ function usePausa() {
   }
 }
 
-export function TelaHoje({ perfil }: { perfil: Perfil }) {
+export function TelaHoje({ perfil, sub }: { perfil: Perfil; sub: string | null }) {
+  if (sub === 'guia') return <GuiaIniciante perfil={perfil} voltar={{ href: '#/hoje', nome: 'Hoje' }} />
+  return <Hoje perfil={perfil} />
+}
+
+function Hoje({ perfil }: { perfil: Perfil }) {
   const hoje = useHoje()
   const { pausar, segurar } = usePausa()
   const dados = useLiveQuery(async () => {
@@ -64,10 +71,17 @@ export function TelaHoje({ perfil }: { perfil: Perfil }) {
         <div key={hoje} className="mt-5 space-y-3" onClickCapture={segurar}>
           {!perfil.preferencia && <CartaoPreferencia emTreino={!!dados.sessao} aoMudar={pausar} />}
           <CartaoTreino perfil={perfil} hoje={hoje} plano={dados.plano} feitos={dados.feitos} sessao={dados.sessao} aoMudar={pausar} />
+          {dados.config && !dados.config.guiaIniciante && <CartaoGuia aoMudar={pausar} />}
           {dados.config && precisaLembrar(hoje, perfil, dados.config) && <LembreteBackup />}
           <CartaoPeso hoje={hoje} ultimo={dados.peso} />
           <CartaoAgua goles={dados.goles} meta={perfil.metas.aguaMl} />
           <CartaoMetas metas={perfil.metas} />
+          {dados.config?.guiaIniciante && (
+            <a href="#/hoje/guia" className="flex min-h-14 items-center justify-between rounded-[20px] bg-superficie pr-3 pl-5 text-[17px] font-semibold active:bg-controle">
+              Guia do iniciante
+              <ChevronRight aria-hidden size={20} className="text-texto-2" />
+            </a>
+          )}
         </div>
       )}
     </Tela>

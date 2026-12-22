@@ -243,7 +243,7 @@ export const PREPARO: Record<string, Preparo> = {
   },
   'mesa-flexora': {
     ajuste: [{ texto: 'Joelho na linha do eixo da máquina', em: [325, 245] }, { texto: 'Rolo logo acima do calcanhar', em: [240, 290] }, pino()],
-    posicao: [{ texto: 'Joelhos logo depois da borda do banco', em: [385, 215] }, { texto: 'Quadril colado no banco', em: [405, 130] }],
+    posicao: [{ texto: 'Joelhos logo depois da borda do banco', em: [348, 228] }, { texto: 'Quadril colado no banco', em: [405, 130] }],
     regulagem: 'rolo no 3',
   },
   'cadeira-flexora': {
@@ -277,7 +277,7 @@ export const PREPARO: Record<string, Preparo> = {
     regulagem: 'apoio no 7',
   },
   'panturrilha-sentado': {
-    ajuste: [{ texto: 'Almofada firme sobre os joelhos', em: [250, 225] }, { texto: 'Trava: abra ao começar, feche ao sair', em: [205, 260] }, anilhas([125, 295])],
+    ajuste: [{ texto: 'Almofada firme sobre os joelhos', em: [250, 225] }, { texto: 'Trava: abra ao começar, feche ao sair', em: [205, 260] }, { texto: 'Confira as anilhas antes de começar', em: [125, 295] }],
     posicao: [{ texto: 'Só a ponta dos pés no degrau', em: [255, 345] }, { texto: 'Tronco reto', em: [310, 160] }],
     regulagem: 'almofada no 3',
   },

@@ -51,6 +51,7 @@ test('fluxo completo grava só no fim e cai em Hoje', async () => {
   await screen.findByRole('heading', { name: /plano, Ana/ })
   expect(await banco.perfil.count()).toBe(0)
   await tocar('Começar a usar')
+  await screen.findByRole('heading', { name: 'Como escolher a carga' }) // o guia abre uma vez
   await screen.findByRole('navigation')
   expect(await banco.perfil.get('eu')).toMatchObject({
     nome: 'Ana Teste', nascimento: '1990-03-15', sexo: 'feminino', alturaCm: 165, objetivo: 'ganhar', dias: [1, 3, 5],

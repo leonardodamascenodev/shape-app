@@ -4,7 +4,7 @@ App de treino, dieta e progresso para iPhone. É um PWA: um site que se instala 
 
 **Abrir:** https://leonardodamascenodev.github.io/shape-app/
 
-> Etapa 3 de 7, em andamento: o app conduz o treino série por série, com cargas, descanso, recordes e sugestão da próxima carga. Dá para treinar só em máquinas, e cada exercício tem a demonstração em 3 passos. A edição do plano e o volume por músculo vêm a seguir. Dieta, gráficos e Coach entram nas próximas etapas.
+> Etapa 3 de 7, em andamento: o app conduz o treino série por série, com cargas, descanso, recordes e sugestão da próxima carga. Dá para treinar só em máquinas, e cada exercício tem um guia em 4 passos: ajuste, posição, movimento e onde sentir. A edição do plano e o volume por músculo vêm a seguir. Dieta, gráficos e Coach entram nas próximas etapas.
 
 ## Instalar no iPhone
 
@@ -21,7 +21,8 @@ Em Ajustes → **Equipamento**, "Prefiro máquinas" troca barra e halteres por m
 
 ## Durante o treino
 
-- **Como fazer:** toque na foto do exercício. São 3 passos, com setas e o ritmo de cada parte.
+- **Como fazer:** são 4 passos: ajustar o aparelho, segurar e se posicionar, mover e onde sentir. Abre sozinho na primeira vez de cada exercício; depois, toque na foto.
+- **Minha regulagem:** anote como você deixa cada aparelho ("banco no 4"). Aparece sozinho na próxima vez.
 - **Deu pra fazer assim?** Resposta opcional ao confirmar a série. Com um "Não deu", o app mostra o que acertar e só sugere mais carga quando a técnica sair.
 - **Registrar:** arraste **Concluí a série** até o fim, ajuste carga e repetições se mudaram e confirme. O descanso começa sozinho e conta desde o arraste.
 - **Mexer no descanso:** arraste **Ajustar ou desfazer** para ver −15 s, +15 s, Pular e Desfazer série. Tudo que muda o treino pede arraste, para o bolso não apertar nada.
@@ -30,12 +31,16 @@ Em Ajustes → **Equipamento**, "Prefiro máquinas" troca barra e halteres por m
 - **Tela acesa:** precisa do iOS 18.4 ou mais novo.
 - **Fechou no meio?** Abra de novo e o treino continua de onde parou.
 
+## Guia do iniciante
+
+Seis cards curtos sobre carga, repetições sobrando, respiração, regras da academia e vergonha. Abre depois das perguntas iniciais e fica em Hoje e em Ajustes.
+
 ## Backup
 
 Os dados existem só no aparelho. Se você apagar o app, eles somem junto.
 
 - **Guardar:** em Hoje, toque na engrenagem → **Backup** → **Salvar backup** → **Salvar em Arquivos**. O Shape lembra você a cada 30 dias.
-- **Restaurar:** na mesma tela, ou em **Já tenho um backup** ao abrir o app pela primeira vez. O arquivo substitui tudo o que estiver no aparelho.
+- **Restaurar:** na mesma tela, ou em **Já tenho um backup** ao abrir o app pela primeira vez. O arquivo substitui tudo o que estiver no aparelho. Um backup antigo, de antes das regulagens, mantém as que você já anotou.
 
 O arquivo não tem senha e contém dados de saúde. Guarde num lugar só seu.
 
@@ -74,6 +79,8 @@ O app não tem servidor. O que você registrar fica só no aparelho, e nenhum da
 - Máquina ou peso livre: Haugen e colegas (2023) não acharam diferença em hipertrofia, com poucos estudos. A força melhora mais no tipo de exercício treinado.
 - Demonstração em passos, com setas e pouco texto: princípios de segmentação, sinalização e coerência de Mayer.
 - Dicas sobre o efeito do movimento ("empurre o chão"): Chua e colegas (2021) viram vantagem; McKay e colegas (2024), corrigindo o viés de publicação, acharam efeito quase nulo no desempenho. O app usa esse formato por ser curto, sem prometer resultado.
+- Repetições sobrando: as pessoas costumam parar antes do que imaginam. Steele e colegas (2017) viram tendência de melhora com a experiência; Halperin e colegas (2022), numa meta-análise, não viram efeito claro dela.
+- Articulação na linha do eixo: orientação do ExRx, usada só nas máquinas que giram com a articulação.
 - Recorde de força estimada: fórmula de Epley, até 12 repetições.
 
 As fotos dos exercícios são do [free-exercise-db](https://github.com/yuhonas/free-exercise-db), em domínio público.
