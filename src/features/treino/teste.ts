@@ -96,8 +96,18 @@ function herdados([ultima, ...antes]: ItemSessao[], regras: Regras): Teste[] {
   return r.fase === 'fim' && !r.fechou && r.kg === cargaDeTrabalho(ultima) ? testes : []
 }
 
+/**
+ * O histórico que vale para o teste. Se esta faixa já tem séries próprias, um teste aberto em outra
+ * não diz nada sobre ela: cada faixa segue a própria progressão.
+ */
+function daFaixa(item: ItemSessao, anteriores: ItemSessao[]): ItemSessao[] {
+  const iguais = anteriores.filter((a) => a.reps === item.reps)
+  return iguais.some((a) => validas(a).length) ? iguais : anteriores
+}
+
 /** Em que ponto do teste de carga está o exercício. null quando não há teste. */
-export function estadoTeste(item: ItemSessao, anteriores: ItemSessao[], regras: Regras): EstadoTeste | null {
+export function estadoTeste(item: ItemSessao, historico: ItemSessao[], regras: Regras): EstadoTeste | null {
+  const anteriores = daFaixa(item, historico)
   const { inicial } = regras
   if (inicial === undefined || ['corpo', 'nenhuma'].includes(info(item.exercicio).carga)) return null
   const proprios = testesDe(item)
@@ -128,7 +138,7 @@ export function revalidar(item: ItemSessao, anteriores: ItemSessao[], regras: Re
   const proprios = testesDe(item)
   const ultimo = proprios.at(-1)
   if (!ultimo) return item
-  const antes = item.refazer ? [] : herdados(anteriores, regras)
+  const antes = item.refazer ? [] : herdados(daFaixa(item, anteriores), regras)
   const r = avaliar([...antes, ...proprios], proprios.length, item.exercicio, regras)
   const acertou = ultimo.teste !== 'esperando' && r.fase === 'fim' && r.fechou && !r.pesada && r.kg === ultimo.kg
   const feitas = item.feitas.map((s) => {

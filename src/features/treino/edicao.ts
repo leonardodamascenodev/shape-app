@@ -1,7 +1,8 @@
 import { duracao } from '../../lib/datas'
 import { info } from './exercicios'
 import { minutosDaFicha, type ItemFicha, type Minutos, type Treino } from './plano'
-import { daMesmaFaixa } from './cargas'
+import { daMesmaFaixa, meta, type Regras } from './cargas'
+import { estadoTeste, inicioDoNovoTeste } from './teste'
 import { cargaDeTrabalho, deTrabalho, faixa, validas, type ItemSessao } from './series'
 
 /** Editar a ficha. Nenhuma função altera o objeto recebido; sem nada a mudar, devolvem o mesmo. */
@@ -101,6 +102,20 @@ export function destinosDaTroca(s: EmTreino, ficha: Treino | undefined, para: st
     hoje: textoAlvo({ series: faltam, ...alvoDaTroca(de, para) }),
     sempre: ficha && naFicha && !tem(ficha, para) ? textoAlvo(substituto(naFicha, para)) : null,
   }
+}
+
+/**
+ * Onde começa o teste marcado na ficha: 10% abaixo da última carga. null quando não há carga, ou quando
+ * já há um teste aberto nesta faixa, que continua de onde parou. O de outra faixa não vale para esta.
+ */
+export function inicioDoTesteMarcado(novo: ItemFicha, anteriores: ItemSessao[], regras: Regras): number | null {
+  const item: ItemSessao = { ...novo, feitas: [] }
+  const id = item.exercicio
+  const aberto = estadoTeste(item, anteriores, regras)
+  const ultima = daMesmaFaixa(item, anteriores)[0]
+  if (aberto && (!ultima || ultima.reps === item.reps)) return null
+  const kg = aberto ? cargaDeTrabalho(ultima!) : meta(item, anteriores, regras).kg
+  return kg === null ? null : inicioDoNovoTeste(id, kg, regras.degrau)
 }
 
 /** O teste marcado começou. Não é edição: a marca de editada fica como estava. */

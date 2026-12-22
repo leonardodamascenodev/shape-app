@@ -1,10 +1,10 @@
 import { daMesmaFaixa, faixa, meta, sugerir, topoPara, validas, type ItemSessao, type Meta, type Recorde, type Regras, type Serie } from './cargas'
 import { subida } from './degraus'
 import { info, type Limitacao } from './exercicios'
-import { avisoDeFaixa } from './edicao'
+import { avisoDeFaixa, inicioDoTesteMarcado } from './edicao'
 import type { ItemFicha } from './plano'
 import { cargaDeTrabalho, deTrabalho } from './series'
-import { estadoTeste, inicioDoNovoTeste, type Origem } from './teste'
+import { estadoTeste, type Origem } from './teste'
 
 export const quilos = (kg: number) => `${kg.toLocaleString('pt-BR', { maximumFractionDigits: 2, useGrouping: 'always' })} kg`
 
@@ -122,12 +122,10 @@ export function avisoDeLimitacao(id: string, limitacoes: Limitacao[]): string {
 export function proximaMeta(ficha: ItemFicha, anteriores: ItemSessao[], regras: Regras): string {
   const item: ItemSessao = { ...ficha, feitas: [] }
   const teste = estadoTeste(item, anteriores, regras)
-  const alvo = meta(item, anteriores, regras)
+  const marcado = ficha.testar ? inicioDoTesteMarcado(ficha, anteriores, regras) : null
+  if (marcado !== null) return `teste de carga, a partir de ${textoCarga(item.exercicio, marcado)}`
   if (teste?.fase === 'testar') return `teste de carga, a partir de ${textoCarga(item.exercicio, teste.kg)}`
-  if (ficha.testar && !teste && alvo.kg !== null) {
-    return `teste de carga, a partir de ${textoCarga(item.exercicio, inicioDoNovoTeste(item.exercicio, alvo.kg, regras.degrau))}`
-  }
-  return textoSerie(item, alvo)
+  return textoSerie(item, meta(item, anteriores, regras))
 }
 
 /** Vazio quando a carga de sempre serve na faixa nova. */

@@ -24,22 +24,22 @@
 - `textoReps(min, max, segundos)`, `alvoDaTroca(item, para)`, `trocarNaFicha(t, de, para)`, `adicionar(t, id)`, `remover(t, id)`, `devolver(t, item, indice)`, `mover(t, id, passo)`, `ajustar(t, id, { series, reps, descanso, testar })`, `semMarcas(t)`, `passaDoLimite(t, minutos)`, `diferencas(atual, original): string[]`
 - `avisoDeFaixa(item, historico): 'pesada' | 'leve' | null`
 - `criar(ficha, agora, inicioDoTeste?: (item) => number | null)`
-- [ ] Testes que falham, um por regra do documento. Implementar. `npm test`. Commit.
+- [x] Testes que falham, um por regra do documento. Implementar. `npm test`. Commit.
 
 ### Tarefa 2: banco e backup
 **Files:** criar `src/db/ficha.ts` e teste; mudar `acoes.ts`, `sessao.ts`, `revisao.ts`, `backup.ts` e testes.
 **Produces:** `mudarFicha(id, f)`, `voltarAoOriginal(id)`, `trocarNoTreino(para, sempre)`; `salvarPerfil` e `escolherPreferencia` devolvem os nomes das fichas que ficaram.
-- [ ] Testes que falham: Review Focus 1 a 3 e 5; perfil; revisão; formatos 1 a 6. Implementar. `npm test`. Commit.
+- [x] Testes que falham: Review Focus 1 a 3 e 5; perfil; revisão; formatos 1 a 6. Implementar. `npm test`. Commit.
 
 ### Tarefa 3: telas da ficha
 **Files:** criar `EditarFicha.tsx`, `EscolherExercicio.tsx`, `ItemProibido.tsx`, `TelaFicha.test.tsx`; mudar `Ficha.tsx`, `TelaTreino.tsx`, `CartaoTreino.tsx`, `CartaoPreferencia.tsx`, `EditarPerfil.tsx`, `ativo/{Opcoes,PassoSerie,PassoDescanso,TreinoAtivo}.tsx`, `ajustes/{ImportarBackup,TelaBackup}.tsx`.
-- [ ] Testes que falham, pelo app inteiro: cada fluxo do documento e Review Focus 4. Implementar. `npm test`. Commit.
+- [x] Testes que falham, pelo app inteiro: cada fluxo do documento e Review Focus 4. Implementar. `npm test`. Commit.
 
 ### Tarefa 4: tela do exercício
 **Files:** criar `evolucao.ts`, `TelaExercicio.tsx`, `Grafico.tsx` e testes; mudar `DetalheFeito.tsx`, `TelaTreino.tsx`, README.
 **Produces:** `evolucao(feitos, id): { reps; pontos: { data; kg; n }[] }[]`, `marcas(feitos, id)`.
-- [ ] Testes que falham: faixas separadas, teste e aquecimento fora, 0, 1 e 3 treinos, sem carga. Implementar. `npm test`. Commit.
+- [x] Testes que falham: faixas separadas, teste e aquecimento fora, 0, 1 e 3 treinos, sem carga. Implementar. `npm test`. Commit.
 
 ### Tarefa 5: entrega
-- [ ] Chrome em 390 × 844, claro e escuro; atualização a partir da versão publicada com treino em andamento.
-- [ ] Revisão independente. Corrigir com teste. Merge, push, conferir a página e a versão.
+- [x] Chrome em 390 × 844, claro e escuro; atualização a partir da versão publicada com treino em andamento.
+- [x] Revisão independente. Corrigir com teste. Merge, push, conferir a página e a versão.

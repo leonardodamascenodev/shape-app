@@ -37,6 +37,8 @@ function Ajuste({ rotulo, texto, menos, mais }: PropsPasso) {
   )
 }
 
+type Ajustes = Parameters<typeof F.ajustar>[2]
+
 type PropsItem = {
   item: ItemFicha
   unico: boolean
@@ -44,8 +46,9 @@ type PropsItem = {
   regras: Regras
   ocupado: boolean
   erro: string | null
-  aoSalvar: (novo: Parameters<typeof F.ajustar>[2]) => void
-  aoTrocar: () => void
+  aoSalvar: (novo: Ajustes) => void
+  /** Leva o que foi ajustado e ainda não salvo. */
+  aoTrocar: (ajustes: Ajustes) => void
   aoRemover: () => void
 }
 
@@ -119,7 +122,7 @@ function EditarItem({ item, unico, anteriores, regras, ocupado, erro, aoSalvar, 
         Salvar
       </BotaoPrincipal>
       <div className="mt-3 flex gap-2">
-        <BotaoSecundario className="flex flex-1 items-center justify-center gap-2" onClick={aoTrocar}>
+        <BotaoSecundario className="flex flex-1 items-center justify-center gap-2" onClick={() => aoTrocar({ series, reps, descanso, testar })}>
           <Repeat2 aria-hidden size={20} /> Trocar
         </BotaoSecundario>
         <BotaoSecundario className="flex flex-1 items-center justify-center gap-2 text-erro disabled:opacity-50" disabled={ocupado || unico} onClick={aoRemover}>
@@ -156,7 +159,11 @@ function ConfirmarTroca({ de, para, ocupado, aoTrocar }: { de: ItemFicha; para: 
   )
 }
 
-type Aberto = { tipo: 'item' | 'trocar'; id: string } | { tipo: 'confirmar'; id: string; para: string } | { tipo: 'adicionar' | 'original' }
+type Aberto =
+  | { tipo: 'item'; id: string }
+  | { tipo: 'trocar'; id: string; ajustes: Ajustes }
+  | { tipo: 'confirmar'; id: string; ajustes: Ajustes; para: string }
+  | { tipo: 'adicionar' | 'original' }
 
 type Props = { id: string; perfil: Perfil; plano: Treino[]; feitos: TreinoFeito[] }
 
@@ -191,11 +198,11 @@ export function EditarFicha({ id, perfil, plano, feitos }: Props) {
   }
   const naFicha = treino.itens.map((i) => i.exercicio)
   const doPainel = aberto && 'id' in aberto ? treino.itens.find((i) => i.exercicio === aberto.id) : undefined
-  const trocar = (de: string, para: string) => void mudar((t) => F.trocarNaFicha(t, de, para))
-  const escolher = (de: ItemFicha, para: string) => {
-    const novo = F.substituto(de, para)
-    if (novo.reps === de.reps && novo.descanso === de.descanso) trocar(de.exercicio, para)
-    else setAberto({ tipo: 'confirmar', id: de.exercicio, para })
+  const trocar = (de: string, ajustes: Ajustes, para: string) => void mudar((t) => F.trocarNaFicha(F.ajustar(t, de, ajustes), de, para))
+  const escolher = (item: ItemFicha, ajustes: Ajustes, para: string) => {
+    const novo = F.substituto({ ...item, ...ajustes, testar: undefined }, para)
+    if (novo.reps === ajustes.reps && novo.descanso === ajustes.descanso) trocar(item.exercicio, ajustes, para)
+    else setAberto({ tipo: 'confirmar', id: item.exercicio, ajustes, para })
   }
   const remover = async (item: ItemFicha) => {
     const indice = naFicha.indexOf(item.exercicio)
@@ -269,7 +276,7 @@ export function EditarFicha({ id, perfil, plano, feitos }: Props) {
       )}
 
       {aberto?.tipo === 'item' && doPainel && (
-        <Painel titulo={doPainel.nome} aoFechar={() => setAberto(null)}>
+        <Painel protegido titulo={doPainel.nome} aoFechar={() => setAberto(null)}>
           <EditarItem
             item={doPainel}
             unico={treino.itens.length === 1}
@@ -278,31 +285,31 @@ export function EditarFicha({ id, perfil, plano, feitos }: Props) {
             ocupado={ocupado}
             erro={erro}
             aoSalvar={(novo) => void mudar((t) => F.ajustar(t, doPainel.exercicio, novo))}
-            aoTrocar={() => setAberto({ tipo: 'trocar', id: doPainel.exercicio })}
+            aoTrocar={(ajustes) => setAberto({ tipo: 'trocar', id: doPainel.exercicio, ajustes })}
             aoRemover={() => void remover(doPainel)}
           />
         </Painel>
       )}
       {aberto?.tipo === 'trocar' && doPainel && (
-        <Painel key="trocar" titulo="Trocar por" aoFechar={() => setAberto(null)}>
-          <EscolherExercicio de={doPainel.exercicio} naFicha={naFicha} perfil={perfil} ocupado={ocupado} aoEscolher={(para) => escolher(doPainel, para)} />
+        <Painel key="trocar" protegido titulo="Trocar por" aoFechar={() => setAberto(null)}>
+          <EscolherExercicio de={doPainel.exercicio} naFicha={naFicha} perfil={perfil} ocupado={ocupado} aoEscolher={(para) => escolher(doPainel, aberto.ajustes, para)} />
           {falha}
         </Painel>
       )}
       {aberto?.tipo === 'confirmar' && doPainel && (
-        <Painel key="confirmar" titulo={info(aberto.para).nome} aoFechar={() => setAberto({ tipo: 'trocar', id: aberto.id })}>
-          <ConfirmarTroca de={doPainel} para={aberto.para} ocupado={ocupado} aoTrocar={() => trocar(aberto.id, aberto.para)} />
+        <Painel key="confirmar" protegido titulo={info(aberto.para).nome} aoFechar={() => setAberto({ tipo: 'trocar', id: aberto.id, ajustes: aberto.ajustes })}>
+          <ConfirmarTroca de={{ ...doPainel, ...aberto.ajustes, testar: undefined }} para={aberto.para} ocupado={ocupado} aoTrocar={() => trocar(aberto.id, aberto.ajustes, aberto.para)} />
           {falha}
         </Painel>
       )}
       {aberto?.tipo === 'adicionar' && (
-        <Painel key="adicionar" titulo="Adicionar" aoFechar={() => setAberto(null)}>
+        <Painel key="adicionar" protegido titulo="Adicionar" aoFechar={() => setAberto(null)}>
           <EscolherExercicio naFicha={naFicha} perfil={perfil} ocupado={ocupado} aoEscolher={(novo) => void mudar((t) => F.adicionar(t, novo))} />
           {falha}
         </Painel>
       )}
       {aberto?.tipo === 'original' && (
-        <Painel key="original" titulo="Voltar à ficha original?" aoFechar={() => setAberto(null)}>
+        <Painel key="original" protegido titulo="Voltar à ficha original?" aoFechar={() => setAberto(null)}>
           <Original
             atual={treino}
             original={gerarPlano(perfil).find((t) => t.id === treino.id)!}

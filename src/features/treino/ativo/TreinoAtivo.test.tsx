@@ -10,11 +10,13 @@ import * as som from '../../../lib/som'
 import { abrirApp, escrever, prepararApp, tocar } from '../../../testes'
 import { EXERCICIOS } from '../exercicios'
 import { aquecer, concluir, encerrar, fazerAgora, pularDescanso, registrar } from '../sessao'
-import { trocarNaFicha } from '../edicao'
+import { TOQUE_DUPLO } from '../../../components/Painel'
+import { ajustar, trocarNaFicha } from '../edicao'
 import { mudarFicha } from '../../../db/ficha'
 
 prepararApp()
 beforeEach(async () => {
+  TOQUE_DUPLO.ms = 0
   await concluirOnboarding(pessoa)
   // Quem já viu os guias: aqui o assunto é o treino. A estreia é testada em ComoFazer.test.tsx.
   await banco.guias.bulkPut(Object.keys(EXERCICIOS).map((exercicio) => ({ exercicio, visto: true as const })))
@@ -375,6 +377,33 @@ test.each([['Só hoje', undefined], ['Sempre', true]] as const)('exercício que 
   await titulo('Supino máquina')
   expect(screen.queryByRole('region', { name: 'Limitação' })).toBeNull()
   expect((await banco.plano.get('upper'))!.editada).toBe(editada)
+})
+
+test('aviso de limitação: continua depois do aquecimento, e "Sempre" diz o que entra na ficha quando é diferente', async () => {
+  await historico()
+  await iniciarTreino('upper')
+  await banco.perfil.update('eu', { limitacoes: ['ombro'] })
+  await mudarSessao((s) => registrar(concluir(aquecer(s), new Date()), { kg: 30, n: 6 }))
+  await mudarSessao(pularDescanso)
+  await mudarFicha('upper', (t) => ajustar(t, 'supino-reto', { series: 2, reps: '10–12', descanso: 60, testar: false }))
+  abrirApp()
+  const aviso = within(await screen.findByRole('region', { name: 'Limitação' }))
+  aviso.getByText(/4 × 6–8, descanso de 2min30/)
+  aviso.getByText('Na ficha, entra com 2 × 10–12, descanso de 1 min.')
+})
+
+test('toque duplo na lista de trocas não escolhe "Sempre"', async () => {
+  TOQUE_DUPLO.ms = 400
+  await iniciarTreino('upper')
+  abrirApp()
+  await opcao('Trocar exercício')
+  await new Promise((r) => setTimeout(r, 420))
+  await tocar(/^Supino máquina/)
+  await tocar(/^Sempre/)
+  expect((await sessao()).itens[0]!.exercicio).toBe('supino-reto')
+  await new Promise((r) => setTimeout(r, 420))
+  await tocar(/^Sempre/)
+  await waitFor(async () => expect((await sessao()).itens[0]!.exercicio).toBe('supino-maquina'))
 })
 
 test('com série feita, o aviso de limitação não aparece', async () => {

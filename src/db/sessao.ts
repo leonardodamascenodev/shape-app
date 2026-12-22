@@ -1,17 +1,16 @@
-import { meta, vezesAnteriores } from '../features/treino/cargas'
+import { vezesAnteriores } from '../features/treino/cargas'
 import { regrasDe } from '../features/treino/degraus'
-import { testeComecou } from '../features/treino/edicao'
+import { inicioDoTesteMarcado, testeComecou } from '../features/treino/edicao'
 import type { Treino, TreinoId } from '../features/treino/plano'
 import type { ItemSessao } from '../features/treino/series'
 import { criar, temSeries, ultimaSerie, type Sessao } from '../features/treino/sessao'
-import { estadoTeste, inicioDoNovoTeste } from '../features/treino/teste'
 import { dataLocal } from '../lib/datas'
 import { ErroRegistro, seDiaLivre } from './acoes'
 import { banco } from './banco'
 
 const ENCERRADO = 'Esse treino já foi encerrado.'
 
-/** Onde começa um teste marcado na ficha: um pouco abaixo da última carga. null quando não há carga, ou já há um teste aberto. */
+/** Onde começa um teste marcado na ficha: um pouco abaixo da última carga. */
 async function inicioDosTestes(ficha: Treino): Promise<(item: ItemSessao) => number | null> {
   const [perfil, peso, feitos, guias] = await Promise.all([
     banco.perfil.get('eu'),
@@ -24,10 +23,7 @@ async function inicioDosTestes(ficha: Treino): Promise<(item: ItemSessao) => num
     const id = item.exercicio
     const degrau = guias.find((g) => g.exercicio === id)?.degrau
     const regras = regrasDe(id, { ...perfil, pesoKg: peso?.kg ?? perfil.metas.pesoBase }, ficha.rir, degrau)
-    const anteriores = vezesAnteriores(feitos, id)
-    if (estadoTeste(item, anteriores, regras)) return null
-    const { kg } = meta(item, anteriores, regras)
-    return kg === null ? null : inicioDoNovoTeste(id, kg, degrau)
+    return inicioDoTesteMarcado(item, vezesAnteriores(feitos, id), regras)
   }
 }
 

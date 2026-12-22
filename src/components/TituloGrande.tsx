@@ -2,7 +2,7 @@ import { useScroll, useTransform } from 'motion/react'
 import * as m from 'motion/react-m'
 
 /** Título grande do iOS: ao rolar, dá lugar a um cabeçalho compacto com blur. */
-export function TituloGrande({ children }: { children: string }) {
+export function TituloGrande({ children, comAcao }: { children: string; /** Há um atalho no canto. */ comAcao?: boolean }) {
   const { scrollY } = useScroll()
   const grande = useTransform(scrollY, [0, 44], [1, 0])
   const escala = useTransform(scrollY, [0, 44], [1, 0.85])
@@ -19,7 +19,7 @@ export function TituloGrande({ children }: { children: string }) {
       </m.div>
       <m.h1
         style={{ opacity: grande, scale: escala }}
-        className="origin-bottom-left pt-11 pr-12 text-[40px] leading-tight font-bold tracking-tight wrap-break-word"
+        className={`origin-bottom-left pt-11 text-[40px] leading-tight font-bold tracking-tight wrap-break-word ${comAcao ? 'pr-12' : ''}`}
       >
         {children}
       </m.h1>

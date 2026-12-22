@@ -145,7 +145,8 @@ export function PassoSerie(props: PropsPassoSerie) {
             {mudanca && <p className="mt-1 text-[17px] leading-snug font-semibold">{mudanca}</p>}
             {aquecendo && <p className={nota}>Leve, só para preparar. Não conta como série.</p>}
             {!aquecendo && !segundos && <p className={nota}>Pare quando ainda sobrarem {sessao.ficha.rir} repetições.</p>}
-            {!aquecendo && explicar.correcao && <p className={nota}>Parou antes da meta? Depois da série, toque em "Fiz diferente".</p>}
+            {/* O aviso de limitação precisa do lugar. */}
+            {!aquecendo && explicar.correcao && !limitado && <p className={nota}>Parou antes da meta? Depois da série, toque em "Fiz diferente".</p>}
             {!aquecendo && (
               <button
                 type="button"
@@ -167,6 +168,9 @@ export function PassoSerie(props: PropsPassoSerie) {
               <>
                 <p className="mt-1 text-[17px] leading-snug">
                   Trocar por <span className="font-semibold">{limitado.troca.nome}</span>, {limitado.troca.hoje}?
+                  {limitado.troca.sempre && limitado.troca.sempre !== limitado.troca.hoje && (
+                    <span className="block text-[16px] text-texto-2">Na ficha, entra com {limitado.troca.sempre}.</span>
+                  )}
                 </p>
                 <div className="mt-2 flex gap-2">
                   <BotaoSecundario className="flex-1" disabled={ocupado} onClick={() => limitado.troca!.aoTrocar(false)}>

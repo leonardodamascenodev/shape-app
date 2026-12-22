@@ -1,6 +1,9 @@
 import { X } from 'lucide-react'
 import * as m from 'motion/react-m'
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react'
+
+/** Um painel abre sob o mesmo dedo: o segundo toque de um toque duplo não pode escolher nada nele. */
+export const TOQUE_DUPLO = { ms: 400 }
 
 /** Quanto o teclado do iPhone cobre da tela: ele não empurra o que está fixo embaixo. */
 function useTeclado(): number {
@@ -19,11 +22,26 @@ function useTeclado(): number {
   return altura
 }
 
+type Props = {
+  titulo: string
+  aoFechar: () => void
+  /** O conteúdo ignora toques logo depois de abrir: há nele um botão que muda dados. */
+  protegido?: boolean
+  children: ReactNode
+}
+
 /** Folha que sobe do rodapé. */
-export function Painel({ titulo, aoFechar, children }: { titulo: string; aoFechar: () => void; children: ReactNode }) {
+export function Painel({ titulo, aoFechar, protegido, children }: Props) {
   const id = useId()
   const folha = useRef<HTMLDivElement>(null)
   const teclado = useTeclado()
+  const [aberto] = useState(() => performance.now())
+  const segurar = (e: MouseEvent) => {
+    if (protegido && performance.now() - aberto < TOQUE_DUPLO.ms) {
+      e.preventDefault()
+      e.stopPropagation()
+    }
+  }
 
   useEffect(() => {
     const antes = document.activeElement as HTMLElement | null
@@ -61,7 +79,7 @@ export function Painel({ titulo, aoFechar, children }: { titulo: string; aoFecha
             <X aria-hidden size={24} strokeWidth={2.5} />
           </button>
         </div>
-        <div className="overflow-y-auto overscroll-contain px-5 pt-3 pb-[calc(env(safe-area-inset-bottom)+20px)]">{children}</div>
+        <div onClickCapture={segurar} className="overflow-y-auto overscroll-contain px-5 pt-3 pb-[calc(env(safe-area-inset-bottom)+20px)]">{children}</div>
       </m.div>
     </div>
   )

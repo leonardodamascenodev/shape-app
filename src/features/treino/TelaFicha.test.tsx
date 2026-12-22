@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test, vi } from 'vitest'
+import { TOQUE_DUPLO } from '../../components/Painel'
 import { concluirOnboarding, salvarRegulagem } from '../../db/acoes'
 import { arquivoDoBackup, montarBackup } from '../../db/backup'
 import { banco } from '../../db/banco'
@@ -13,7 +14,10 @@ import type { TreinoId } from './plano'
 import type { Serie } from './series'
 
 prepararApp()
-beforeEach(() => concluirOnboarding(pessoa))
+beforeEach(async () => {
+  TOQUE_DUPLO.ms = 0
+  await concluirOnboarding(pessoa)
+})
 
 const ficha = async (id: TreinoId = 'upper') => (await banco.plano.get(id))!
 const nomes = async () => (await ficha()).itens.map((i) => i.exercicio)
@@ -73,6 +77,24 @@ test('trocar: mesmo músculo direto; mudando a faixa, mostra antes de salvar', a
   expect(await nomes()).toContain('supino-reto')
   await userEvent.click(confirma.getByRole('button', { name: 'Trocar' }))
   await waitFor(async () => expect((await ficha()).itens[0]).toMatchObject({ exercicio: 'crucifixo-maquina', series: 4, descanso: 60 }))
+})
+
+test('trocar leva os ajustes ainda não salvos', async () => {
+  editar()
+  await item(/^Supino reto com barra/)
+  await tocar('Mais: Séries')
+  await tocar('Trocar')
+  await userEvent.click((await painel('Trocar por')).getByRole('button', { name: 'Supino máquina' }))
+  await waitFor(async () => expect((await ficha()).itens[0]).toMatchObject({ exercicio: 'supino-maquina', series: 5 }))
+})
+
+test('toque duplo em "Voltar à ficha original" não apaga as edições', async () => {
+  TOQUE_DUPLO.ms = 400
+  await mudarFicha('upper', (t) => mover(t, 'supino-reto', 1))
+  editar()
+  await tocar('Voltar à ficha original')
+  await tocar('Voltar à original')
+  expect((await ficha()).editada).toBe(true)
 })
 
 test('"Ver todos" e adicionar não oferecem o repetido nem o proibido; o tempo avisa sem bloquear', async () => {

@@ -24,12 +24,13 @@ A ficha é do app, não da pessoa: não dá para trocar um aparelho que a academ
 - Antes de salvar, mostra a próxima meta.
 - **Pesada demais:** o novo mínimo é maior que a maior série feita com a carga atual. **Leve demais:** o novo máximo é menor que a menor série feita com ela. Se a nova faixa já tem histórico próprio, não há aviso.
 - O aviso oferece **Refazer teste no próximo treino**. Fica marcado na ficha, dá para cancelar, e some quando a primeira série do teste é feita. Iniciar e descartar o treino não apaga a marca. O teste começa 10% abaixo da última carga, como já é hoje.
+- Um teste que ficou aberto em outra faixa não muda a carga desta, se ela já tem séries próprias. Com o teste marcado, ele recomeça na faixa nova.
 - Barra fixa avisa, mas não tem teste. Exercício sem carga não avisa.
 
 ## Trocar durante o treino
 - **Só hoje:** como já era.
 - **Sempre:** troca também na ficha, na mesma posição e com o total de séries dela, mesmo com parte já feita hoje. Vale só nessa ficha. Se o novo já estiver na ficha, ou se o exercício tiver saído dela, "Sempre" não aparece.
-- As duas opções dizem as séries, a faixa e o descanso antes do toque.
+- As duas opções dizem as séries, a faixa e o descanso antes do toque. O painel ignora o segundo toque de um toque duplo.
 
 ## Mudar o perfil
 - Ficha editada fica como está, inclusive as repetições que devem sobrar. As outras são refeitas. O app diz quais ficaram.

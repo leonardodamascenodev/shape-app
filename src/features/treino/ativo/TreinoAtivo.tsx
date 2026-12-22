@@ -184,7 +184,7 @@ export function TreinoAtivo({ perfil, sessao, comBipe }: { perfil: Perfil; sessa
   }
   const mudar = (f: (s: S.Sessao) => S.Sessao) => void passo.executar(() => mudarSessao(f))
   const anteriores = onde ? vezesAnteriores(feitos, onde.item.exercicio) : []
-  const aviso = onde && !onde.item.feitas.length ? avisoDeLimitacao(onde.item.exercicio, perfil.limitacoes) : ''
+  const aviso = onde && !validas(onde.item).length ? avisoDeLimitacao(onde.item.exercicio, perfil.limitacoes) : ''
   const sugerido = aviso
     ? sugestaoDeTroca(onde!.item.exercicio, [...sessao.itens, ...(ficha?.itens ?? [])].map((i) => i.exercicio), perfil.limitacoes, perfil.preferencia)
     : undefined

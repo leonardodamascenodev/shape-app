@@ -1,3 +1,7 @@
+import { meta, vezesAnteriores } from '../features/treino/cargas'
+import { regrasDe } from '../features/treino/degraus'
+import { estadoTeste } from '../features/treino/teste'
+import { proximaMeta } from '../features/treino/textos'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { ajustar, mover, trocarNaFicha } from '../features/treino/edicao'
 import { gerarPlano, type Treino } from '../features/treino/plano'
@@ -171,4 +175,37 @@ test('formato 5, sem edições, entra por cima; se falhar, a ficha editada fica'
   falha.mockRestore()
   await restaurarBackup(lerBackup(JSON.stringify(b)))
   expect(await ficha()).toEqual(original)
+})
+
+/** Um treino só de mesa flexora, com testes que não fecharam e a série feita depois deles. */
+async function testeAberto(dia: number, treinoId: Treino['id'], reps: string, testes: [kg: number, n: number, teste: '0-1' | '4-5'][], series: number, kg: number, n: number) {
+  const em = (i: number) => new Date(2026, 0, dia, 18, i).toISOString()
+  const f = await ficha(treinoId)
+  const item = { ...f.itens.find((i) => i.exercicio === 'mesa-flexora')!, reps, series }
+  const feitas = [
+    ...testes.map(([k, x, teste], i) => ({ kg: k, n: x, em: em(i), teste, aquecimento: true as const })),
+    ...Array.from({ length: series }, (_x, i) => ({ kg, n, em: em(20 + i) })),
+  ]
+  await banco.treinosFeitos.put({ data: `2026-01-0${dia}`, feitoEm: em(40), treinoId, ficha: f, sessao: { inicio: em(0), fim: em(40), esforco: null, nota: '', itens: [{ ...item, feitas }] } })
+}
+const regras = regrasDe('mesa-flexora', { ...pessoa }, '1–2')
+const flexora = async (reps: string) => ({ ...(await ficha('lower')).itens.find((i) => i.exercicio === 'mesa-flexora')!, reps, feitas: [] })
+
+test('teste aberto numa faixa não mexe na carga da outra ficha', async () => {
+  await testeAberto(2, 'lower', '10–12', [], 3, 60, 11)
+  await testeAberto(4, 'legs', '20–25', [[55, 10, '0-1'], [45, 12, '0-1'], [35, 15, '0-1']], 3, 30, 20)
+  const antes = vezesAnteriores(await banco.treinosFeitos.toArray(), 'mesa-flexora')
+  const item = await flexora('10–12')
+  expect(estadoTeste(item, antes, regras)).toBeNull()
+  expect(meta(item, antes, regras)).toEqual({ kg: 60, n: 12 })
+})
+
+test('teste aberto em outra faixa: a marca começa 10% abaixo da última carga, como a ficha diz', async () => {
+  await testeAberto(4, 'lower', '10–12', [[10, 10, '4-5'], [15, 10, '4-5'], [20, 10, '4-5']], 3, 20, 10)
+  await mudarFicha('lower', (t) => ajustar(t, 'mesa-flexora', { series: 3, reps: '20–25', descanso: 60, testar: true }))
+  const antes = vezesAnteriores(await banco.treinosFeitos.toArray(), 'mesa-flexora')
+  const naFicha = (await ficha('lower')).itens.find((i) => i.exercicio === 'mesa-flexora')!
+  expect(proximaMeta(naFicha, antes, regras)).toBe('teste de carga, a partir de 15 kg')
+  await iniciarTreino('lower')
+  expect((await sessao()).itens.find((i) => i.exercicio === 'mesa-flexora')!.refazer!.kg).toBe(15)
 })

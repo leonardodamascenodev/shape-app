@@ -23,7 +23,7 @@ export function Tela({ titulo, voltar, acao, children }: Props) {
           {voltar.nome}
         </a>
       )}
-      <TituloGrande>{titulo}</TituloGrande>
+      <TituloGrande comAcao={!!acao}>{titulo}</TituloGrande>
       {acao && <div className="absolute top-[calc(env(safe-area-inset-top)+44px)] right-2">{acao}</div>}
       {children}
     </main>

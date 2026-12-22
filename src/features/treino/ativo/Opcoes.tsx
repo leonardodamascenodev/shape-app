@@ -128,7 +128,7 @@ export function Opcoes({ sessao, perfil, comBipe, comecaEm = 'menu', ficha, ante
       if (await executar(() => trocarNoTreino(onde.item.exercicio, para, sempre))) aoFechar()
     }
     return (
-      <Painel key={para} titulo={info(para).nome} aoFechar={() => setPara(null)}>
+      <Painel key={para} protegido titulo={info(para).nome} aoFechar={() => setPara(null)}>
         <p className="mb-3 text-[17px] leading-snug text-texto-2">No lugar de {onde.item.nome}.</p>
         <Lista>
           <Linha detalhe={destinos.hoje} aoTocar={() => void trocar(false)}>
