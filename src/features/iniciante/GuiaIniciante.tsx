@@ -189,10 +189,10 @@ export function GuiaIniciante({ perfil, voltar }: { perfil: Perfil; voltar: { hr
         ))}
       </div>
       {card.visual}
-      <h1 ref={titulo} tabIndex={-1} className="mt-6 text-[30px] leading-[1.1] font-bold tracking-tight text-balance outline-none">
+      <h1 ref={titulo} tabIndex={-1} className="mt-5 text-[30px] leading-[1.1] font-bold tracking-tight text-balance outline-none">
         {card.titulo}
       </h1>
-      <ul className="mt-4 mb-6 space-y-4">
+      <ul className="mt-4 mb-4 space-y-3">
         {card.itens.map(([Icone, texto]) => (
           <li key={texto} className="flex items-start gap-3 text-[19px] leading-snug">
             <Icone aria-hidden size={26} className="shrink-0 text-acento-texto" />
