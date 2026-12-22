@@ -1,0 +1,95 @@
+import { expect, test } from 'vitest'
+import type { TreinoFeito } from '../../db/tipos'
+import { faixa, preencher, recorde, sugerir, vezesAnteriores, volume, type ItemSessao, type Serie } from './cargas'
+
+const em = '2026-01-08T20:00:00.000Z'
+const serie = (kg: number | null, n: number, aquecimento?: true): Serie => ({ kg, n, em, ...(aquecimento && { aquecimento }) })
+const item = (exercicio: string, series: number, reps: string, ...feitas: Serie[]): ItemSessao => ({
+  exercicio,
+  nome: exercicio,
+  series,
+  reps,
+  descanso: 60,
+  feitas,
+})
+const supino = (kg: number, ...reps: number[]) => item('supino-reto', 4, '6–8', ...reps.map((n) => serie(kg, n)))
+
+test('faixa de repetições', () => {
+  expect(faixa('6–8')).toEqual({ min: 6, max: 8, segundos: false })
+  expect(faixa('12')).toEqual({ min: 12, max: 12, segundos: false })
+  expect(faixa('40–60 s')).toEqual({ min: 40, max: 60, segundos: true })
+})
+
+test.each<[string, ItemSessao, ItemSessao[], number | null, string]>([
+  ['nunca fez', supino(0), [], null, 'primeira'],
+  ['topo em todas', supino(0), [supino(60, 8, 8, 8, 8)], 62.5, 'subir'],
+  ['passou do topo', supino(0), [supino(60, 9, 8, 8, 8)], 62.5, 'subir'],
+  ['faltou uma repetição', supino(0), [supino(60, 8, 8, 8, 7)], 60, 'manter'],
+  ['faltou uma série', supino(0), [supino(60, 8, 8, 8)], 60, 'manter'],
+  ['cargas diferentes', supino(0), [item('supino-reto', 2, '6–8', serie(60, 8), serie(62.5, 8))], 62.5, 'manter'],
+  ['halter sobe 2', item('rosca-martelo', 2, '10–12'), [item('rosca-martelo', 2, '10–12', serie(20, 12), serie(20, 12))], 22, 'subir'],
+  ['máquina sobe 5', item('leg-press', 1, '10–12'), [item('leg-press', 1, '10–12', serie(50, 12))], 55, 'subir'],
+  ['2 treinos abaixo', supino(0), [supino(60, 5, 5, 5, 5), supino(60, 5, 5, 5, 5)], 60, 'manter'],
+  ['3 treinos abaixo', supino(0), Array(3).fill(supino(60, 6, 6, 5, 5)), 55, 'descer'],
+  ['3 abaixo com cargas diferentes', supino(0), [supino(60, 5), supino(57.5, 5), supino(60, 5)], 60, 'manter'],
+  ['carga leve desce ao menos um passo', item('rosca-martelo', 1, '10–12'), Array(3).fill(item('rosca-martelo', 1, '10–12', serie(3, 8))), 2, 'descer'],
+  ['não desce a zero', item('rosca-martelo', 1, '10–12'), Array(3).fill(item('rosca-martelo', 1, '10–12', serie(1, 8))), 1, 'manter'],
+  ['prancha não tem carga', item('prancha', 1, '40–60 s'), [item('prancha', 1, '40–60 s', serie(null, 60))], null, 'manter'],
+  ['barra fixa ganha peso extra', item('barra-fixa', 1, '6–10'), [item('barra-fixa', 1, '6–10', serie(0, 10))], 2.5, 'subir'],
+])('sugestão: %s', (_nome, alvo, anteriores, kg, motivo) => {
+  expect(sugerir(alvo, anteriores)).toEqual({ kg, motivo })
+})
+
+test('série extra não conta entre as previstas', () => {
+  expect(sugerir(supino(0), [{ ...supino(60, 8, 8, 8, 8, 5), extras: 1 }]).motivo).toBe('subir')
+})
+
+test('usa as últimas vezes do exercício, em qualquer treino, sem aquecimento nem itens vazios', () => {
+  const feito = (data: string, ...itens: ItemSessao[]) =>
+    ({ data, sessao: { inicio: em, fim: em, itens, esforco: null, nota: '' } }) as unknown as TreinoFeito
+  const anteriores = vezesAnteriores(
+    [
+      feito('2026-01-02', supino(55, 8)),
+      feito('2026-01-09', supino(0)),
+      feito('2026-01-06', supino(60, 7)),
+      { data: '2026-01-07' } as TreinoFeito,
+      feito('2026-01-08', item('supino-reto', 4, '6–8', serie(30, 8, true))),
+    ],
+    'supino-reto',
+  )
+  expect(anteriores.map((i) => i.feitas[0]!.kg)).toEqual([60, 55])
+})
+
+test('preenche a série com o que a pessoa provavelmente fez', () => {
+  const antes = supino(60, 8, 7, 7, 6)
+  expect(preencher(supino(0), [antes])).toEqual({ kg: 60, n: 8 })
+  expect(preencher(supino(60, 8), [antes])).toEqual({ kg: 60, n: 7 })
+  expect(preencher(supino(0), [supino(60, 8, 8, 8, 8)])).toEqual({ kg: 62.5, n: 6 })
+  expect(preencher(supino(65, 7), [antes])).toEqual({ kg: 65, n: 7 }) // mudou a carga: vale a série anterior
+  expect(preencher(supino(0), [])).toEqual({ kg: null, n: 6 })
+  expect(preencher(item('supino-reto', 4, '6–8', serie(30, 8, true)), [antes])).toEqual({ kg: 60, n: 8 })
+})
+
+test.each<[string, string, Serie, Serie[], string | null]>([
+  ['primeira vez', 'supino-reto', serie(60, 8), [], null],
+  ['mais carga', 'supino-reto', serie(62.5, 6), [serie(60, 8)], 'carga'],
+  ['mais repetições', 'supino-reto', serie(60, 9), [serie(60, 8)], 'reps'],
+  ['1RM', 'supino-reto', serie(57.5, 12), [serie(60, 8)], '1rm'],
+  ['1RM não vale acima de 12', 'supino-reto', serie(57.5, 15), [serie(60, 8)], null],
+  ['igual', 'supino-reto', serie(60, 8), [serie(60, 8)], null],
+  ['já superada com mais carga', 'supino-reto', serie(50, 7), [serie(50, 6), serie(60, 8)], null],
+  ['barra fixa sem 1RM', 'barra-fixa', serie(2.5, 12), [serie(5, 8)], null],
+  ['barra fixa sem peso extra', 'barra-fixa', serie(0, 9), [serie(0, 8)], 'reps'],
+  ['prancha', 'prancha', serie(null, 65), [serie(null, 60)], 'tempo'],
+  ['elevação de pernas', 'elevacao-pernas', serie(null, 14), [serie(null, 12)], 'reps'],
+])('recorde: %s', (_nome, id, nova, antes, esperado) => {
+  expect(recorde(id, nova, antes)).toBe(esperado)
+})
+
+test('volume soma os dois halteres e os dois lados', () => {
+  expect(volume([item('rosca-martelo', 1, '10', serie(20, 10))])).toBe(400)
+  expect(volume([item('agachamento-bulgaro', 1, '10', serie(10, 10))])).toBe(400)
+  expect(volume([item('remada-unilateral', 1, '10', serie(20, 10))])).toBe(400)
+  expect(volume([item('supino-reto', 1, '10', serie(30, 10, true), serie(60, 10))])).toBe(600)
+  expect(volume([item('prancha', 1, '40–60 s', serie(null, 60))])).toBe(0)
+})
