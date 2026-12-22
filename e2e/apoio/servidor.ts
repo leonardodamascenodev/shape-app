@@ -10,18 +10,20 @@ const TIPOS: Record<string, string> = {
   '.css': 'text/css',
   '.webp': 'image/webp',
   '.png': 'image/png',
-  '.woff2': 'font/woff2',
   '.webmanifest': 'application/manifest+json',
 }
 
 /** Relógio em cima e barra de gestos embaixo, no iPhone 13. O navegador de teste não tem nenhum dos dois. */
 export const MARGENS = { cima: 47, baixo: 34 }
 
-const FONTE = 'node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2'
+const FONTE = readFileSync('node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2').toString('base64')
 
-/** A letra do iPhone não existe fora dele. A Inter tem quase as mesmas medidas, e é um pouco mais larga. */
+/**
+ * A letra do iPhone não existe fora dele. A Inter tem quase as mesmas medidas, e é um pouco mais larga.
+ * Vai dentro do CSS: num arquivo à parte, ela sumiria quando o teste corta a internet.
+ */
 function comoNoIphone(css: string): string {
-  const fonte = '@font-face{font-family:"SF Pro Display";font-weight:100 900;src:url(/inter.woff2) format("woff2")}'
+  const fonte = `@font-face{font-family:"SF Pro Display";font-weight:100 900;src:url(data:font/woff2;base64,${FONTE}) format("woff2")}`
   return (
     fonte +
     css
@@ -38,7 +40,7 @@ export async function servir() {
   const servidor = createServer((pedido, resposta) => {
     if (!noAr) return void pedido.socket.destroy()
     const caminho = decodeURI((pedido.url ?? '/').split('?')[0]!)
-    const arquivo = caminho === '/inter.woff2' ? FONTE : join(pasta, caminho.replace(/^\/shape-app\//, '') || 'index.html')
+    const arquivo = join(pasta, caminho.replace(/^\/shape-app\//, '') || 'index.html')
     if (!existsSync(arquivo) || !statSync(arquivo).isFile()) return void resposta.writeHead(404).end()
     const tipo = extname(arquivo)
     resposta.writeHead(200, { 'content-type': TIPOS[tipo] ?? 'text/plain', 'cache-control': 'no-cache' })
