@@ -1,0 +1,38 @@
+import tailwindcss from '@tailwindcss/vite'
+import react from '@vitejs/plugin-react'
+import { VitePWA } from 'vite-plugin-pwa'
+import { defineConfig } from 'vitest/config'
+
+const base = '/shape-app/'
+
+export default defineConfig({
+  base,
+  plugins: [
+    react(),
+    tailwindcss(),
+    VitePWA({
+      // "prompt": a versão nova espera o toque em "Atualizar".
+      registerType: 'prompt',
+      includeAssets: ['icons/apple-touch-icon.png'],
+      manifest: {
+        id: base,
+        name: 'Shape',
+        short_name: 'Shape',
+        description: 'Treino, dieta e progresso no seu iPhone.',
+        lang: 'pt-BR',
+        start_url: base,
+        scope: base,
+        display: 'standalone',
+        orientation: 'portrait',
+        theme_color: '#0b0b0c',
+        background_color: '#0b0b0c',
+        icons: [
+          { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+          { src: 'icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
+      },
+    }),
+  ],
+  test: { environment: 'jsdom' },
+})
