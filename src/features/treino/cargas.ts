@@ -28,10 +28,12 @@ export function faixa(reps: string): { min: number; max: number; segundos: boole
   return { min, max, segundos: reps.endsWith('s') }
 }
 
-const PASSO = { barra: 2.5, halter: 1, maquina: 2.5, corpo: 2.5, nenhuma: 0 }
-const AUMENTO = { barra: 2.5, halter: 2, maquina: 5, corpo: 2.5, nenhuma: 0 }
+const PASSO = { barra: 2.5, halter: 1, maquina: 2.5, smith: 2.5, corpo: 2.5, nenhuma: 0 }
+const AUMENTO = { barra: 2.5, halter: 2, maquina: 5, smith: 5, corpo: 2.5, nenhuma: 0 }
 
 export const passo = (id: string): number => PASSO[info(id).carga]
+/** Aceita zero: só o peso do corpo na barra fixa, só a barra no Smith. */
+export const aceitaZero = (id: string): boolean => ['corpo', 'smith'].includes(info(id).carga)
 export const usaCarga = (id: string): boolean => info(id).carga !== 'nenhuma'
 export const validas = (item: ItemSessao): Serie[] => item.feitas.filter((s) => !s.aquecimento)
 

@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import type { TreinoFeito } from '../../db/tipos'
 import { faixa, preencher, recorde, sugerir, vezesAnteriores, volume, type ItemSessao, type Serie } from './cargas'
+import { textoCarga } from './textos'
 
 const em = '2026-01-08T20:00:00.000Z'
 const serie = (kg: number | null, n: number, aquecimento?: true): Serie => ({ kg, n, em, ...(aquecimento && { aquecimento }) })
@@ -104,4 +105,11 @@ test('volume soma os dois halteres e os dois lados', () => {
   expect(volume([item('remada-unilateral', 1, '10', serie(20, 10))])).toBe(400)
   expect(volume([item('supino-reto', 1, '10', serie(30, 10, true), serie(60, 10))])).toBe(600)
   expect(volume([item('prancha', 1, '40–60 s', serie(null, 60))])).toBe(0)
+})
+
+test('no Smith, a barra sozinha é zero e a carga sobe de 5 em 5', () => {
+  const stiff = (kg: number) => item('stiff-smith', 1, '8–10', serie(kg, 10))
+  expect(textoCarga('stiff-smith', 0)).toBe('Só a barra')
+  expect(textoCarga('stiff-smith', 20)).toBe('20 kg')
+  expect(sugerir(stiff(0), [stiff(0)])).toEqual({ kg: 5, motivo: 'subir' })
 })

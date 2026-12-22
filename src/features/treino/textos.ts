@@ -3,10 +3,12 @@ import { info } from './exercicios'
 
 const quilos = (kg: number) => `${kg.toLocaleString('pt-BR', { maximumFractionDigits: 2, useGrouping: 'always' })} kg`
 
-/** "60 kg", "+5 kg" ou "Peso do corpo". Vazio quando o exercício não usa carga. */
+/** "60 kg", "+5 kg" "Peso do corpo" ou "Só a barra". Vazio quando o exercício não usa carga. */
 export function textoCarga(id: string, kg: number | null): string {
   if (kg === null) return ''
-  if (info(id).carga !== 'corpo') return quilos(kg)
+  const { carga } = info(id)
+  if (carga === 'smith') return kg ? quilos(kg) : 'Só a barra'
+  if (carga !== 'corpo') return quilos(kg)
   return kg ? `+${quilos(kg)}` : 'Peso do corpo'
 }
 
@@ -23,6 +25,7 @@ export const ROTULO_CARGA = {
   barra: 'Carga total, com a barra',
   halter: 'Carga de cada halter',
   maquina: 'Carga marcada na máquina',
+  smith: 'Soma das anilhas, sem a barra',
   corpo: 'Peso extra',
   nenhuma: '',
 }

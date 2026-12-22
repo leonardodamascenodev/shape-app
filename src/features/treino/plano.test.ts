@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { EXERCICIOS } from './exercicios'
+import { EXERCICIOS, livre, proibido } from './exercicios'
 import { gerarPlano, type Limitacao } from './plano'
 
 const base = { experiencia: 'intermediario', minutos: 60, limitacoes: [] as Limitacao[] } as const
@@ -92,4 +92,49 @@ test('nenhuma combinação gera ficha vazia, repetida ou com exercício proibido
           for (const id of ids) expect(EXERCICIOS[id]!.evitar?.some((l) => limitacoes.includes(l)) ?? false).toBe(false)
         }
       }
+})
+
+test('com preferência por máquinas, cada livre vira a máquina combinada, com as mesmas séries e repetições', () => {
+  const misto = gerarPlano(base)
+  const plano = gerarPlano({ ...base, preferencia: 'maquinas' })
+  expect(plano.map(nomes)).toEqual([
+    ['supino-maquina', 'remada-maquina', 'desenvolvimento-maquina', 'puxada-frontal', 'rosca-polia', 'triceps-corda'],
+    ['agachamento-hack', 'stiff-smith', 'leg-press', 'mesa-flexora', 'panturrilha-em-pe', 'abdominal-maquina'],
+    ['supino-inclinado-maquina', 'supino-maquina', 'crucifixo-maquina', 'desenvolvimento-maquina', 'elevacao-lateral-polia', 'triceps-corda'],
+    ['puxada-neutra', 'remada-baixa', 'remada-maquina', 'face-pull', 'rosca-martelo-polia', 'rosca-scott-maquina'],
+    ['leg-press', 'gluteo-polia', 'cadeira-extensora', 'mesa-flexora', 'panturrilha-sentado', 'abdominal-polia', 'prancha'],
+  ])
+  const alvo = (p: typeof plano) => p.map((t) => t.itens.map((i) => [i.series, i.reps]))
+  expect(alvo(plano)).toEqual(alvo(misto))
+  expect(plano[4]!.itens[1]).toMatchObject({ descanso: 60, porLado: true })
+  expect(plano[4]!.itens[0]!.porLado).toBeUndefined()
+})
+
+test('sem preferência é o mesmo que misto', () => {
+  expect(gerarPlano({ ...base, preferencia: 'misto' })).toEqual(gerarPlano(base))
+})
+
+test('com máquinas, nenhuma limitação repete, libera proibido ou deixa livre sem necessidade', () => {
+  const todas: Limitacao[] = ['ombro', 'joelho', 'lombar', 'punho']
+  for (let mascara = 0; mascara < 16; mascara++)
+    for (const experiencia of ['iniciante', 'intermediario'] as const)
+      for (const minutos of [45, 60, 75] as const) {
+        const limitacoes = todas.filter((_, i) => mascara & (1 << i))
+        for (const treino of gerarPlano({ experiencia, minutos, limitacoes, preferencia: 'maquinas' })) {
+          const ids = nomes(treino)
+          expect(ids.length).toBeGreaterThanOrEqual(3)
+          expect(new Set(ids).size).toBe(ids.length)
+          for (const id of ids) {
+            expect(proibido(id, limitacoes)).toBe(false)
+            if (livre(id)) for (const m of EXERCICIOS[id]!.maquinas!) expect(proibido(m, limitacoes) || ids.includes(m), `${id} → ${m}`).toBe(true)
+          }
+        }
+      }
+})
+
+test('todo exercício livre tem equivalente em máquina, e a máquina não é livre', () => {
+  for (const id of Object.keys(EXERCICIOS).filter(livre)) {
+    expect(EXERCICIOS[id]!.maquinas?.length, id).toBeGreaterThan(0)
+    for (const m of EXERCICIOS[id]!.maquinas!) expect(EXERCICIOS[m] && !livre(m), m).toBe(true)
+  }
 })

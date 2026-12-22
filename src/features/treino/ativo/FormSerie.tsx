@@ -2,7 +2,7 @@ import { Minus, Plus } from 'lucide-react'
 import { useId, useState, type ReactNode } from 'react'
 import { Aviso, BotaoPrincipal } from '../../../components/controles'
 import { lerNumero } from '../../../lib/numeros'
-import { faixa, passo, usaCarga, type ItemSessao } from '../cargas'
+import { aceitaZero, faixa, passo, usaCarga, type ItemSessao } from '../cargas'
 import { info } from '../exercicios'
 import { ROTULO_CARGA, unidade } from '../textos'
 
@@ -64,14 +64,15 @@ export function FormSerie({ item, inicial, acao, ocupado, erro, aoSalvar, childr
   const [falta, setFalta] = useState<string | null>(null)
   const { carga } = info(item.exercicio)
   const comCarga = usaCarga(item.exercicio)
+  const zero = aceitaZero(item.exercicio)
   const { segundos } = faixa(item.reps)
 
   function salvar() {
     const valorKg = comCarga ? lerNumero(kg) : null
     const valorN = lerNumero(n)
-    if (comCarga && (valorKg === null || valorKg > KG_MAXIMO || (valorKg === 0 && carga !== 'corpo'))) {
+    if (comCarga && (valorKg === null || valorKg > KG_MAXIMO || (valorKg === 0 && !zero))) {
       return setFalta(
-        carga === 'corpo' ? 'Digite o peso extra. Sem peso extra, use 0.' : `Digite a carga, entre 0,5 e ${KG_MAXIMO} kg.`,
+        zero ? `Digite ${carga === 'corpo' ? 'o peso extra. Sem peso extra' : 'a soma das anilhas. Só com a barra'}, use 0.` : `Digite a carga, entre 0,5 e ${KG_MAXIMO} kg.`,
       )
     }
     const maximo = segundos ? SEGUNDOS_MAXIMO : REPS_MAXIMO
@@ -98,7 +99,7 @@ export function FormSerie({ item, inicial, acao, ocupado, erro, aoSalvar, childr
           nome="carga"
           valor={kg}
           passo={passo(item.exercicio)}
-          min={carga === 'corpo' ? 0 : passo(item.exercicio)}
+          min={zero ? 0 : passo(item.exercicio)}
           aoMudar={setKg}
         />
       )}

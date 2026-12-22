@@ -45,6 +45,13 @@ const FOTOS = {
   'supino-halteres': 'Dumbbell_Bench_Press',
   'crucifixo-inverso': 'Reverse_Machine_Flyes',
   'cadeira-flexora': 'Seated_Leg_Curl',
+  'remada-maquina': 'Leverage_Iso_Row',
+  'rosca-polia': 'Standing_Biceps_Cable_Curl',
+  'stiff-smith': 'Smith_Machine_Stiff-Legged_Deadlift',
+  'abdominal-maquina': 'Ab_Crunch_Machine',
+  'rosca-martelo-polia': 'Cable_Hammer_Curls_-_Rope_Attachment',
+  'rosca-scott-maquina': 'Machine_Preacher_Curls',
+  'supino-smith': 'Smith_Machine_Bench_Press',
 }
 
 await mkdir('public/exercicios', { recursive: true })

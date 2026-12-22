@@ -1,6 +1,6 @@
-import { info, proibido as naoPode, type Limitacao } from './exercicios'
+import { info, livre, proibido as naoPode, type Limitacao, type Preferencia } from './exercicios'
 
-export type { Limitacao }
+export type { Limitacao, Preferencia }
 export type TreinoId = 'upper' | 'lower' | 'push' | 'pull' | 'legs'
 export type Experiencia = 'iniciante' | 'intermediario'
 export type Minutos = 45 | 60 | 75
@@ -94,18 +94,30 @@ const BASE: { id: TreinoId; nome: string; linhas: Linha[] }[] = [
 
 export const TREINO_IDS = BASE.map((t) => t.id)
 
-/** Troca o que a limitação não permite, sem repetir exercício na ficha. */
-function adaptar(linhas: Linha[], limitacoes: Limitacao[]): Linha[] {
+/** Só máquinas e polias: as do próprio exercício, as trocas por limitação e as máquinas dessas trocas. */
+function emMaquina(id: string): string[] {
+  const { maquinas = [], trocas = [] } = info(id)
+  return [...maquinas, ...trocas, ...trocas.flatMap((t) => info(t).maquinas ?? [])].filter((t) => !livre(t))
+}
+
+/** Troca o que a limitação não permite e, para quem prefere máquinas, os livres. Nunca repete exercício na ficha. */
+function adaptar(linhas: Linha[], limitacoes: Limitacao[], preferencia: Preferencia): Linha[] {
   const proibido = (id: string) => naoPode(id, limitacoes)
-  const naFicha = new Set(linhas.map(([id]) => id).filter((id) => !proibido(id)))
+  const sai = (id: string) => proibido(id) || (preferencia === 'maquinas' && livre(id))
+  const naFicha = new Set(linhas.map(([id]) => id).filter((id) => !sai(id)))
   return linhas.flatMap((linha): Linha[] => {
     const [id, series, reps, descanso] = linha
-    if (!proibido(id)) return [linha]
-    const troca = info(id).trocas?.find((t) => !proibido(t) && !naFicha.has(t))
+    if (!sai(id)) return [linha]
+    const cabe = (t: string) => !proibido(t) && !naFicha.has(t)
+    let troca = preferencia === 'maquinas' ? emMaquina(id).find(cabe) : undefined
+    // Sem máquina que sirva, o exercício livre continua; se nem ele pode, vale a troca livre.
+    if (!troca) troca = cabe(id) ? id : info(id).trocas?.find(cabe)
     if (!troca) return []
     naFicha.add(troca)
+    if (troca === id) return [linha]
     const virouIsolador = info(id).composto && !info(troca).composto
-    return [virouIsolador ? [troca, series, '12–15', 60] : [troca, series, reps, descanso]]
+    if (!virouIsolador) return [[troca, series, reps, descanso]]
+    return [[troca, series, proibido(id) ? '12–15' : reps, 60]]
   })
 }
 
@@ -128,10 +140,12 @@ function caberNoTempo(linhas: Linha[], minutos: Minutos): Linha[] {
   return restantes
 }
 
-export function gerarPlano(e: { experiencia: Experiencia; minutos: Minutos; limitacoes: Limitacao[] }): Treino[] {
+type Escolhas = { experiencia: Experiencia; minutos: Minutos; limitacoes: Limitacao[]; preferencia?: Preferencia }
+
+export function gerarPlano(e: Escolhas): Treino[] {
   const iniciante = e.experiencia === 'iniciante'
   return BASE.map(({ id, nome, linhas }, ordem) => {
-    const ajustadas = adaptar(linhas, e.limitacoes).map(
+    const ajustadas = adaptar(linhas, e.limitacoes, e.preferencia ?? 'misto').map(
       ([ex, series, reps, descanso]): Linha => [ex, iniciante ? Math.min(series, 3) : series, reps, descanso],
     )
     const finais = caberNoTempo(ajustadas, e.minutos)
