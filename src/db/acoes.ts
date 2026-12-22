@@ -60,19 +60,29 @@ export async function recalcularMetas(): Promise<void> {
   })
 }
 
-async function gravarTreino(treinoId: TreinoId, data: DataLocal, feitoEm: string | null) {
+/** A data é a chave da tabela: gravar num dia ocupado falha, e a mensagem precisa dizer isso. */
+export async function seDiaLivre(gravar: () => PromiseLike<void>): Promise<void> {
   try {
-    await banco.transaction('rw', banco.plano, banco.treinosFeitos, async () => {
-      const ficha = await banco.plano.get(treinoId)
-      if (!ficha) throw new ErroRegistro('Não encontrei essa ficha no seu plano.')
-      await banco.treinosFeitos.add({ data, feitoEm, treinoId, ficha })
-    })
+    await gravar()
   } catch (erro) {
     if (erro instanceof Error && erro.name === 'ConstraintError') {
       throw new ErroRegistro('Esse dia já tem um treino marcado.')
     }
     throw erro
   }
+}
+
+async function gravarTreino(treinoId: TreinoId, data: DataLocal, feitoEm: string | null) {
+  await seDiaLivre(() =>
+    banco.transaction('rw', banco.plano, banco.treinosFeitos, banco.emAndamento, async () => {
+      if ((await banco.emAndamento.get('eu'))?.data === data) {
+        throw new ErroRegistro('Esse dia tem um treino em andamento. Termine ou descarte antes.')
+      }
+      const ficha = await banco.plano.get(treinoId)
+      if (!ficha) throw new ErroRegistro('Não encontrei essa ficha no seu plano.')
+      await banco.treinosFeitos.add({ data, feitoEm, treinoId, ficha })
+    }),
+  )
 }
 
 export async function marcarFeito(treinoId: TreinoId): Promise<void> {
@@ -113,5 +123,6 @@ async function mudarConfig(mudanca: Partial<Config>) {
   })
 }
 
+export const mudarBipe = (bipe: boolean): Promise<void> => mudarConfig({ bipe })
 export const anotarBackup = (): Promise<void> => mudarConfig({ ultimoBackup: dataLocal(), adiadoAte: null })
 export const adiarLembrete = (): Promise<void> => mudarConfig({ adiadoAte: somarDias(dataLocal(), 7) })

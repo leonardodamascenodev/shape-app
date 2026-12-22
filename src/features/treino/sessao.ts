@@ -1,0 +1,197 @@
+import { dataLocal, type DataLocal } from '../../lib/datas'
+import { faixa, validas, type ItemSessao, type Serie } from './cargas'
+import { info } from './exercicios'
+import type { Treino, TreinoId } from './plano'
+
+/** O treino em andamento. Tudo que muda nele passa pelas funções abaixo, que nunca alteram o objeto recebido. */
+export type Sessao = {
+  id: 'eu'
+  /** O dia em que começou, mesmo que passe da meia-noite. */
+  data: DataLocal
+  inicio: string
+  retomadaEm?: string
+  treinoId: TreinoId
+  /** Cópia da ficha original, para o histórico. */
+  ficha: Treino
+  itens: ItemSessao[]
+  /** Posição em `itens`; null quando só falta o resumo. */
+  atual: number | null
+  /** A próxima série é de aquecimento. */
+  aquecendo?: true
+  /** Quando arrastou "Concluí a série" sem confirmar ainda. */
+  concluindo: string | null
+  descanso: { inicio: string; fim: string } | null
+}
+
+const DESCANSO_AQUECIMENTO = 60
+const PARADA_MS = 3 * 60 * 60 * 1000
+
+const iso = (ms: number) => new Date(ms).toISOString()
+const totalDe = (item: ItemSessao) => item.series + (item.extras ?? 0)
+
+export const pendente = (item: ItemSessao): boolean => !item.pulado && validas(item).length < totalDe(item)
+export const temSeries = (s: Sessao): boolean => s.itens.some((i) => validas(i).length > 0)
+
+export function criar(ficha: Treino, agora: Date): Sessao {
+  return {
+    id: 'eu',
+    data: dataLocal(agora),
+    inicio: agora.toISOString(),
+    treinoId: ficha.id,
+    ficha,
+    itens: ficha.itens.map((i) => ({ ...i, feitas: [] })),
+    atual: 0,
+    concluindo: null,
+    descanso: null,
+  }
+}
+
+export function posicao(s: Sessao): { item: ItemSessao; indice: number; numero: number; total: number } | null {
+  const item = s.atual === null ? undefined : s.itens[s.atual]
+  if (!item) return null
+  return { item, indice: s.atual!, numero: validas(item).length + 1, total: totalDe(item) }
+}
+
+const trocarItem = (itens: ItemSessao[], indice: number, item: ItemSessao) => itens.map((i, n) => (n === indice ? item : i))
+const semPulo = ({ pulado: _, ...item }: ItemSessao): ItemSessao => item
+const semAquecer = ({ aquecendo: _, ...s }: Sessao): Sessao => s
+
+/** Fica no atual enquanto houver série; depois o próximo pendente, dando a volta até os que ficaram para trás. */
+function avancar(s: Sessao): Sessao {
+  const n = s.itens.length
+  const partida = s.atual ?? 0
+  for (let k = 0; k < n; k++) {
+    const indice = (partida + k) % n
+    if (pendente(s.itens[indice]!)) return { ...s, atual: indice }
+  }
+  return { ...s, atual: null, descanso: null, concluindo: null }
+}
+
+export const aquecer = (s: Sessao): Sessao => ({ ...s, aquecendo: true, descanso: null })
+export const cancelarAquecimento = semAquecer
+
+export const concluir = (s: Sessao, agora: Date): Sessao =>
+  s.atual === null || s.concluindo ? s : { ...s, concluindo: agora.toISOString() }
+
+export const cancelarConclusao = (s: Sessao): Sessao => ({ ...s, concluindo: null })
+
+/** Só registra o que foi arrastado antes: um segundo "Confirmar" não acha nada para gravar. */
+export function registrar(s: Sessao, { kg, n }: { kg: number | null; n: number }): Sessao {
+  const onde = posicao(s)
+  if (!onde || !s.concluindo) return s
+  const { item, indice } = onde
+  const serie: Serie = { kg, n, em: s.concluindo, ...(s.aquecendo && { aquecimento: true as const }) }
+  const segundos = s.aquecendo ? DESCANSO_AQUECIMENTO : item.descanso
+  return avancar({
+    ...semAquecer(s),
+    itens: trocarItem(s.itens, indice, { ...item, feitas: [...item.feitas, serie] }),
+    concluindo: null,
+    descanso: { inicio: serie.em, fim: iso(Date.parse(serie.em) + segundos * 1000) },
+  })
+}
+
+/** A série mais recente, em qualquer exercício. */
+export function ultimaSerie(s: Sessao): { serie: Serie; indice: number } | null {
+  let ultima: { serie: Serie; indice: number } | null = null
+  s.itens.forEach((item, indice) => {
+    for (const serie of item.feitas) if (!ultima || serie.em > ultima.serie.em) ultima = { serie, indice }
+  })
+  return ultima
+}
+
+export function desfazer(s: Sessao): Sessao {
+  const ultima = ultimaSerie(s)
+  if (!ultima) return s
+  const { serie, indice } = ultima
+  const item = semPulo(s.itens[indice]!)
+  return {
+    ...semAquecer(s),
+    ...(serie.aquecimento && { aquecendo: true as const }),
+    itens: trocarItem(s.itens, indice, { ...item, feitas: item.feitas.filter((f) => f.em !== serie.em) }),
+    atual: indice,
+    concluindo: null,
+    descanso: null,
+  }
+}
+
+/** Muda ou apaga (null) a série terminada em `em`. */
+export function corrigir(s: Sessao, em: string, nova: { kg: number | null; n: number } | null): Sessao {
+  const itens = s.itens.map((item) => ({
+    ...item,
+    feitas: item.feitas.flatMap((f) => (f.em !== em ? [f] : nova ? [{ ...f, ...nova }] : [])),
+  }))
+  const mudada = { ...s, itens }
+  return s.atual === null ? avancar(mudada) : mudada
+}
+
+export function ajustarDescanso(s: Sessao, segundos: number, agora: Date): Sessao {
+  if (!s.descanso) return s
+  const fim = Math.max(agora.getTime(), Date.parse(s.descanso.fim) + segundos * 1000)
+  return { ...s, descanso: { ...s.descanso, fim: iso(fim) } }
+}
+
+export const pularDescanso = (s: Sessao): Sessao => ({ ...s, descanso: null })
+
+export function pularExercicio(s: Sessao): Sessao {
+  const onde = posicao(s)
+  if (!onde) return s
+  return avancar({
+    ...semAquecer(s),
+    itens: trocarItem(s.itens, onde.indice, { ...onde.item, pulado: true }),
+    concluindo: null,
+  })
+}
+
+const irPara = (s: Sessao, indice: number, item: ItemSessao): Sessao => ({
+  ...semAquecer(s),
+  itens: trocarItem(s.itens, indice, item),
+  atual: indice,
+  concluindo: null,
+})
+
+export const fazerAgora = (s: Sessao, indice: number): Sessao => irPara(s, indice, semPulo(s.itens[indice]!))
+
+export function maisUmaSerie(s: Sessao, indice: number): Sessao {
+  const item = semPulo(s.itens[indice]!)
+  return irPara(s, indice, { ...item, extras: (item.extras ?? 0) + 1 })
+}
+
+/** Repetições e descanso continuam iguais, a não ser que mude o tipo de exercício. */
+function alvoDaTroca(de: ItemSessao, para: string): { reps: string; descanso: number } {
+  if (para === 'prancha') return { reps: '40–60 s', descanso: 45 }
+  if (faixa(de.reps).segundos) return { reps: '10–15', descanso: 60 }
+  if (info(de.exercicio).composto && !info(para).composto) return { reps: '12–15', descanso: 60 }
+  return { reps: de.reps, descanso: de.descanso }
+}
+
+/** As séries feitas ficam no exercício antigo; o novo recebe as que faltam. */
+export function trocar(s: Sessao, para: string): Sessao {
+  const onde = posicao(s)
+  if (!onde || s.itens.some((i) => i.exercicio === para)) return s
+  const { item, indice, numero, total } = onde
+  const { nome, porLado } = info(para)
+  const novo: ItemSessao = {
+    exercicio: para,
+    nome,
+    series: total - numero + 1,
+    ...alvoDaTroca(item, para),
+    ...(porLado && { porLado }),
+    feitas: [],
+  }
+  const comecou = item.feitas.length > 0
+  const itens = s.itens.flatMap((i, n) => (n !== indice ? [i] : comecou ? [{ ...i, pulado: true as const }, novo] : [novo]))
+  return { ...semAquecer(s), itens, atual: comecou ? indice + 1 : indice, concluindo: null }
+}
+
+export const encerrar = (s: Sessao): Sessao =>
+  avancar({ ...semAquecer(s), itens: s.itens.map((i) => (pendente(i) ? { ...i, pulado: true } : i)) })
+
+export const retomar = (s: Sessao, agora: Date): Sessao => ({ ...s, retomadaEm: agora.toISOString() })
+
+export function ultimaAtividade(s: Sessao): number {
+  const instantes = [s.inicio, s.retomadaEm, s.concluindo, ultimaSerie(s)?.serie.em]
+  return Math.max(...instantes.map((i) => (i ? Date.parse(i) : 0)))
+}
+
+/** Tempo demais sem registro: provavelmente a pessoa foi embora sem encerrar. */
+export const parada = (s: Sessao, agora: number): boolean => agora - ultimaAtividade(s) >= PARADA_MS

@@ -1,8 +1,9 @@
 import Dexie, { type EntityTable } from 'dexie'
 import type { Treino } from '../features/treino/plano'
+import type { Sessao } from '../features/treino/sessao'
 import type { Agua, Cintura, Config, Perfil, Peso, TreinoFeito } from './tipos'
 
-class Banco extends Dexie {
+export class Banco extends Dexie {
   perfil!: EntityTable<Perfil, 'id'>
   plano!: EntityTable<Treino, 'id'>
   // A data é a chave: o próprio banco impede dois treinos no mesmo dia.
@@ -11,10 +12,11 @@ class Banco extends Dexie {
   cinturas!: EntityTable<Cintura, 'data'>
   agua!: EntityTable<Agua, 'data'>
   config!: EntityTable<Config, 'id'>
+  emAndamento!: EntityTable<Sessao, 'id'>
 
-  constructor() {
-    super('shape')
-    // Já publicado: para mudar as tabelas, acrescente version(2) e mantenha esta.
+  constructor(nome = 'shape') {
+    super(nome)
+    // Já publicadas: para mudar as tabelas, acrescente version(3) e mantenha estas.
     this.version(1).stores({
       perfil: 'id',
       plano: 'id',
@@ -24,6 +26,7 @@ class Banco extends Dexie {
       agua: 'data',
       config: 'id',
     })
+    this.version(2).stores({ emAndamento: 'id' })
   }
 }
 

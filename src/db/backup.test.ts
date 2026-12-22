@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { beberAgua, concluirOnboarding, lancarTreino, marcarFeito } from './acoes'
+import { concluir, registrar, trocar } from '../features/treino/sessao'
 import { arquivoDoBackup, enviarBackup, ErroBackup, lerBackup, montarBackup, precisaLembrar, restaurarBackup } from './backup'
 import { banco } from './banco'
+import { iniciarTreino, mudarSessao, salvarSessao } from './sessao'
 import { pessoa } from './teste'
 import type { Config, Perfil } from './tipos'
 
@@ -72,7 +74,7 @@ test.each(['', '{', 'null', '[]', '42'])('recusa o texto "%s"', (texto) => {
 })
 
 test('arquivo de versão mais nova pede para atualizar', () => {
-  expect(() => lerBackup('{"app":"shape","formato":2}')).toThrow(/Atualize o Shape/)
+  expect(() => lerBackup('{"app":"shape","formato":3}')).toThrow(/Atualize o Shape/)
 })
 
 test('falha no meio da importação mantém os dados anteriores', async () => {
@@ -112,4 +114,57 @@ test('lembra aos 30 dias e respeita o adiamento', () => {
   expect(precisaLembrar('2026-01-31', perfil, config({ ultimoBackup: '2026-01-02' }))).toBe(false)
   expect(precisaLembrar('2026-01-31', perfil, config({ adiadoAte: '2026-02-07' }))).toBe(false)
   expect(precisaLembrar('2026-02-07', perfil, config({ adiadoAte: '2026-02-07' }))).toBe(true)
+})
+
+// ---- Formato 2: treinos com cargas e treino em andamento ----
+
+const umaSerie = (kg: number | null) => mudarSessao((s) => registrar(concluir(s, new Date()), { kg, n: 8 }))
+
+async function comCargas() {
+  await banco.treinosFeitos.clear()
+  await iniciarTreino('upper')
+  await umaSerie(60)
+  await salvarSessao({ esforco: 7, nota: 'ok' })
+  vi.setSystemTime(new Date(2026, 0, 9, 18))
+  await iniciarTreino('lower')
+  await mudarSessao((s) => trocar(s, 'prancha'))
+  await umaSerie(null)
+  await mudarSessao((s) => concluir(s, new Date()))
+}
+
+test('ida e volta com cargas, treino em andamento e preferência do bipe', async () => {
+  await comCargas()
+  await banco.config.update('eu', { bipe: false })
+  const antes = await tudo()
+  expect(antes.emAndamento).toHaveLength(1)
+  const backup = lerBackup(JSON.stringify(await montarBackup()))
+  await Promise.all(banco.tables.map((t) => t.clear()))
+  await restaurarBackup(backup)
+  expect(await tudo()).toEqual({ ...antes, config: [{ id: 'eu', ultimoBackup: '2026-01-09', adiadoAte: null, bipe: false }] })
+})
+
+test('importa o backup da etapa 2 e troca o treino em andamento', async () => {
+  const antigo = JSON.parse(JSON.stringify(await montarBackup()))
+  antigo.formato = 1
+  delete antigo.dados.emAndamento
+  await comCargas()
+  await restaurarBackup(lerBackup(JSON.stringify(antigo)))
+  expect(await banco.treinosFeitos.count()).toBe(2)
+  expect(await banco.emAndamento.count()).toBe(0)
+})
+
+test.each<[string, (b: Solto) => void]>([
+  ['repetições em texto', (b) => (b.dados.treinosFeitos[0].sessao.itens[0].feitas[0].n = '8')],
+  ['carga negativa', (b) => (b.dados.treinosFeitos[0].sessao.itens[0].feitas[0].kg = -1)],
+  ['esforço fora da escala', (b) => (b.dados.treinosFeitos[0].sessao.esforco = 11)],
+  ['posição fora da lista', (b) => (b.dados.emAndamento[0].atual = 99)],
+  ['exercício desconhecido em andamento', (b) => (b.dados.emAndamento[0].itens[0].exercicio = 'voar')],
+  ['descanso sem fim', (b) => (b.dados.emAndamento[0].descanso = { inicio: b.exportadoEm })],
+  ['em andamento sem ficha', (b) => delete b.dados.emAndamento[0].ficha],
+])('recusa backup com %s', async (_nome, estragar) => {
+  await comCargas()
+  const b = JSON.parse(JSON.stringify(await montarBackup()))
+  expect(() => lerBackup(JSON.stringify(b))).not.toThrow()
+  estragar(b)
+  expect(() => lerBackup(JSON.stringify(b))).toThrow(ErroBackup)
 })

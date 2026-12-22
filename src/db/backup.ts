@@ -1,9 +1,10 @@
+import { EXERCICIOS } from '../features/treino/exercicios'
 import { TREINO_IDS } from '../features/treino/plano'
 import { dataLocal, dataValida, somarDias, type DataLocal } from '../lib/datas'
 import { banco } from './banco'
 import { SINAIS, type Config, type Perfil } from './tipos'
 
-const FORMATO = 1
+const FORMATO = 2
 
 type Linha = Record<string, unknown>
 export type Backup = { app: 'shape'; formato: typeof FORMATO; exportadoEm: string; dados: Record<string, Linha[]> }
@@ -56,6 +57,24 @@ const forma =
   (v) =>
     objeto(v) && Object.entries(campos).every(([campo, regra]) => regra(v[campo]))
 
+const ITEM = {
+  exercicio: texto,
+  nome: texto,
+  series: positivo,
+  reps: texto,
+  descanso: numero,
+  porLado: um(true, undefined),
+}
+// O histórico pode citar exercício que saiu do catálogo; o que ainda vai ser treinado, não.
+const conhecido = um(...Object.keys(EXERCICIOS))
+
+const itemSessao = {
+  ...ITEM,
+  feitas: lista(forma({ kg: ou(numero, null), n: positivo, em: instante, aquecimento: um(true, undefined) })),
+  extras: ou(numero, undefined),
+  pulado: um(true, undefined),
+}
+
 const treino = forma({
   id: um(...TREINO_IDS),
   ordem: numero,
@@ -63,17 +82,26 @@ const treino = forma({
   rir: texto,
   minutos: numero,
   itens: lista(
-    forma({
-      exercicio: texto,
-      nome: texto,
-      series: positivo,
-      reps: texto,
-      descanso: numero,
-      porLado: um(true, undefined),
-    }),
+    forma(ITEM),
     1,
   ),
 })
+
+const sessao: Regra = (v) =>
+  forma({
+    id: um('eu'),
+    data: dataValida,
+    inicio: instante,
+    retomadaEm: ou(instante, undefined),
+    treinoId: um(...TREINO_IDS),
+    ficha: treino,
+    itens: lista(forma({ ...itemSessao, exercicio: conhecido }), 1),
+    atual: ou(numero, null),
+    aquecendo: um(true, undefined),
+    concluindo: ou(instante, null),
+    descanso: ou(forma({ inicio: instante, fim: instante }), null),
+  })(v) &&
+  um(null, ...((v as Linha).itens as unknown[]).keys())((v as Linha).atual)
 
 const TABELAS: Record<string, { chave: string; linha: Regra }> = {
   perfil: {
@@ -106,15 +134,31 @@ const TABELAS: Record<string, { chave: string; linha: Regra }> = {
   plano: { chave: 'id', linha: treino },
   treinosFeitos: {
     chave: 'data',
-    linha: forma({ data: dataValida, feitoEm: ou(instante, null), treinoId: um(...TREINO_IDS), ficha: treino }),
+    linha: forma({
+      data: dataValida,
+      feitoEm: ou(instante, null),
+      treinoId: um(...TREINO_IDS),
+      ficha: treino,
+      sessao: ou(
+        forma({
+          inicio: instante,
+          fim: instante,
+          itens: lista(forma(itemSessao), 1),
+          esforco: um(null, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10),
+          nota: (v) => typeof v === 'string',
+        }),
+        undefined,
+      ),
+    }),
   },
   pesos: { chave: 'data', linha: forma({ data: dataValida, kg: positivo }) },
   cinturas: { chave: 'data', linha: forma({ data: dataValida, cm: positivo }) },
   agua: { chave: 'data', linha: forma({ data: dataValida, goles: lista(positivo) }) },
   config: {
     chave: 'id',
-    linha: forma({ id: um('eu'), ultimoBackup: ou(dataValida, null), adiadoAte: ou(dataValida, null) }),
+    linha: forma({ id: um('eu'), ultimoBackup: ou(dataValida, null), adiadoAte: ou(dataValida, null), bipe: um(true, false, undefined) }),
   },
+  emAndamento: { chave: 'id', linha: sessao },
 }
 
 export function lerBackup(conteudo: string): Backup {
@@ -130,8 +174,10 @@ export function lerBackup(conteudo: string): Backup {
   }
 
   const danificado = new ErroBackup('Esse backup está incompleto ou danificado. Seus dados não mudaram.')
-  const { dados } = b
-  if (b.formato !== FORMATO || !instante(b.exportadoEm) || !objeto(dados)) throw danificado
+  const { formato } = b
+  // O formato 1, da etapa 2, não tinha treino em andamento.
+  const dados = formato === 1 && objeto(b.dados) ? { ...b.dados, emAndamento: [] } : b.dados
+  if ((formato !== 1 && formato !== FORMATO) || !instante(b.exportadoEm) || !objeto(dados)) throw danificado
   for (const [nome, { chave, linha }] of Object.entries(TABELAS)) {
     const linhas = dados[nome]
     if (!Array.isArray(linhas) || !linhas.every(linha)) throw danificado
@@ -139,7 +185,7 @@ export function lerBackup(conteudo: string): Backup {
   }
   const quantas = (nome: string) => (dados[nome] as Linha[]).length
   if (quantas('perfil') !== 1 || quantas('plano') !== TREINO_IDS.length) throw danificado
-  return b as Backup
+  return { ...b, formato: FORMATO, dados } as Backup
 }
 
 /** Troca tudo o que está no aparelho. Se algo falhar, a transação desfaz a troca inteira. */
@@ -151,7 +197,8 @@ export async function restaurarBackup(b: Backup): Promise<void> {
       await tabela.clear()
       await tabela.bulkAdd(b.dados[tabela.name] ?? [])
     }
-    await banco.config.put({ id: 'eu', ultimoBackup: exportado < hoje ? exportado : hoje, adiadoAte: null })
+    const config = await banco.config.get('eu')
+    await banco.config.put({ ...config, id: 'eu', ultimoBackup: exportado < hoje ? exportado : hoje, adiadoAte: null })
   })
 }
 
