@@ -4,19 +4,22 @@ import { useCallback, useRef, useState } from 'react'
 import { Aviso } from '../../../components/controles'
 import { Painel } from '../../../components/Painel'
 import { banco } from '../../../db/banco'
-import { marcarVisto } from '../../../db/acoes'
+import { marcarExplicado, marcarVisto } from '../../../db/acoes'
 import { mudarSessao } from '../../../db/sessao'
-import type { Guiado, Perfil, TreinoFeito } from '../../../db/tipos'
+import type { Config, Guiado, Perfil, TreinoFeito } from '../../../db/tipos'
 import { useAcao } from '../../../lib/acao'
 import { cronometro } from '../../../lib/datas'
 import { useAgora } from '../../../lib/relogio'
 import { prepararSom } from '../../../lib/som'
-import { preencher, serieDeAquecimento, validas, vezesAnteriores } from '../cargas'
+import { meta, serieDeAquecimento, validas, vezesAnteriores, type ItemSessao, type Regras } from '../cargas'
+import { cargaInicial } from '../degraus'
 import { info } from '../exercicios'
 import { GUIA } from '../guia'
 import { PREPARO } from '../preparo'
 import * as S from '../sessao'
+import { estadoTeste, revalidar } from '../teste'
 import { ComoFazer, type Passo as PassoDoGuia } from './ComoFazer'
+import { PainelFizDiferente } from './FizDiferente'
 import { FormSerie } from './FormSerie'
 import { Opcoes } from './Opcoes'
 import { PassoDescanso } from './PassoDescanso'
@@ -49,11 +52,13 @@ function Andamento({ sessao }: { sessao: S.Sessao }) {
   )
 }
 
-/** Vence sozinho: quando o descanso acaba, a tela passa para a próxima série. */
 type PropsPasso = {
   sessao: S.Sessao
   feitos: TreinoFeito[]
   guias: Guiado[]
+  config: Config | undefined
+  regras: (exercicio: string) => Regras
+  conferir: (item: ItemSessao) => ItemSessao
   ocupado: boolean
   /** Outro painel aberto: o guia espera. */
   coberto: boolean
@@ -63,9 +68,13 @@ type PropsPasso = {
   aoComecar: (exercicio: string) => void
   aoVerComo: () => void
   aoAnotar: (exercicio: string) => void
+  aoCorrigir: (em: string) => void
+  aoTrocar: () => void
 }
 
-function Passo({ sessao, feitos, guias, ocupado, coberto, mudar, aoEstrear, aoComecar, aoVerComo, aoAnotar }: PropsPasso) {
+/** Vence sozinho: quando o descanso acaba, a tela passa para a próxima série. Só a pergunta do teste a segura. */
+function Passo(props: PropsPasso) {
+  const { sessao, feitos, guias, config, regras, conferir, ocupado, coberto, mudar, aoEstrear, aoComecar, aoVerComo, aoAnotar, aoCorrigir, aoTrocar } = props
   const agora = useAgora()
   const onde = S.posicao(sessao)!
   const anteriores = (id: string) => vezesAnteriores(feitos, id)
@@ -75,49 +84,88 @@ function Passo({ sessao, feitos, guias, ocupado, coberto, mudar, aoEstrear, aoCo
   // Quem já registrou uma série não é interrompido: só o botão fica em destaque.
   const estreia = novo && !coberto && !feitas.length && !anteriores(exercicio).length
   const estrear = useCallback(() => aoEstrear(exercicio), [aoEstrear, exercicio])
-  if (sessao.descanso && agora < Date.parse(sessao.descanso.fim)) {
-    return <PassoDescanso sessao={sessao} onde={onde} anteriores={anteriores} ocupado={ocupado} semRegulagem={(id) => !!PREPARO[id]?.regulagem && !guiado(id)?.regulagem} aoAnotar={aoAnotar} mudar={mudar} />
+  const descansando = !!sessao.descanso && agora < Date.parse(sessao.descanso.fim)
+  if (descansando || estadoTeste(onde.item, anteriores(exercicio), regras(exercicio))?.fase === 'perguntar') {
+    return (
+      <PassoDescanso
+        sessao={sessao}
+        onde={onde}
+        anteriores={anteriores}
+        regras={regras}
+        conferir={conferir}
+        ocupado={ocupado}
+        vencido={!descansando}
+        semRegulagem={(id) => !!PREPARO[id]?.regulagem && !guiado(id)?.regulagem}
+        aoAnotar={aoAnotar}
+        aoCorrigir={aoCorrigir}
+        mudar={mudar}
+      />
+    )
   }
   return (
     <PassoSerie
+      // Uma tela por série: a carga escolhida num teste não passa para o seguinte.
+      key={`${exercicio} ${feitas.length}`}
       sessao={sessao}
       onde={onde}
       anteriores={anteriores(exercicio)}
+      regras={regras(exercicio)}
       ocupado={ocupado}
       novo={novo}
+      explicar={{ correcao: !config?.viuCorrecao, teste: !config?.viuTeste }}
       aoEstrear={estreia ? estrear : undefined}
       regulagem={PREPARO[exercicio]?.regulagem ? { texto: guiado(exercicio)?.regulagem, aoAnotar: () => aoAnotar(exercicio) } : undefined}
       aoVerComo={aoVerComo}
+      aoCorrigir={aoCorrigir}
+      aoTrocar={aoTrocar}
       aoCancelarAquecimento={() => mudar(S.cancelarAquecimento)}
-      aoConcluir={() => {
+      aoConcluir={(valores, teste) => {
         aoComecar(exercicio)
         prepararSom()
         const quando = new Date()
-        mudar((s) => S.concluir(s, quando))
+        mudar((s) => S.fazer(s, valores, quando, { vistas: feitas.length, exercicio, teste }))
+        const aviso = teste ? 'viuTeste' : 'viuCorrecao'
+        if (!sessao.aquecendo && !config?.[aviso]) marcarExplicado(aviso).catch(() => {})
       }}
     />
   )
 }
 
 export function TreinoAtivo({ perfil, sessao, comBipe }: { perfil: Perfil; sessao: S.Sessao; comBipe: boolean }) {
-  const [opcoes, setOpcoes] = useState(false)
+  const [opcoes, setOpcoes] = useState<false | 'menu' | 'trocar'>(false)
   const [como, setComo] = useState<{ exercicio: string; comecaEm: PassoDoGuia } | null>(null)
   const [anotando, setAnotando] = useState<string | null>(null)
+  /** A série aberta em "Fiz diferente". */
+  const [corrigindo, setCorrigindo] = useState<string | null>(null)
   // Se gravar o "visto" falhar, o guia não volta a abrir enquanto a tela estiver aberta.
   const estreados = useRef(new Set<string>())
   const passo = useAcao()
   const confirmacao = useAcao()
-  const feitos = useLiveQuery(() => banco.treinosFeitos.toArray())
-  const guias = useLiveQuery(() => banco.guias.toArray())
+  const dados = useLiveQuery(async () => {
+    const [feitos, guias, peso, config] = await Promise.all([
+      banco.treinosFeitos.toArray(),
+      banco.guias.toArray(),
+      banco.pesos.orderBy('data').last(),
+      banco.config.get('eu'),
+    ])
+    return { feitos, guias, peso, config }
+  })
   const estrear = useCallback((exercicio: string) => {
     if (estreados.current.has(exercicio)) return
     estreados.current.add(exercicio)
     setComo({ exercicio, comecaEm: 'Ajuste' })
   }, [])
   const onde = S.posicao(sessao)
-  if (!feitos || !guias) return null
+  if (!dados) return null
 
+  const { feitos, guias, config } = dados
   const guiado = (id: string) => guias.find((g) => g.exercicio === id)
+  const pesoKg = dados.peso?.kg ?? perfil.metas.pesoBase
+  const regras = (id: string): Regras => {
+    const degrau = guiado(id)?.degrau
+    return { degrau, pesoCorpo: pesoKg, rir: sessao.ficha.rir, inicial: cargaInicial(id, { ...perfil, pesoKg }, degrau) }
+  }
+  const conferir = (item: ItemSessao) => revalidar(item, vezesAnteriores(feitos, item.exercicio), regras(item.exercicio))
   const verComo = () => {
     if (!onde) return
     const { exercicio } = onde.item
@@ -132,6 +180,8 @@ export function TreinoAtivo({ perfil, sessao, comBipe }: { perfil: Perfil; sessa
   }
   const mudar = (f: (s: S.Sessao) => S.Sessao) => void passo.executar(() => mudarSessao(f))
   const anteriores = onde ? vezesAnteriores(feitos, onde.item.exercicio) : []
+  // Série aberta na versão antiga, sem histórico: a estimativa do teste não entra como se fosse a carga da pessoa.
+  const testando = !!onde && estadoTeste(onde.item, anteriores, regras(onde.item.exercicio))?.fase === 'testar'
 
   return (
     <main
@@ -150,7 +200,7 @@ export function TreinoAtivo({ perfil, sessao, comBipe }: { perfil: Perfil; sessa
           aria-label="Opções"
           onClick={() => {
             prepararSom()
-            setOpcoes(true)
+            setOpcoes('menu')
           }}
           className="-mr-2 grid size-14 place-items-center text-texto-2"
         >
@@ -165,15 +215,20 @@ export function TreinoAtivo({ perfil, sessao, comBipe }: { perfil: Perfil; sessa
           sessao={sessao}
           feitos={feitos}
           guias={guias}
+          config={config}
+          regras={regras}
+          conferir={conferir}
           ocupado={passo.ocupado}
-          coberto={opcoes || !!como || !!anotando || !!sessao.concluindo}
+          coberto={!!opcoes || !!como || !!anotando || !!corrigindo || !!sessao.concluindo}
           mudar={mudar}
           aoEstrear={estrear}
           aoComecar={(id) => void estreados.current.add(id)}
           aoVerComo={verComo}
           aoAnotar={setAnotando}
+          aoCorrigir={setCorrigindo}
+          aoTrocar={() => setOpcoes('trocar')}
         />
-      ) : <Resumo sessao={sessao} feitos={feitos} />}
+      ) : <Resumo sessao={sessao} feitos={feitos} aoCorrigir={setCorrigindo} />}
       {passo.erro && (
         <div className="mt-3">
           <Aviso>{passo.erro}</Aviso>
@@ -188,7 +243,12 @@ export function TreinoAtivo({ perfil, sessao, comBipe }: { perfil: Perfil; sessa
             // Uma série por formulário: a próxima começa com os valores dela.
             key={sessao.concluindo}
             item={onde.item}
-            inicial={sessao.aquecendo ? serieDeAquecimento(onde.item, anteriores) : preencher(onde.item, anteriores)}
+            degrau={regras(onde.item.exercicio).degrau}
+            inicial={
+              testando
+                ? { ...meta(onde.item, anteriores, regras(onde.item.exercicio)), kg: null }
+                : (sessao.aquecendo ? serieDeAquecimento : meta)(onde.item, anteriores, regras(onde.item.exercicio))
+            }
             perguntar={!sessao.aquecendo}
             acao="Confirmar"
             ocupado={confirmacao.ocupado}
@@ -215,9 +275,25 @@ export function TreinoAtivo({ perfil, sessao, comBipe }: { perfil: Perfil; sessa
         </Painel>
       )}
       {anotando && (
-        <PainelRegulagem exercicio={anotando} nome={info(anotando).nome} texto={guiado(anotando)?.regulagem} aoFechar={() => setAnotando(null)} />
+        <PainelRegulagem exercicio={anotando} nome={info(anotando).nome} texto={guiado(anotando)?.regulagem} degrau={guiado(anotando)?.degrau} aoFechar={() => setAnotando(null)} />
       )}
-      {opcoes && <Opcoes sessao={sessao} perfil={perfil} comBipe={comBipe} aoVerComo={verComo} aoFechar={() => setOpcoes(false)} />}
+      {corrigindo && (
+        <PainelFizDiferente key={corrigindo} sessao={sessao} em={corrigindo} regras={regras} conferir={conferir} aoFechar={() => setCorrigindo(null)} />
+      )}
+      {opcoes && (
+        <Opcoes
+          sessao={sessao}
+          perfil={perfil}
+          comBipe={comBipe}
+          comecaEm={opcoes}
+          anteriores={anteriores}
+          regras={regras}
+          conferir={conferir}
+          aoVerComo={verComo}
+          aoAnotar={setAnotando}
+          aoFechar={() => setOpcoes(false)}
+        />
+      )}
     </main>
   )
 }

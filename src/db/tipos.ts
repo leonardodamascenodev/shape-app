@@ -59,6 +59,8 @@ export type Guiado = {
   visto?: true
   /** Como a pessoa deixa o aparelho: "banco no 4, encosto no 2". */
   regulagem?: string
+  /** De quantos em quantos quilos esse aparelho sobe, quando não é o de costume. */
+  degrau?: number
 }
 export type Config = {
   id: 'eu'
@@ -67,6 +69,10 @@ export type Config = {
   bipe?: boolean
   /** Já abriu ou dispensou o guia do iniciante. */
   guiaIniciante?: true
+  /** Já leu como corrigir uma série que saiu diferente da meta. */
+  viuCorrecao?: true
+  /** Já soube que os testes de carga alongam o treino. */
+  viuTeste?: true
   /** As fichas salvas já passaram por `revisarFichas`. */
   fichasRevisadas?: true
 }

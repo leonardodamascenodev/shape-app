@@ -4,12 +4,14 @@ import { Aviso, BotaoPrincipal } from '../../../components/controles'
 import { descartarSessao, mudarSessao, salvarSessao } from '../../../db/sessao'
 import type { TreinoFeito } from '../../../db/tipos'
 import { useAcao } from '../../../lib/acao'
-import { fazerAgora, temSeries, ultimaSerie, type Sessao } from '../sessao'
+import { fazerAgora, responderTecnica, temSeries, ultimaSerie, type Sessao } from '../sessao'
 import { Balanco } from './Balanco'
+import { DeuPraFazer } from './Conferencia'
+import { UltimaSerie } from './FizDiferente'
 
 const ESFORCO = ['', 'Muito leve', 'Muito leve', 'Leve', 'Leve', 'Moderado', 'Moderado', 'Puxado', 'Puxado', 'Muito puxado', 'No limite']
 
-export function Resumo({ sessao, feitos }: { sessao: Sessao; feitos: TreinoFeito[] }) {
+export function Resumo({ sessao, feitos, aoCorrigir }: { sessao: Sessao; feitos: TreinoFeito[]; aoCorrigir: (em: string) => void }) {
   const [esforco, setEsforco] = useState(sessao.esforco ?? null)
   const [nota, setNota] = useState(sessao.nota ?? '')
   const { executar, erro, ocupado } = useAcao()
@@ -30,15 +32,26 @@ export function Resumo({ sessao, feitos }: { sessao: Sessao; feitos: TreinoFeito
     )
   }
 
+  const { serie, indice } = ultimaSerie(sessao)!
   return (
     <div className="pt-2">
       <h1 className="text-[34px] leading-tight font-bold tracking-tight">Resumo do treino</h1>
       <p className="mt-1 text-[19px] text-texto-2">{sessao.ficha.nome}</p>
       <Balanco
-        treino={{ inicio: sessao.inicio, fim: ultimaSerie(sessao)!.serie.em, itens: sessao.itens }}
+        treino={{ inicio: sessao.inicio, fim: serie.em, itens: sessao.itens }}
         treinoId={sessao.treinoId}
         anteriores={feitos}
       />
+      <section aria-label="Última série" className="mt-6 space-y-4 rounded-[20px] bg-superficie p-4">
+        <UltimaSerie sessao={sessao} aoCorrigir={aoCorrigir} />
+        {!serie.aquecimento && (
+          <DeuPraFazer
+            exercicio={sessao.itens[indice]!.exercicio}
+            valor={serie}
+            aoMudar={(t) => void executar(() => mudarSessao((s) => responderTecnica(s, serie.em, t)))}
+          />
+        )}
+      </section>
       <h2 className="mt-7 text-[21px] font-bold tracking-tight">Quanto foi puxado?</h2>
       <div className="mt-3 grid grid-cols-5 gap-2">
         {ESFORCO.slice(1).map((nome, i) => (

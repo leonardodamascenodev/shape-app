@@ -1,14 +1,14 @@
 import { ChevronUp } from 'lucide-react'
 import { cronometro } from '../../../lib/datas'
 import { useAgora } from '../../../lib/relogio'
-import { posicao, type Sessao } from '../sessao'
+import { emTeste, posicao, type Sessao } from '../sessao'
 
 /** Nas outras abas, mostra o descanso e leva de volta ao treino. */
 export function FaixaAtivo({ sessao }: { sessao: Sessao }) {
   const agora = useAgora()
   const falta = sessao.descanso ? Math.ceil((Date.parse(sessao.descanso.fim) - agora) / 1000) : 0
   const onde = posicao(sessao)
-  const texto = falta > 0 ? `Descanso ${cronometro(falta)}` : onde ? `Série ${onde.numero} de ${onde.total}` : 'Falta salvar o treino'
+  const texto = falta > 0 ? `Descanso ${cronometro(falta)}` : emTeste(sessao) ? 'Teste de carga' : onde ? `Série ${onde.numero} de ${onde.total}` : 'Falta salvar o treino'
   return (
     <a
       href="#/treino/ativo"

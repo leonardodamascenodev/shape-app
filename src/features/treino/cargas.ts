@@ -1,58 +1,27 @@
 import type { TreinoFeito } from '../../db/tipos'
+import { aceitaZero, cargaMinima, subida, type Regras } from './degraus'
 import { info } from './exercicios'
 import type { ItemFicha } from './plano'
+import { cargaDeTrabalho, deTrabalho, faixa, validas, type ItemSessao, type Serie } from './series'
+import { estadoTeste } from './teste'
 
-export type Serie = {
-  /** null quando o exercício não usa carga. */
-  kg: number | null
-  /** Repetições, ou segundos na prancha. */
-  n: number
-  /** Instante em que a série terminou. Identifica a série. */
-  em: string
-  aquecimento?: true
-  /** Resposta a "Deu pra fazer assim?". Ausente quando a pessoa não respondeu. */
-  tecnica?: 'deu' | 'nao'
-  /** Qual dos 2 pontos do guia faltou. */
-  faltou?: 0 | 1
-}
+export { aceitaZero, cargaMinima, type Regras } from './degraus'
+export { faixa, validas, type ItemSessao, type Resposta, type Serie } from './series'
 
-export type ItemSessao = ItemFicha & {
-  feitas: Serie[]
-  /** Séries além das previstas; negativo quando parte delas foi para um substituto. */
-  extras?: number
-  pulado?: true
-}
-
-export type Sugestao = { kg: number | null; motivo: 'primeira' | 'subir' | 'tecnica' | 'descer' | 'manter' }
+export type Sugestao = { kg: number | null; motivo: 'primeira' | 'teste' | 'subir' | 'esticar' | 'tecnica' | 'descer' | 'manter' }
 export type Recorde = 'carga' | 'reps' | 'tempo' | '1rm'
 
-/** "6–8", "12" ou "40–60 s". */
-export function faixa(reps: string): { min: number; max: number; segundos: boolean } {
-  const [min = 1, max = min] = (reps.match(/\d+/g) ?? []).map(Number)
-  return { min, max, segundos: reps.endsWith('s') }
-}
-
 const PASSO = { barra: 2.5, halter: 1, maquina: 2.5, smith: 2.5, corpo: 2.5, nenhuma: 0 }
-const AUMENTO = { barra: 2.5, halter: 2, maquina: 5, smith: 5, corpo: 2.5, nenhuma: 0 }
 
-export const passo = (id: string): number => PASSO[info(id).carga]
-/** Aceita zero: só o peso do corpo na barra fixa, só a barra no Smith. */
-export const aceitaZero = (id: string): boolean => ['corpo', 'smith'].includes(info(id).carga)
+/** Quanto os botões − e + andam ao corrigir. */
+export const passo = (id: string, degrau?: number): number => degrau ?? PASSO[info(id).carga]
 export const usaCarga = (id: string): boolean => info(id).carga !== 'nenhuma'
-export const validas = (item: ItemSessao): Serie[] => item.feitas.filter((s) => !s.aquecimento)
 
 /** O que a pessoa já fez nesse exercício, da vez mais nova para a mais antiga. */
 export function vezesAnteriores(feitos: TreinoFeito[], id: string): ItemSessao[] {
   return [...feitos]
     .sort((a, b) => (a.data < b.data ? 1 : -1))
     .flatMap((f) => f.sessao?.itens.filter((i) => i.exercicio === id && validas(i).length > 0) ?? [])
-}
-
-/** A carga mais usada nas séries; no empate, a maior. */
-function cargaDeTrabalho(item: ItemSessao): number {
-  const vezes = new Map<number, number>()
-  for (const { kg } of validas(item)) vezes.set(kg ?? 0, (vezes.get(kg ?? 0) ?? 0) + 1)
-  return [...vezes].sort(([a, x], [b, y]) => y - x || b - a)[0]?.[0] ?? 0
 }
 
 /**
@@ -64,50 +33,95 @@ export function daMesmaFaixa(item: ItemFicha, anteriores: ItemSessao[]): ItemSes
   return iguais.length ? iguais : anteriores
 }
 
+const previstasDe = (item: ItemSessao): Serie[] => deTrabalho(item).slice(0, item.series)
+
+/** Todas as séries previstas chegaram a `n` repetições com a carga de trabalho. */
+const todasEm = (item: ItemSessao, kg: number | null, n: number): boolean => {
+  const previstas = previstasDe(item)
+  return previstas.length === item.series && previstas.every((s) => s.kg === kg && s.n >= n)
+}
+
+/** Quantas repetições a mais do topo, quando o próximo degrau passa de 10%. */
+const EXTRA = 2
+
+/** Até onde as repetições sobem antes da carga. */
+export const topoPara = (item: ItemFicha, grande: boolean): number => faixa(item.reps).max + (grande ? EXTRA : 0)
+
 /** Dupla progressão: primeiro sobe as repetições dentro da faixa, depois a carga. Técnica antes da carga. */
-export function sugerir(item: ItemFicha, historico: ItemSessao[]): Sugestao {
+export function sugerir(item: ItemSessao, historico: ItemSessao[], regras: Regras = {}): Sugestao {
+  const id = item.exercicio
+  const teste = estadoTeste(item, historico, regras)
+  if (teste) return { kg: teste.fase === 'perguntar' ? teste.serie.kg : teste.kg, motivo: 'teste' }
+
   const anteriores = daMesmaFaixa(item, historico)
   const ultima = anteriores[0]
-  if (!ultima) return { kg: null, motivo: 'primeira' }
-  if (!usaCarga(item.exercicio)) return { kg: null, motivo: 'manter' }
+  // Na barra fixa, a primeira vez é só com o peso do corpo.
+  if (!ultima) return { kg: info(id).carga === 'corpo' ? 0 : null, motivo: 'primeira' }
+  if (!usaCarga(id)) return { kg: null, motivo: 'manter' }
 
   const { min, max } = faixa(item.reps)
   const kg = cargaDeTrabalho(ultima)
   if (ultima.reps !== item.reps) return { kg, motivo: 'manter' }
-  const previstas = validas(ultima).slice(0, ultima.series)
-  if (previstas.length === ultima.series && previstas.every((s) => s.kg === kg && s.n >= max)) {
-    if (previstas.some((s) => s.tecnica === 'nao')) return { kg, motivo: 'tecnica' }
-    return { kg: kg + AUMENTO[info(item.exercicio).carga], motivo: 'subir' }
+  if (todasEm(ultima, kg, max)) {
+    if (previstasDe(ultima).some((s) => s.tecnica === 'nao')) return { kg, motivo: 'tecnica' }
+    const proxima = subida(id, kg, regras)
+    if (!todasEm(ultima, kg, topoPara(item, proxima.grande))) return { kg, motivo: 'esticar' }
+    return { kg: proxima.kg, motivo: 'subir' }
   }
 
   const tres = anteriores.slice(0, 3)
   const emQueda =
-    tres.length === 3 && tres.every((i) => cargaDeTrabalho(i) === kg && validas(i).some((s) => s.kg === kg && s.n < min))
-  const p = passo(item.exercicio)
+    tres.length === 3 && tres.every((i) => cargaDeTrabalho(i) === kg && deTrabalho(i).some((s) => s.kg === kg && s.n < min))
+  const p = passo(id, regras.degrau)
   const menor = Math.min(Math.round((kg * 0.9) / p) * p, kg - p)
-  if (emQueda && (aceitaZero(item.exercicio) ? menor >= 0 : menor > 0)) return { kg: menor, motivo: 'descer' }
+  const minima = info(id).carga === 'barra' ? cargaMinima(id) : aceitaZero(id) ? 0 : Number.EPSILON
+  if (emQueda && menor >= minima) return { kg: menor, motivo: 'descer' }
   return { kg, motivo: 'manter' }
 }
 
-/** Carga e repetições mais prováveis da próxima série, para a pessoa só confirmar. */
-export function preencher(item: ItemSessao, historico: ItemSessao[]): { kg: number | null; n: number } {
-  const anteriores = daMesmaFaixa(item, historico)
-  const sugestao = sugerir(item, anteriores)
-  const feitas = validas(item)
-  const naUltimaVez = anteriores[0] && validas(anteriores[0])[feitas.length]
+/** As repetições da série `i` com a carga sugerida, antes de olhar o que já saiu hoje. */
+function repeticoes(item: ItemSessao, i: number, historico: ItemSessao[], { kg, motivo }: Sugestao): number {
+  const { min, max, segundos } = faixa(item.reps)
+  const ultima = daMesmaFaixa(item, historico)[0]
+  if (!ultima || ultima.reps !== item.reps || !['manter', 'esticar', 'tecnica'].includes(motivo)) return min
+  const antes = deTrabalho(ultima)
+  const igual = antes[i]?.kg === kg ? antes[i] : antes.findLast((s) => s.kg === kg)
+  if (!igual) return min
+  // Se a posição não saiu, repete: técnica antes de mais repetições.
+  if (previstasDe(ultima).some((s) => s.tecnica === 'nao')) return igual.n
+  const topo = motivo === 'esticar' ? max + EXTRA : max
+  return igual.n >= topo ? igual.n : Math.min(topo, igual.n + (segundos ? 5 : 1))
+}
+
+export type Meta = { kg: number | null; n: number }
+
+/** O que fazer na próxima série. O que já saiu diferente hoje ajusta o resto do treino. */
+export function meta(item: ItemSessao, historico: ItemSessao[], regras: Regras = {}): Meta {
+  const sugestao = sugerir(item, historico, regras)
+  // Depois de refazer o teste, as séries de antes dele não dizem mais nada.
+  const feitas = validas(item).filter((s) => !item.refazer || s.em >= item.refazer.desde)
+  const alvo = (i: number) => repeticoes(item, i, historico, sugestao)
   const anterior = feitas.at(-1)
-  if (anterior) {
-    return { kg: anterior.kg, n: naUltimaVez?.kg === anterior.kg ? naUltimaVez.n : anterior.n }
-  }
-  const mesmaCarga = ['manter', 'tecnica'].includes(sugestao.motivo) && (naUltimaVez?.kg ?? null) === sugestao.kg
-  return { kg: sugestao.kg, n: mesmaCarga && naUltimaVez ? naUltimaVez.n : faixa(item.reps).min }
+  if (!anterior) return { kg: sugestao.kg, n: alvo(0) }
+  if (anterior.kg !== sugestao.kg) return { kg: anterior.kg, n: anterior.n }
+  const abaixoDaMeta = feitas.filter((s, i) => s.kg === sugestao.kg && s.n < alvo(i)).map((s) => s.n)
+  return { kg: sugestao.kg, n: Math.min(alvo(feitas.length), ...abaixoDaMeta) }
+}
+
+/** A menor carga que existe já ficou pesada: resta trocar de exercício. */
+export function pedeTroca(item: ItemSessao, historico: ItemSessao[], regras: Regras): boolean {
+  const ultima = validas(item).at(-1)
+  if (info(item.exercicio).carga === 'corpo') return ultima?.kg === 0 && ultima.n < faixa(item.reps).min
+  const teste = estadoTeste(item, historico, regras)
+  return teste?.fase === 'fim' && !!teste.pesada
 }
 
 /** Metade da carga, arredondada para baixo no passo do aparelho. Onde zero vale, uma carga pequena aquece sem peso. */
-export function serieDeAquecimento(item: ItemSessao, anteriores: ItemSessao[]): { kg: number | null; n: number } {
-  const { kg } = preencher(item, anteriores)
-  const p = passo(item.exercicio)
-  const minimo = aceitaZero(item.exercicio) ? 0 : p
+export function serieDeAquecimento(item: ItemSessao, anteriores: ItemSessao[], regras: Regras = {}): Meta {
+  const { kg } = meta(item, anteriores, regras)
+  const p = passo(item.exercicio, regras.degrau)
+  const { carga } = info(item.exercicio)
+  const minimo = aceitaZero(item.exercicio) ? 0 : carga === 'barra' ? Math.min(kg ?? 0, cargaMinima(item.exercicio)) : p
   return { kg: kg ? Math.max(minimo, Math.floor(kg / 2 / p) * p) : kg, n: faixa(item.reps).min }
 }
 

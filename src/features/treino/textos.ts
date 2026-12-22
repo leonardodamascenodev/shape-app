@@ -1,7 +1,10 @@
-import { daMesmaFaixa, faixa, sugerir, validas, vezesAnteriores, type ItemSessao, type Recorde, type Serie } from './cargas'
+import { daMesmaFaixa, faixa, meta, sugerir, topoPara, validas, type ItemSessao, type Meta, type Recorde, type Regras, type Serie } from './cargas'
+import { subida } from './degraus'
 import { info } from './exercicios'
+import { cargaDeTrabalho } from './series'
+import { estadoTeste, type Origem } from './teste'
 
-const quilos = (kg: number) => `${kg.toLocaleString('pt-BR', { maximumFractionDigits: 2, useGrouping: 'always' })} kg`
+export const quilos = (kg: number) => `${kg.toLocaleString('pt-BR', { maximumFractionDigits: 2, useGrouping: 'always' })} kg`
 
 /** "60 kg", "+5 kg" "Peso do corpo" ou "Só a barra". Vazio quando o exercício não usa carga. */
 export function textoCarga(id: string, kg: number | null): string {
@@ -15,7 +18,9 @@ export function textoCarga(id: string, kg: number | null): string {
 export const unidade = (item: ItemSessao): string => (faixa(item.reps).segundos ? 'segundos' : 'repetições')
 
 /** "60 kg × 8", "Peso do corpo × 8", "45 s" ou "12 reps". */
-export function textoSerie(item: ItemSessao, serie: Serie): string {
+export function textoSerie(item: ItemSessao, serie: Meta & Partial<Serie>): string {
+  const { min } = faixa(item.reps)
+  if (serie.teste === 'nao-cheguei' && serie.n >= min) return `${textoCarga(item.exercicio, serie.kg)}, não chegou a ${min}`
   if (faixa(item.reps).segundos) return `${serie.n} s`
   if (serie.kg === null) return `${serie.n} reps`
   return `${textoCarga(item.exercicio, serie.kg)} × ${serie.n}`
@@ -37,22 +42,68 @@ export const ROTULO_RECORDE: Record<Recorde, string> = {
   '1rm': 'maior força estimada',
 }
 
-/** Uma frase sobre a série que vem, sempre com base no que já foi feito. */
-export function motivoDaCarga(item: ItemSessao, anteriores: ReturnType<typeof vezesAnteriores>): string {
+/** Por que o teste sugere essa carga. */
+export const ORIGEM_DO_TESTE: Record<Origem, string> = {
+  inicio: 'Estimativa leve para começar.',
+  continua: 'O teste continua de onde parou no último treino.',
+  refazer: 'Um pouco abaixo da sua última carga.',
+  'nao-cheguei': 'Não chegou ao mínimo: carga menor.',
+  '0-1': 'Ficou pesado: um degrau a menos.',
+  '2-3': '',
+  '4-5': 'Ainda sobrou bastante: um degrau a mais.',
+  '6+': 'Sobraram 6 ou mais: um salto maior na carga.',
+  'nao-sei': 'A mesma carga, para sentir de novo quantas sobram.',
+}
+
+/** Aparece sem tocar quando a carga muda de um treino para o outro. */
+export function mudancaDaCarga(item: ItemSessao, anteriores: ItemSessao[], regras: Regras = {}): string {
+  if (validas(item).length) return ''
+  const { motivo } = sugerir(item, anteriores, regras)
   const ultima = daMesmaFaixa(item, anteriores)[0]
-  const feitas = validas(item).length
-  if (!ultima) {
-    return info(item.exercicio).carga === 'nenhuma'
-      ? 'Primeira vez: pare antes de perder a postura.'
-      : 'Primeira vez: comece leve e ajuste a cada série.'
+  if (!ultima || !['subir', 'descer'].includes(motivo)) return ''
+  const antes = textoCarga(item.exercicio, cargaDeTrabalho(ultima))
+  return motivo === 'subir' ? `Hora de subir. Antes: ${antes}.` : `Carga menor. Antes: ${antes}.`
+}
+
+/** "Por que essa carga?": o motivo real da próxima série, em uma ou duas frases. */
+export function motivoDaCarga(item: ItemSessao, anteriores: ItemSessao[], regras: Regras = {}): string {
+  const id = item.exercicio
+  const { max, segundos } = faixa(item.reps)
+  const ultima = daMesmaFaixa(item, anteriores)[0]
+  const feitas = validas(item)
+  const alvo = meta(item, anteriores, regras)
+  const { kg, motivo } = sugerir(item, anteriores, regras)
+  const unidades = segundos ? 'segundos' : 'repetições'
+
+  const anterior = feitas.at(-1)
+  if (anterior && anterior.kg !== kg && !item.refazer) return 'Você mudou a carga neste treino. A meta repete o que você fez.'
+  const semCorrecao = meta({ ...item, feitas: feitas.map((s) => ({ ...s, n: Infinity })) }, anteriores, regras)
+  if (anterior && alvo.n < semCorrecao.n) return 'Você fez menos que a meta neste treino. Esta série não pede mais do que isso.'
+
+  if (motivo === 'teste') {
+    const teste = estadoTeste(item, anteriores, regras)
+    if (teste?.fase === 'testar') return ORIGEM_DO_TESTE[teste.origem]
+    if (teste?.fase === 'fim' && teste.pesada) return 'É a menor carga do aparelho, e ela ficou pesada.'
+    if (teste?.fase === 'fim' && !teste.fechou) return 'É a melhor carga do teste até aqui. Ele continua no próximo treino.'
+    return 'É a carga que saiu do seu teste. Começa no mínimo da faixa.'
   }
-  const { kg, motivo } = sugerir(item, anteriores)
-  if (!feitas && motivo === 'subir') {
-    const pino = info(item.exercicio).carga === 'maquina' ? ` Se não houver ${quilos(kg!)}, use o próximo pino.` : ''
-    return `Você chegou ao topo da faixa em todas as séries. Hora de subir.${pino}`
+  if (!ultima) return kg === 0 ? 'Primeira vez: só o peso do corpo, no mínimo da faixa.' : 'Primeira vez: comece no mínimo da faixa e pare antes de perder a postura.'
+  if (motivo === 'subir') {
+    const antes = cargaDeTrabalho(ultima)
+    const { grande, aumento } = subida(id, antes, regras)
+    const quanto = aumento === null ? '' : `, ${Math.max(1, Math.round(aumento * 100))}% a mais`
+    return `Você fez ${topoPara(item, grande)} ou mais em todas as séries com ${textoCarga(id, antes)}. Sobe ${quilos(kg! - antes)}${quanto}, e volta ao mínimo.`
   }
-  if (!feitas && motivo === 'descer') return 'Três treinos abaixo da faixa. Reduza a carga e volte a subir.'
-  if (!feitas && motivo === 'tecnica') return 'Você bateu as repetições. Acerte a posição e a carga sobe no próximo.'
-  const igual = validas(ultima)[feitas]
-  return igual ? `Última vez, nesta série: ${textoSerie(ultima, igual)}.` : ''
+  if (motivo === 'esticar') {
+    const { kg: proxima, aumento } = subida(id, kg!, regras)
+    return `O próximo degrau, ${textoCarga(id, proxima)}, é ${Math.round(aumento! * 100)}% a mais. Antes, chegue a ${topoPara(item, true)} em todas as séries.`
+  }
+  if (motivo === 'descer') return 'Três treinos abaixo da faixa. Reduza a carga e volte a subir.'
+  if (motivo === 'tecnica') return 'Você bateu as repetições. Acerte a posição antes de subir a carga.'
+  if (ultima.reps !== item.reps) return `Você usou essa carga em outra faixa, ${ultima.reps}. Aqui começa no mínimo.`
+  const i = feitas.length
+  const igual = validas(ultima)[i]
+  const antes = igual && igual.kg === kg ? `Última vez, nesta série: ${textoSerie(ultima, igual)}. ` : ''
+  if (validas(ultima).some((s) => s.tecnica === 'nao')) return `${antes}Repita e acerte a posição.`
+  return `${antes}${alvo.n > (igual?.n ?? alvo.n) ? (segundos ? 'Agora, 5 segundos a mais.' : 'Agora, mais uma.') : `Meta: ${max} ${unidades} em todas as séries.`}`
 }

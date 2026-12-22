@@ -1,5 +1,5 @@
 import { dataLocal, type DataLocal } from '../../lib/datas'
-import { faixa, validas, type ItemSessao, type Serie } from './cargas'
+import { faixa, validas, type ItemSessao, type Resposta, type Serie } from './series'
 import { info } from './exercicios'
 import type { Treino, TreinoId } from './plano'
 
@@ -18,7 +18,7 @@ export type Sessao = {
   atual: number | null
   /** A próxima série é de aquecimento. */
   aquecendo?: true
-  /** Quando arrastou "Concluí a série" sem confirmar ainda. */
+  /** Só em treino vindo da versão que pedia "Confirmar" depois do arraste. */
   concluindo: string | null
   descanso: { inicio: string; fim: string } | null
   /** Preenchidos no resumo, guardados na hora. */
@@ -30,6 +30,8 @@ export type Sessao = {
 export type Valores = Pick<Serie, 'kg' | 'n' | 'tecnica' | 'faltou'>
 
 const DESCANSO_AQUECIMENTO = 60
+/** Depois de um teste com "6 ou mais" sobrando. */
+const DESCANSO_TESTE_LEVE = 60
 const PARADA_MS = 3 * 60 * 60 * 1000
 
 const iso = (ms: number) => new Date(ms).toISOString()
@@ -96,6 +98,76 @@ export function registrar(s: Sessao, valores: Valores): Sessao {
   })
 }
 
+type ComoFazer = {
+  /** Quantas séries o exercício tinha na tela: um segundo arraste não acha a mesma conta e não grava de novo. */
+  vistas: number
+  exercicio: string
+  /** É um teste de carga: só passa a contar se acertar a carga. */
+  teste?: boolean
+}
+
+/** Arrastou "Concluí a série": grava a meta e começa o descanso. */
+export function fazer(s: Sessao, valores: Valores, agora: Date, { vistas, exercicio, teste }: ComoFazer): Sessao {
+  const item = posicao(s)?.item
+  if (!item || s.concluindo || item.exercicio !== exercicio || item.feitas.length !== vistas) return s
+  if (!teste || s.aquecendo) return registrar(concluir(s, agora), valores)
+  // Como aquecimento, a série não avança o exercício: ele espera a resposta.
+  const feita = registrar({ ...concluir(s, agora), aquecendo: true }, valores)
+  const inicio = agora.toISOString()
+  return {
+    ...feita,
+    descanso: { inicio, fim: iso(agora.getTime() + item.descanso * 1000) },
+    itens: feita.itens.map((i) => ({ ...i, feitas: i.feitas.map((f) => (f.em === inicio ? { ...f, teste: 'esperando' as const } : f)) })),
+  }
+}
+
+/** Muda um exercício e volta a achar a vez: acertar o teste pode completar as séries dele. */
+function mudarItem(s: Sessao, indice: number, item: ItemSessao): Sessao {
+  const itens = trocarItem(s.itens, indice, item)
+  return avancar({ ...s, itens, atual: s.atual === null || pendente(item) ? indice : s.atual })
+}
+
+/**
+ * Responde "Quantas ainda sairiam?", ou volta a perguntar com 'esperando'. `revalidar` diz se o teste conta como série.
+ */
+export function responderTeste(s: Sessao, em: string, teste: Resposta, revalidar: (item: ItemSessao) => ItemSessao): Sessao {
+  const indice = s.itens.findIndex((i) => i.feitas.some((f) => f.em === em && f.teste))
+  const item = s.itens[indice]
+  if (!item) return s
+  const feitas = item.feitas.map((f) => (f.em === em ? { ...f, teste } : f))
+  const respondida = mudarItem(s, indice, revalidar({ ...item, feitas }))
+  if (respondida.descanso?.inicio !== em) return respondida
+  const { inicio, fim } = respondida.descanso
+  if (teste !== '6+') return respondida
+  const curto = iso(Math.min(Date.parse(fim), Date.parse(inicio) + DESCANSO_TESTE_LEVE * 1000))
+  return { ...respondida, descanso: { inicio, fim: curto } }
+}
+
+/** A última coisa feita no exercício da vez foi um teste que ainda não acertou a carga. */
+export function emTeste(s: Sessao): boolean {
+  const ultima = posicao(s)?.item.feitas.at(-1)
+  return !!ultima?.teste && !!ultima.aquecimento
+}
+
+/** "Deu pra fazer assim?" Só mexe na resposta da série. */
+export function responderTecnica(s: Sessao, em: string, resposta: Pick<Serie, 'tecnica' | 'faltou'>): Sessao {
+  const itens = s.itens.map((i) => ({
+    ...i,
+    feitas: i.feitas.map((f) => {
+      if (f.em !== em) return f
+      const { tecnica: _, faltou: __, ...serie } = f
+      return { ...serie, ...resposta }
+    }),
+  }))
+  return { ...s, itens }
+}
+
+export function refazerTeste(s: Sessao, kg: number, agora: Date): Sessao {
+  const onde = posicao(s)
+  if (!onde) return s
+  return { ...semAquecer(s), itens: trocarItem(s.itens, onde.indice, { ...onde.item, refazer: { kg, desde: agora.toISOString() } }) }
+}
+
 /** A série mais recente, em qualquer exercício. */
 export function ultimaSerie(s: Sessao): { serie: Serie; indice: number } | null {
   let ultima: { serie: Serie; indice: number } | null = null
@@ -112,7 +184,7 @@ export function desfazer(s: Sessao): Sessao {
   const item = semPulo(s.itens[indice]!)
   return {
     ...semAquecer(s),
-    ...(serie.aquecimento && { aquecendo: true as const }),
+    ...(serie.aquecimento && !serie.teste && { aquecendo: true as const }),
     itens: trocarItem(s.itens, indice, { ...item, feitas: item.feitas.filter((f) => f.em !== serie.em) }),
     atual: indice,
     concluindo: null,
@@ -120,14 +192,28 @@ export function desfazer(s: Sessao): Sessao {
   }
 }
 
-/** Muda ou apaga (null) a série terminada em `em`. */
-export function corrigir(s: Sessao, em: string, nova: Valores | null): Sessao {
-  const trocarSerie = ({ tecnica: _, faltou: __, ...f }: Serie) => (nova ? [{ ...f, ...nova }] : [])
-  const itens = s.itens.map((item) => ({ ...item, feitas: item.feitas.flatMap((f) => (f.em === em ? trocarSerie(f) : [f])) }))
+/** Muda ou apaga (null) a série terminada em `em`. Horário e descanso ficam. */
+export function corrigir(s: Sessao, em: string, nova: Valores | null, revalidar = (item: ItemSessao): ItemSessao => item): Sessao {
+  const trocarSerie = (min: number, { tecnica: _, faltou: __, ...f }: Serie): Serie[] => {
+    if (!nova) return []
+    // "Não cheguei" corrigido para o mínimo ou mais: a resposta deixou de valer.
+    const mudouTeste = f.teste === 'nao-cheguei' && nova.n >= min && nova.n !== f.n
+    return [{ ...f, ...nova, ...(mudouTeste && { teste: 'esperando' as const }) }]
+  }
+  const itens = s.itens.map((item) => {
+    if (!item.feitas.some((f) => f.em === em)) return item
+    const feitas = item.feitas.flatMap((f) => (f.em === em ? trocarSerie(faixa(item.reps).min, f) : [f]))
+    return revalidar({ ...item, feitas })
+  })
   // Sem a série que abriu o descanso, ele não tem mais razão de ser.
   const descanso = !nova && s.descanso?.inicio === em ? null : s.descanso
   const mudada = { ...s, itens, descanso }
-  return s.atual === null ? avancar(mudada) : mudada
+  if (s.atual === null) return avancar(mudada)
+  // Um teste que deixou de contar, ou passou a contar, muda de quem é a vez.
+  const indice = itens.findIndex((item, i) => item !== s.itens[i])
+  const reabriu = indice >= 0 && !pendente(s.itens[indice]!) && pendente(itens[indice]!) && !!nova
+  if (reabriu) return { ...mudada, atual: indice }
+  return pendente(itens[s.atual]!) ? mudada : avancar(mudada)
 }
 
 export function ajustarDescanso(s: Sessao, segundos: number, agora: Date): Sessao {

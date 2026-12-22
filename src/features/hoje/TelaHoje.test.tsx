@@ -22,7 +22,7 @@ test('dia de treino: mostra a ficha, marca como feito e desfaz', async () => {
   await comPerfil()
   await screen.findByRole('heading', { name: 'Superiores' })
   screen.getByText('Supino reto com barra')
-  screen.getByText(/Comece leve/)
+  screen.getByText(/começando leve/)
   await tocar('Marcar como feito')
   await screen.findByText('Feito hoje às 18h42')
   screen.getByText(/Inferiores/) // o próximo

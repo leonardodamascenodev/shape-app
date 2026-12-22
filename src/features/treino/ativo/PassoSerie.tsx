@@ -1,26 +1,21 @@
+import { ChevronDown } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Arrastar } from '../../../components/Arrastar'
-import { cronometro } from '../../../lib/datas'
-import { useAgora } from '../../../lib/relogio'
-import { faixa, preencher, serieDeAquecimento, usaCarga, type ItemSessao } from '../cargas'
+import { BotaoSecundario } from '../../../components/controles'
+import { faixa, meta, pedeTroca, serieDeAquecimento, type ItemSessao, type Meta, type Regras } from '../cargas'
 import type { posicao, Sessao } from '../sessao'
 import { blocoDaSerie } from '../tecnica'
-import { motivoDaCarga, textoCarga } from '../textos'
+import { estadoTeste } from '../teste'
+import { motivoDaCarga, mudancaDaCarga, ORIGEM_DO_TESTE, textoSerie } from '../textos'
 import { DURACAO_MS } from './AlertaDescanso'
 import { Boneco } from './Boneco'
 import { BlocoDaSerie } from './Conferencia'
+import { DescansoAcabou } from './DescansoAcabou'
+import { UltimaSerie } from './FizDiferente'
 import { EtiquetaRegulagem } from './Regulagem'
+import { TrocarCarga } from './TesteDeCarga'
 
 type Onde = NonNullable<ReturnType<typeof posicao>>
-
-function DescansoAcabou({ fim }: { fim: string }) {
-  const passou = (useAgora() - Date.parse(fim)) / 1000
-  return (
-    <p className="text-[19px] font-bold text-acento-texto tabular-nums">
-      {passou > 3600 ? 'Descanso acabou há mais de 1 h' : `Descanso acabou há ${cronometro(passou)}`}
-    </p>
-  )
-}
 
 /** O alerta "Bora!" cobre a tela e deixa os toques passarem: só dá para abrir algo depois que ele sai. */
 function useSemAlerta(fim: string | undefined): boolean {
@@ -60,35 +55,49 @@ type Props = {
   sessao: Sessao
   onde: Onde
   anteriores: ItemSessao[]
+  regras: Regras
   ocupado: boolean
   /** Ainda não viu o guia deste exercício. */
   novo: boolean
+  /** Explicações que aparecem uma vez só. */
+  explicar: { correcao: boolean; teste: boolean }
   /** Presente quando o guia deve abrir sozinho. */
   aoEstrear?: () => void
   /** undefined quando o exercício não tem o que regular. */
   regulagem?: { texto?: string; aoAnotar: () => void }
   aoVerComo: () => void
-  aoConcluir: () => void
+  aoConcluir: (meta: Meta, teste: boolean) => void
+  aoCorrigir: (em: string) => void
+  aoTrocar: () => void
   aoCancelarAquecimento: () => void
 }
 
-export function PassoSerie({ sessao, onde, anteriores, ocupado, novo, aoEstrear, regulagem, aoVerComo, aoConcluir, aoCancelarAquecimento }: Props) {
+const tamanho = (texto: string) => (texto.length > 14 ? 'text-[36px]' : texto.length > 10 ? 'text-[52px]' : 'text-[64px]')
+const nota = 'mt-1 text-[17px] leading-snug text-texto-2'
+
+export function PassoSerie(props: Props) {
+  const { sessao, onde, anteriores, regras, ocupado, novo, explicar, aoEstrear, regulagem, aoVerComo, aoConcluir, aoCorrigir, aoTrocar, aoCancelarAquecimento } = props
   const semAlerta = useSemAlerta(sessao.descanso?.fim)
   useEffect(() => {
     if (semAlerta) aoEstrear?.()
   }, [semAlerta, aoEstrear])
+  const [porque, setPorque] = useState(false)
+  const [escolhida, setEscolhida] = useState<number | null>(null)
   const { item, numero, total } = onde
   const { aquecendo } = sessao
-  const { kg, n } = aquecendo ? serieDeAquecimento(item, anteriores) : preencher(item, anteriores)
+  const estado = aquecendo ? null : estadoTeste(item, anteriores, regras)
+  const teste = estado?.fase === 'testar' ? estado : null
+  const alvo = aquecendo ? serieDeAquecimento(item, anteriores, regras) : meta(item, anteriores, regras)
+  if (teste && escolhida !== null) alvo.kg = escolhida
   const { segundos } = faixa(item.reps)
-  const alvo = aquecendo ? String(n) : item.reps.replace(' s', '')
-  const motivo = aquecendo ? 'Leve, só para preparar. Não conta como série.' : motivoDaCarga(item, anteriores)
-  const comCarga = usaCarga(item.exercicio)
-  const bloco = blocoDaSerie(item, anteriores)
+  const bloco = blocoDaSerie(item, anteriores, regras)
+  const texto = textoSerie(item, alvo)
+  const mudanca = !aquecendo && mudancaDaCarga(item, anteriores, regras)
+  const trocar = !aquecendo && pedeTroca(item, anteriores, regras)
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="relative flex max-h-[250px] min-h-[88px] flex-[1_1_250px]">
+      <div className="relative flex max-h-[250px] min-h-[72px] flex-[1_1_250px]">
         <button
           type="button"
           aria-label={`Como fazer: ${item.nome}`}
@@ -103,24 +112,56 @@ export function PassoSerie({ sessao, onde, anteriores, ocupado, novo, aoEstrear,
         {/* Sobre a foto: não empurra o botão de concluir, seja qual for o tamanho do texto. */}
         {regulagem && (regulagem.texto || numero > 1) && <EtiquetaRegulagem texto={regulagem.texto} aoTocar={regulagem.aoAnotar} />}
       </div>
-      <div className="my-auto flex shrink-0 flex-col py-3">
+      <div className="my-auto flex shrink-0 flex-col py-2">
         {sessao.descanso && <DescansoAcabou fim={sessao.descanso.fim} />}
-        <h1 className="text-[30px] leading-[1.1] font-bold tracking-tight">{item.nome}</h1>
-        <p className="mt-1 text-[21px] font-semibold text-texto-2">{aquecendo ? 'Aquecimento' : `Série ${numero} de ${total}`}</p>
-        <div className="mt-3 flex flex-wrap items-baseline gap-x-5">
-          {comCarga && (
-            <p className="text-[68px] leading-none font-bold tracking-tighter tabular-nums">
-              {kg === null ? '– kg' : textoCarga(item.exercicio, kg)}
+        <h1 className="text-[28px] leading-[1.1] font-bold tracking-tight">{item.nome}</h1>
+        <p className="mt-1 text-[20px] font-semibold text-texto-2">
+          {aquecendo ? 'Aquecimento' : teste ? `Teste de carga ${teste.numero}` : `Série ${numero} de ${total}`}
+        </p>
+        {teste ? (
+          <TrocarCarga exercicio={item.exercicio} kg={alvo.kg ?? 0} degrau={regras.degrau} texto={texto} aoMudar={setEscolhida} />
+        ) : (
+          <p className={`mt-2 leading-none font-bold tracking-tighter tabular-nums ${tamanho(texto)}`}>{texto}</p>
+        )}
+        {teste ? (
+          <>
+            <p className="mt-3 text-[17px] leading-snug font-semibold">
+              {escolhida === null || escolhida === teste.kg ? ORIGEM_DO_TESTE[teste.origem] : 'Carga escolhida por você.'}
             </p>
-          )}
-          <p className={`${comCarga ? 'text-[32px]' : 'text-[68px]'} leading-none font-bold tracking-tight tabular-nums`}>
-            {alvo} {segundos ? 's' : 'reps'}
-            {item.porLado && <span className="text-[19px] font-semibold tracking-normal text-texto-2"> cada lado</span>}
-          </p>
-        </div>
-        {motivo && <p className="mt-3 text-[17px] leading-snug">{motivo}</p>}
-        {!aquecendo && !segundos && (
-          <p className="mt-1 text-[17px] leading-snug text-texto-2">Pare quando ainda sobrarem {sessao.ficha.rir} repetições.</p>
+            <p className={nota}>
+              Faça {alvo.n} repetições{item.porLado && ' de cada lado'} e pare. Se a técnica falhar antes, pare também.
+            </p>
+            {explicar.teste && <p className={nota}>Testar a carga alonga este primeiro treino. Nenhum exercício sai por causa disso.</p>}
+          </>
+        ) : (
+          <>
+            <p className={nota}>
+              Faixa: {item.reps}
+              {!segundos && ' repetições'}
+              {item.porLado && ', cada lado'}
+            </p>
+            {mudanca && <p className="mt-1 text-[17px] leading-snug font-semibold">{mudanca}</p>}
+            {aquecendo && <p className={nota}>Leve, só para preparar. Não conta como série.</p>}
+            {!aquecendo && !segundos && <p className={nota}>Pare quando ainda sobrarem {sessao.ficha.rir} repetições.</p>}
+            {!aquecendo && explicar.correcao && <p className={nota}>Parou antes da meta? Depois da série, toque em "Fiz diferente".</p>}
+            {!aquecendo && (
+              <button
+                type="button"
+                aria-expanded={porque}
+                onClick={() => setPorque(!porque)}
+                className="flex min-h-12 items-center gap-1 self-start text-[17px] font-medium text-acento-texto"
+              >
+                {alvo.kg === null ? 'Por que essa meta?' : 'Por que essa carga?'}
+                <ChevronDown aria-hidden size={20} className={porque ? 'rotate-180' : ''} />
+              </button>
+            )}
+            {porque && !aquecendo && <p className="-mt-1 mb-1 text-[17px] leading-snug">{motivoDaCarga(item, anteriores, regras)}</p>}
+          </>
+        )}
+        {trocar && (
+          <BotaoSecundario className="mt-1 mb-2" onClick={aoTrocar}>
+            Ainda pesado? Trocar exercício
+          </BotaoSecundario>
         )}
         {bloco && <BlocoDaSerie bloco={bloco} />}
         {aquecendo && (
@@ -128,8 +169,11 @@ export function PassoSerie({ sessao, onde, anteriores, ocupado, novo, aoEstrear,
             Ir direto para a série
           </button>
         )}
+        <div className="mt-2 empty:hidden">
+          <UltimaSerie sessao={sessao} exercicio={item.exercicio} aoCorrigir={aoCorrigir} />
+        </div>
       </div>
-      <Arrastar rotulo="Concluí a série" desativado={ocupado} aoConcluir={aoConcluir} />
+      <Arrastar rotulo="Concluí a série" desativado={ocupado} aoConcluir={() => aoConcluir(alvo, !!teste)} />
     </div>
   )
 }

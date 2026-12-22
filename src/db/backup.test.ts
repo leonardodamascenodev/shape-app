@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { beberAgua, concluirOnboarding, escolherPreferencia, lancarTreino, marcarFeito } from './acoes'
-import { concluir, registrar, trocar } from '../features/treino/sessao'
+import { beberAgua, concluirOnboarding, escolherPreferencia, lancarTreino, marcarExplicado, marcarFeito, salvarRegulagem } from './acoes'
+import { concluir, fazer, refazerTeste, registrar, trocar } from '../features/treino/sessao'
 import { arquivoDoBackup, enviarBackup, ErroBackup, lerBackup, montarBackup, precisaLembrar, restaurarBackup } from './backup'
 import { banco } from './banco'
 import { iniciarTreino, mudarSessao, salvarSessao } from './sessao'
@@ -74,7 +74,7 @@ test.each(['', '{', 'null', '[]', '42'])('recusa o texto "%s"', (texto) => {
 })
 
 test('arquivo de versão mais nova pede para atualizar', () => {
-  expect(() => lerBackup('{"app":"shape","formato":5}')).toThrow(/Atualize o Shape/)
+  expect(() => lerBackup('{"app":"shape","formato":6}')).toThrow(/Atualize o Shape/)
 })
 
 test('falha no meio da importação mantém os dados anteriores', async () => {
@@ -179,6 +179,9 @@ test.each<[string, (b: Solto) => void]>([
   ['carga negativa', (b) => (b.dados.treinosFeitos[0].sessao.itens[0].feitas[0].kg = -1)],
   ['esforço fora da escala', (b) => (b.dados.treinosFeitos[0].sessao.esforco = 11)],
   ['posição fora da lista', (b) => (b.dados.emAndamento[0].atual = 99)],
+  ['resposta de teste desconhecida', (b) => (b.dados.treinosFeitos[0].sessao.itens[0].feitas[0].teste = 'talvez')],
+  ['teste refeito sem carga', (b) => (b.dados.emAndamento[0].itens[0].refazer = { desde: b.exportadoEm })],
+  ['degrau zero', (b) => (b.dados.guias = [{ exercicio: 'leg-press', degrau: 0 }])],
   ['exercício desconhecido em andamento', (b) => (b.dados.emAndamento[0].itens[0].exercicio = 'voar')],
   ['descanso sem fim', (b) => (b.dados.emAndamento[0].descanso = { inicio: b.exportadoEm })],
   ['em andamento sem ficha', (b) => delete b.dados.emAndamento[0].ficha],
@@ -196,4 +199,42 @@ test('backup feito depois de trocar um exercício no meio volta a valer', async 
   await umaSerie(60)
   await mudarSessao((s) => trocar(s, 'supino-maquina'))
   lerBackup(JSON.stringify(await montarBackup()))
+})
+
+test('formato 5: teste aberto, teste refeito, degrau e avisos vão e voltam', async () => {
+  await banco.treinosFeitos.clear()
+  await iniciarTreino('upper')
+  await mudarSessao((s) => fazer(s, { kg: 20, n: 6 }, new Date(), { vistas: 0, exercicio: 'supino-reto', teste: true }))
+  await mudarSessao((s) => refazerTeste(s, 17.5, new Date()))
+  await salvarRegulagem('leg-press', 'Encosto no 2', 5)
+  await marcarExplicado('viuTeste')
+  const antes = await tudo()
+  const b = lerBackup(JSON.stringify(await montarBackup()))
+  await Promise.all(banco.tables.map((t) => t.clear()))
+  await restaurarBackup(b)
+  const depois = await tudo()
+  expect(depois.emAndamento).toEqual(antes.emAndamento)
+  expect(depois.guias).toEqual([{ exercicio: 'leg-press', regulagem: 'Encosto no 2', degrau: 5 }])
+  expect(depois.config![0]).toMatchObject({ viuTeste: true })
+})
+
+test('formato 4: traz as regulagens do arquivo e mantém os degraus do aparelho', async () => {
+  await salvarRegulagem('leg-press', 'do arquivo')
+  const b = JSON.parse(JSON.stringify(await montarBackup()))
+  b.formato = 4
+  await salvarRegulagem('leg-press', 'do aparelho', 5)
+  await salvarRegulagem('mesa-flexora', '', 7)
+  await restaurarBackup(lerBackup(JSON.stringify(b)))
+  expect(await banco.guias.toArray()).toEqual([
+    { exercicio: 'leg-press', regulagem: 'do arquivo', degrau: 5 },
+    { exercicio: 'mesa-flexora', degrau: 7 },
+  ])
+})
+
+test('salvar só o texto mantém o degrau; null apaga', async () => {
+  await salvarRegulagem('leg-press', 'a', 5)
+  await salvarRegulagem('leg-press', 'b')
+  expect(await banco.guias.get('leg-press')).toEqual({ exercicio: 'leg-press', regulagem: 'b', degrau: 5 })
+  await salvarRegulagem('leg-press', 'b', null)
+  expect(await banco.guias.get('leg-press')).toEqual({ exercicio: 'leg-press', regulagem: 'b' })
 })

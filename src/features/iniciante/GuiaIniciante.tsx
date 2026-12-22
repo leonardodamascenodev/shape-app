@@ -34,15 +34,15 @@ function EscalaDeReps({ sobram }: { sobram: number }) {
   )
 }
 
-/** Da carga leve à certa, com o número de repetições em cada uma. */
-function Cargas() {
+/** Da carga leve à pesada, com quantas repetições sobram em cada uma. */
+function Cargas({ rir }: { rir: string }) {
   return (
     <div className={quadro}>
       <div className="flex w-full items-end justify-around">
         {[
-          { tamanho: 40, nome: 'Leve', nota: 'aprender' },
-          { tamanho: 64, nome: '12 reps', nota: 'com conforto' },
-          { tamanho: 88, nome: 'Da ficha', nota: 'ajustar' },
+          { tamanho: 40, nome: 'Leve', nota: 'sobram 6' },
+          { tamanho: 64, nome: 'Certa', nota: `sobram ${rir}` },
+          { tamanho: 88, nome: 'Pesada', nota: 'sobra 0' },
         ].map(({ tamanho, nome, nota }, i) => (
           <div key={nome} className="text-center">
             <span
@@ -110,11 +110,11 @@ function cards(perfil: Perfil): Card[] {
   return [
     {
       titulo: 'Como escolher a carga',
-      visual: <Cargas />,
+      visual: <Cargas rir={rir} />,
       itens: [
-        [Sparkles, 'Comece bem leve, só para aprender o movimento.'],
-        [Weight, 'Ache uma carga que você faz 12 vezes com conforto.'],
-        [TrendingUp, 'Depois ajuste até chegar às repetições da ficha.'],
+        [Sparkles, 'O app sugere uma carga leve para testar.'],
+        [Weight, 'Faça o que ele pede e diga quantas ainda sairiam.'],
+        [TrendingUp, 'Em poucos testes ele acha a sua carga, sem ir ao limite.'],
       ],
     },
     {
@@ -129,7 +129,7 @@ function cards(perfil: Perfil): Card[] {
       titulo: 'Quando subir a carga',
       visual: <TopoDaFaixa />,
       itens: [
-        [TrendingUp, 'No topo da faixa em todas as séries, com técnica boa e ainda sobrando? O app avisa: "Hora de subir".'],
+        [TrendingUp, 'No topo da faixa em todas as séries, com técnica boa? O app sobe a carga: "Hora de subir". Se o salto for grande, pede 2 repetições a mais antes.'],
         [BicepsFlexed, 'Iniciante não precisa ir até o limite.'],
         [Pin, 'É opcional: última série, em pino ou polia, já dominando o movimento.'],
       ],

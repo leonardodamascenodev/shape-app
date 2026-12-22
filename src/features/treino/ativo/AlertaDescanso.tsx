@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { bipe } from '../../../lib/som'
 import { useAgora } from '../../../lib/relogio'
-import { posicao, type Sessao } from '../sessao'
+import { emTeste, posicao, type Sessao } from '../sessao'
 
 export const DURACAO_MS = 6000
 /** Mais atrasado que isso, a tela estava apagada: quem conta é o "acabou há". */
 const ATRASO_MAXIMO_MS = 1500
 
-/** Tela laranja e bipe quando o descanso acaba, em qualquer aba. Os toques passam por ele, a não ser que haja um painel aberto por baixo. */
+/** Tela laranja e bipe quando o descanso acaba, em qualquer aba. Os toques passam por ele, a não ser que haja um painel ou a pergunta do teste por baixo. */
 export function AlertaDescanso({ sessao, comBipe }: { sessao: Sessao; comBipe: boolean }) {
   const agora = useAgora()
   const antes = useRef(agora)
@@ -24,7 +24,7 @@ export function AlertaDescanso({ sessao, comBipe }: { sessao: Sessao; comBipe: b
   }, [agora, fim, comBipe])
 
   const visivel = desde !== null && desde === fim && agora - desde < DURACAO_MS
-  const sobrePainel = visivel && !!document.querySelector('[role=dialog]')
+  const sobrePainel = visivel && !!document.querySelector('[role=dialog], [data-pergunta]')
   useEffect(() => {
     if (!visivel || sobrePainel) return
     const dispensar = () => setDesde(null)
@@ -44,7 +44,7 @@ export function AlertaDescanso({ sessao, comBipe }: { sessao: Sessao; comBipe: b
         <p className="text-[88px] leading-none font-black tracking-tighter">Bora!</p>
         <p className="mt-4 text-[34px] leading-tight font-bold">{onde.item.nome}</p>
         <p className="text-[34px] leading-tight font-bold">
-          série {onde.numero} de {onde.total}
+          {emTeste(sessao) ? 'teste de carga' : `série ${onde.numero} de ${onde.total}`}
         </p>
       </div>
     </div>

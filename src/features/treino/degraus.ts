@@ -1,0 +1,87 @@
+import type { Sexo } from '../../lib/metas'
+import { info } from './exercicios'
+import type { Experiencia } from './plano'
+
+/** O que muda de uma pessoa ou de um aparelho para outro. */
+export type Regras = {
+  /** Quanto a carga sobe por vez nesse aparelho, quando a pessoa anotou. */
+  degrau?: number
+  pesoCorpo?: number
+  /** Repetições que a ficha manda sobrar. */
+  rir?: string
+  /** Por onde o teste de carga começa. Sem ela, não há teste. */
+  inicial?: number
+}
+
+const LIMITE = 0.1
+const MINIMO = 0.02
+
+const redondo = (kg: number) => Math.round(kg * 100) / 100
+const tipo = (id: string) => info(id).carga
+
+/** Aceita zero: só o peso do corpo na barra fixa, só a barra no Smith. */
+export const aceitaZero = (id: string): boolean => ['corpo', 'smith'].includes(tipo(id))
+
+/** O degrau de costume. O halter tem degrau menor até 10 kg. */
+export function degrauPadrao(id: string, kg = 0): number {
+  if (tipo(id) === 'halter') return kg < 10 ? 1 : 2
+  return tipo(id) === 'maquina' && !info(id).anilhas ? 5 : 2.5
+}
+
+/** A menor carga que existe no aparelho. As barras de rosca e tríceps são mais leves que a olímpica. */
+export function cargaMinima(id: string, degrau?: number): number {
+  if (aceitaZero(id)) return 0
+  if (tipo(id) === 'barra') return info(id).composto ? 20 : 10
+  return degrau ?? degrauPadrao(id)
+}
+
+export function acima(id: string, kg: number, degrau?: number): number {
+  if (!degrau && tipo(id) === 'halter' && kg >= 10) return Math.floor(kg / 2) * 2 + 2
+  return redondo(kg + (degrau ?? degrauPadrao(id, kg)))
+}
+
+/** null quando já não há carga menor. */
+export function abaixo(id: string, kg: number, degrau?: number): number | null {
+  const minima = cargaMinima(id, degrau)
+  if (kg <= minima) return null
+  const menor = !degrau && tipo(id) === 'halter' && kg > 10 ? Math.ceil(kg / 2) * 2 - 2 : redondo(kg - (degrau ?? degrauPadrao(id, kg - 1)))
+  return Math.max(minima, menor)
+}
+
+/** Anda de degrau em degrau, pelo menos um, até o mais próximo do alvo. */
+export function andar(id: string, kg: number, alvo: number, degrau?: number): number | null {
+  const passo = (k: number) => (alvo > kg ? acima(id, k, degrau) : abaixo(id, k, degrau))
+  let atual = passo(kg)
+  while (atual !== null) {
+    const outro = passo(atual)
+    if (outro === null || Math.abs(outro - alvo) >= Math.abs(atual - alvo)) return atual
+    atual = outro
+  }
+  return null
+}
+
+/**
+ * A próxima carga: o menor degrau que dê ao menos 2%. "grande" é acima de 10%: aí a pessoa
+ * junta mais repetições antes de subir. No Smith só com a barra não há sobre o que calcular.
+ */
+export function subida(id: string, kg: number, { degrau, pesoCorpo }: Regras): { kg: number; grande: boolean; aumento: number | null } {
+  const base = tipo(id) === 'corpo' ? (pesoCorpo ? pesoCorpo + kg : 0) : kg
+  let nova = acima(id, kg, degrau)
+  while (nova - kg < base * MINIMO) nova = acima(id, nova, degrau)
+  const aumento = base ? (nova - kg) / base : null
+  return { kg: nova, grande: aumento !== null && aumento > LIMITE + 1e-9, aumento }
+}
+
+/** Estimativa leve para começar o teste. Percentuais nossos, de propósito baixos: não há tabela confiável para máquinas. */
+export function cargaInicial(id: string, pessoa: { pesoKg: number; sexo: Sexo; experiencia: Experiencia }, degrau?: number): number {
+  const { composto, vezes = tipo(id) === 'halter' ? 2 : 1 } = info(id)
+  const minima = cargaMinima(id, degrau)
+  if (aceitaZero(id)) return 0
+  const parte = id === 'leg-press' ? 0.4 : composto ? 0.2 : 0.1
+  const total = pessoa.pesoKg * parte * (pessoa.sexo === 'feminino' ? 0.6 : 1) * (pessoa.experiencia === 'intermediario' ? 1.5 : 1)
+  // O percentual é da carga total: divide pelos halteres e pelos lados.
+  const alvo = total / vezes
+  let kg = minima
+  for (let k = acima(id, kg, degrau); k <= alvo; k = acima(id, k, degrau)) kg = k
+  return kg
+}

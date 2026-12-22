@@ -1,12 +1,12 @@
 import { expect, test } from 'vitest'
-import { preencher, sugerir, type ItemSessao, type Serie } from './cargas'
+import { meta, sugerir, type ItemSessao, type Serie } from './cargas'
 import { GUIA } from './guia'
 import { corrigir, type Sessao } from './sessao'
 import { blocoDaSerie, type Tecnica } from './tecnica'
 import { motivoDaCarga } from './textos'
 
 let relogio = 0
-const serie = (n: number, t: Tecnica = {}): Serie => ({ kg: 40, n, em: new Date(1.7e12 + relogio++ * 1000).toISOString(), ...t })
+const serie = (n: number, t: Tecnica = {}): Serie => ({ kg: 60, n, em: new Date(1.7e12 + relogio++ * 1000).toISOString(), ...t })
 const vez = (...feitas: Serie[]): ItemSessao => ({ exercicio: 'supino-maquina', nome: 'Supino máquina', series: 2, reps: '8–10', descanso: 90, feitas })
 const nao: Tecnica = { tecnica: 'nao', faltou: 1 }
 const guia = GUIA['supino-maquina']!
@@ -14,10 +14,10 @@ const pontos = guia.confere.map((c) => c.texto)
 
 test('bater o topo com um "Não deu" segura a carga; repetir sem ele libera', () => {
   const ruim = vez(serie(10, nao), serie(10, { tecnica: 'deu' }))
-  expect(sugerir(vez(), [ruim])).toEqual({ kg: 40, motivo: 'tecnica' })
-  expect(preencher(vez(), [ruim])).toEqual({ kg: 40, n: 10 })
+  expect(sugerir(vez(), [ruim])).toEqual({ kg: 60, motivo: 'tecnica' })
+  expect(meta(vez(), [ruim])).toEqual({ kg: 60, n: 10 })
   expect(motivoDaCarga(vez(), [ruim])).toMatch(/Acerte a posição/)
-  expect(sugerir(vez(), [vez(serie(10), serie(10)), ruim])).toEqual({ kg: 45, motivo: 'subir' })
+  expect(sugerir(vez(), [vez(serie(10), serie(10)), ruim])).toEqual({ kg: 65, motivo: 'subir' })
 })
 
 test('sem resposta, vale a regra de sempre; abaixo do topo, "Não deu" não muda a sugestão', () => {

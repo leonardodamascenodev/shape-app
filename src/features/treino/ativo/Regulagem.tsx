@@ -4,7 +4,11 @@ import { Aviso, BotaoPrincipal } from '../../../components/controles'
 import { Painel } from '../../../components/Painel'
 import { salvarRegulagem } from '../../../db/acoes'
 import { useAcao } from '../../../lib/acao'
+import { lerNumero } from '../../../lib/numeros'
+import { usaCarga } from '../cargas'
+import { degrauPadrao } from '../degraus'
 import { PREPARO } from '../preparo'
+import { quilos } from '../textos'
 
 const MAXIMO = 80
 
@@ -45,40 +49,77 @@ export function EtiquetaRegulagem({ texto, aoTocar }: { texto?: string; aoTocar:
   )
 }
 
-/** Um texto livre por exercício, para deixar o aparelho igual na próxima vez. */
-export function PainelRegulagem({ exercicio, nome, texto = '', aoFechar }: { exercicio: string; nome: string; texto?: string; aoFechar: () => void }) {
+const DEGRAU_MAXIMO = 50
+
+type Props = { exercicio: string; nome: string; texto?: string; degrau?: number; aoFechar: () => void }
+
+/** Um texto livre por exercício, para deixar o aparelho igual na próxima vez, e de quanto em quanto a carga sobe. */
+export function PainelRegulagem({ exercicio, nome, texto = '', degrau, aoFechar }: Props) {
   const id = useId()
   const [valor, setValor] = useState(texto)
+  const [passo, setPasso] = useState(degrau ? String(degrau).replace('.', ',') : '')
+  const [falta, setFalta] = useState(false)
   const { executar, erro, ocupado } = useAcao()
+  const exemplo = PREPARO[exercicio]?.regulagem
+  const comCarga = usaCarga(exercicio)
   const salvar = async () => {
-    if (await executar(() => salvarRegulagem(exercicio, valor))) aoFechar()
+    const novo = passo.trim() ? lerNumero(passo) : null
+    if (passo.trim() && (!novo || novo > DEGRAU_MAXIMO)) return setFalta(true)
+    setFalta(false)
+    if (await executar(() => salvarRegulagem(exercicio, valor, novo))) aoFechar()
   }
+  const campo =
+    'h-14 w-full rounded-2xl bg-controle px-4 text-[19px] font-semibold outline-none placeholder:font-normal placeholder:text-texto-2 focus:ring-3 focus:ring-acento'
   return (
-    <Painel titulo="Minha regulagem" aoFechar={aoFechar}>
+    <Painel titulo={exemplo ? 'Minha regulagem' : 'Degrau da carga'} aoFechar={aoFechar}>
       <form
+        noValidate
         onSubmit={(e) => {
           e.preventDefault()
           void salvar()
         }}
         className="space-y-4"
       >
-        <label htmlFor={id} className="block text-[17px] leading-snug text-texto-2">
-          Como você deixa o aparelho em {nome}
-        </label>
-        <input
-          id={id}
-          type="text"
-          enterKeyHint="done"
-          autoComplete="off"
-          maxLength={MAXIMO}
-          placeholder={PREPARO[exercicio]?.regulagem}
-          value={valor}
-          onChange={(e) => setValor(e.target.value)}
-          className="h-14 w-full rounded-2xl bg-controle px-4 text-[19px] font-semibold outline-none placeholder:font-normal placeholder:text-texto-2 focus:ring-3 focus:ring-acento"
-        />
-        {erro && <Aviso>{erro}</Aviso>}
+        {exemplo && (
+          <>
+            <label htmlFor={id} className="block text-[17px] leading-snug text-texto-2">
+              Como você deixa o aparelho em {nome}
+            </label>
+            <input
+              id={id}
+              type="text"
+              enterKeyHint="done"
+              autoComplete="off"
+              maxLength={MAXIMO}
+              placeholder={exemplo}
+              value={valor}
+              onChange={(e) => setValor(e.target.value)}
+              className={campo}
+            />
+          </>
+        )}
+        {comCarga && (
+          <>
+            <label htmlFor={`${id}-degrau`} className="block text-[17px] leading-snug text-texto-2">
+              {exemplo ? 'De quanto em quanto a carga sobe' : `De quanto em quanto a carga sobe em ${nome}`} (kg). Vazio, vale {quilos(degrauPadrao(exercicio))}.
+            </label>
+            <input
+              id={`${id}-degrau`}
+              type="text"
+              inputMode="decimal"
+              enterKeyHint="done"
+              autoComplete="off"
+              maxLength={5}
+              placeholder={quilos(degrauPadrao(exercicio))}
+              value={passo}
+              onChange={(e) => setPasso(e.target.value)}
+              className={campo}
+            />
+          </>
+        )}
+        {(falta || erro) && <Aviso>{falta ? `Digite o degrau em kg, até ${DEGRAU_MAXIMO}, ou deixe vazio.` : erro}</Aviso>}
         <BotaoPrincipal type="submit" disabled={ocupado}>
-          Salvar regulagem
+          {exemplo ? 'Salvar regulagem' : 'Salvar degrau'}
         </BotaoPrincipal>
       </form>
     </Painel>

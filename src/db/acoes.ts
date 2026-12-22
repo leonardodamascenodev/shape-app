@@ -145,6 +145,12 @@ async function mudarGuia(exercicio: string, mudar: (g: Guiado) => Guiado) {
 
 export const marcarVisto = (exercicio: string): Promise<void> => mudarGuia(exercicio, (g) => ({ ...g, visto: true }))
 
-/** Texto vazio apaga a regulagem. */
-export const salvarRegulagem = (exercicio: string, texto: string): Promise<void> =>
-  mudarGuia(exercicio, ({ regulagem: _, ...g }) => ({ ...g, ...(texto.trim() && { regulagem: texto.trim() }) }))
+/** Texto vazio apaga a regulagem; null apaga o degrau. Sem `degrau`, ele fica como está. */
+export const salvarRegulagem = (exercicio: string, texto: string, degrau?: number | null): Promise<void> =>
+  mudarGuia(exercicio, ({ regulagem: _, degrau: antes, ...g }) => {
+    const novo = degrau === undefined ? antes : degrau
+    return { ...g, ...(texto.trim() && { regulagem: texto.trim() }), ...(novo && { degrau: novo }) }
+  })
+
+/** Cada explicação aparece uma vez só. */
+export const marcarExplicado = (aviso: 'viuCorrecao' | 'viuTeste'): Promise<void> => mudarConfig({ [aviso]: true })

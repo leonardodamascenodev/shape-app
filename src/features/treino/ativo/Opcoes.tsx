@@ -2,12 +2,14 @@ import {
   ChevronRight,
   CircleStop,
   Flame,
+  Gauge,
   Info,
   ListOrdered,
   PenLine,
   Plus,
   Repeat2,
   SkipForward,
+  SlidersHorizontal,
   Trash2,
   type LucideIcon,
 } from 'lucide-react'
@@ -19,10 +21,11 @@ import { mudarBipe } from '../../../db/acoes'
 import { descartarSessao, mudarSessao } from '../../../db/sessao'
 import type { Perfil } from '../../../db/tipos'
 import { useAcao } from '../../../lib/acao'
-import { usaCarga, type Serie } from '../cargas'
+import { meta, usaCarga, type ItemSessao, type Regras, type Serie } from '../cargas'
 import { info } from '../exercicios'
 import { alternativas } from '../guia'
 import * as S from '../sessao'
+import { estadoTeste, inicioDoNovoTeste } from '../teste'
 import { textoSerie } from '../textos'
 import { Boneco } from './Boneco'
 import { FormSerie } from './FormSerie'
@@ -58,10 +61,21 @@ function Linha({ Icone, children, aoTocar, detalhe }: { Icone?: LucideIcon; chil
   )
 }
 
-type Props = { sessao: S.Sessao; perfil: Perfil; comBipe: boolean; aoVerComo: () => void; aoFechar: () => void }
+type Props = {
+  sessao: S.Sessao
+  perfil: Perfil
+  comBipe: boolean
+  comecaEm?: 'menu' | 'trocar'
+  anteriores: ItemSessao[]
+  regras: (exercicio: string) => Regras
+  conferir: (item: ItemSessao) => ItemSessao
+  aoVerComo: () => void
+  aoAnotar: (exercicio: string) => void
+  aoFechar: () => void
+}
 
-export function Opcoes({ sessao, perfil, comBipe, aoVerComo, aoFechar }: Props) {
-  const [tela, setTela] = useState<Tela>('menu')
+export function Opcoes({ sessao, perfil, comBipe, comecaEm = 'menu', anteriores, regras, conferir, aoVerComo, aoAnotar, aoFechar }: Props) {
+  const [tela, setTela] = useState<Tela>(comecaEm)
   const [serie, setSerie] = useState<Serie | null>(null)
   const { executar, erro, ocupado } = useAcao()
   const onde = S.posicao(sessao)
@@ -73,6 +87,10 @@ export function Opcoes({ sessao, perfil, comBipe, aoVerComo, aoFechar }: Props) 
   // Quem acabou de terminar um exercício e quer mais uma série fala dele, não do próximo.
   const descansando = sessao.descanso && Date.now() < Date.parse(sessao.descanso.fim)
   const alvoExtra = descansando || !onde ? ultima?.indice : onde.indice
+  const doItem = onde && regras(onde.item.exercicio)
+  const teste = onde && estadoTeste(onde.item, anteriores, doItem!)
+  const testando = teste?.fase === 'testar' || teste?.fase === 'perguntar'
+  const kgAtual = onde && doItem!.inicial !== undefined && !testando ? meta(onde.item, anteriores, doItem!).kg : null
   const falha = erro && (
     <div className="mt-3">
       <Aviso>{erro}</Aviso>
@@ -82,12 +100,12 @@ export function Opcoes({ sessao, perfil, comBipe, aoVerComo, aoFechar }: Props) 
   if (serie) {
     const item = sessao.itens.find((i) => i.feitas.some((f) => f.em === serie.em))
     const salvar = async (nova: S.Valores | null) => {
-      if (await executar(() => mudarSessao((s) => S.corrigir(s, serie.em, nova)))) setSerie(null)
+      if (await executar(() => mudarSessao((s) => S.corrigir(s, serie.em, nova, conferir)))) setSerie(null)
     }
     return (
       <Painel titulo={item?.nome ?? 'Corrigir série'} aoFechar={() => setSerie(null)}>
         {item && (
-          <FormSerie item={item} inicial={serie} perguntar={!serie.aquecimento} acao="Salvar série" ocupado={ocupado} erro={erro} aoSalvar={(v) => void salvar(v)}>
+          <FormSerie item={item} inicial={serie} degrau={regras(item.exercicio).degrau} perguntar={!serie.aquecimento} acao="Salvar série" ocupado={ocupado} erro={erro} aoSalvar={(v) => void salvar(v)}>
             <BotaoTexto className="w-full text-erro" disabled={ocupado} onClick={() => void salvar(null)}>
               Apagar série
             </BotaoTexto>
@@ -114,9 +132,28 @@ export function Opcoes({ sessao, perfil, comBipe, aoVerComo, aoFechar }: Props) 
           <Linha Icone={ListOrdered} aoTocar={() => setTela('outro')}>
             Fazer outro agora
           </Linha>
-          {onde && usaCarga(onde.item.exercicio) && !sessao.aquecendo && (
+          {onde && usaCarga(onde.item.exercicio) && !sessao.aquecendo && !testando && (
             <Linha Icone={Flame} aoTocar={() => void mudar(S.aquecer)}>
               Série de aquecimento
+            </Linha>
+          )}
+          {onde && kgAtual !== null && (
+            <Linha
+              Icone={Gauge}
+              aoTocar={() => void mudar((s) => S.refazerTeste(s, inicioDoNovoTeste(onde.item.exercicio, kgAtual, doItem!.degrau), new Date()))}
+            >
+              Refazer teste de carga
+            </Linha>
+          )}
+          {onde && usaCarga(onde.item.exercicio) && (
+            <Linha
+              Icone={SlidersHorizontal}
+              aoTocar={() => {
+                aoFechar()
+                aoAnotar(onde.item.exercicio)
+              }}
+            >
+              Regulagem e degrau da carga
             </Linha>
           )}
           {alvoExtra !== undefined && (
@@ -232,7 +269,7 @@ export function Opcoes({ sessao, perfil, comBipe, aoVerComo, aoFechar }: Props) 
                 <h3 className="mb-2 text-[17px] font-semibold text-texto-2">{item.nome}</h3>
                 <Lista>
                   {item.feitas.map((f) => (
-                    <Linha key={f.em} detalhe={f.aquecimento && 'Aquecimento'} aoTocar={() => setSerie(f)}>
+                    <Linha key={f.em} detalhe={f.teste ? 'Teste de carga' : f.aquecimento && 'Aquecimento'} aoTocar={() => setSerie(f)}>
                       {textoSerie(item, f)}
                     </Linha>
                   ))}

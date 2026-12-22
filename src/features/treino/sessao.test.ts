@@ -1,6 +1,8 @@
 import { expect, test } from 'vitest'
 import { gerarPlano } from './plano'
+import type { ItemSessao } from './series'
 import * as S from './sessao'
+import { revalidar } from './teste'
 
 const upper = gerarPlano({ experiencia: 'intermediario', minutos: 60, limitacoes: [] })[0]!
 /** Duas séries de supino, duas de remada. */
@@ -159,4 +161,62 @@ test('depois de uma troca, desfazer e "mais uma série" mantêm o total de séri
   expect(S.posicao(S.desfazer(s))).toMatchObject({ numero: 2, total: 2, item: { exercicio: 'supino-reto' } })
   expect(faltam(S.maisUmaSerie(s, 0))).toBe(5)
   expect(S.pendente(s.itens[0]!)).toBe(false)
+})
+
+// ---- Meta exata e teste de carga ----
+
+const meta = { kg: 60, n: 7 }
+const supino = (vistas: number, teste?: boolean) => ({ vistas, exercicio: 'supino-reto', teste })
+
+test('arrastar grava a meta e inicia o descanso; o segundo arraste não grava de novo', () => {
+  const s = S.fazer(nova(), meta, aos(60), supino(0))
+  expect(s.itens[0]!.feitas).toEqual([{ ...meta, em: aos(60).toISOString() }])
+  expect(s.descanso).toEqual({ inicio: aos(60).toISOString(), fim: aos(210).toISOString() })
+  expect(S.fazer(s, meta, aos(61), supino(0))).toBe(s)
+  expect(S.fazer(nova(), meta, aos(60), { vistas: 0, exercicio: 'remada-curvada' })).toEqual(nova())
+  const quente = S.fazer(S.aquecer(nova()), meta, aos(60), supino(0, true))
+  expect(quente.itens[0]!.feitas[0]).toStrictEqual({ ...meta, em: aos(60).toISOString(), aquecimento: true })
+})
+
+const regras = { rir: '1–2', inicial: 60 }
+const conferir = (i: ItemSessao) => revalidar(i, [], regras)
+
+test('teste: espera a resposta, descansa 60 s depois de "6 ou mais" e conta quando acerta', () => {
+  const testado = S.fazer(nova(), meta, aos(60), supino(0, true))
+  const em = aos(60).toISOString()
+  expect(testado.itens[0]!.feitas[0]).toMatchObject({ aquecimento: true, teste: 'esperando' })
+  expect(testado.descanso!.fim).toBe(aos(210).toISOString())
+  expect(S.posicao(testado)).toMatchObject({ numero: 1 })
+
+  const leve = S.responderTeste(testado, em, '6+', conferir)
+  expect(leve.descanso!.fim).toBe(aos(120).toISOString())
+  expect(S.posicao(leve)).toMatchObject({ numero: 1 })
+
+  const certa = S.responderTeste(testado, em, '2-3', conferir)
+  expect(S.posicao(certa)).toMatchObject({ numero: 2 })
+  expect(certa.descanso).toEqual(testado.descanso)
+  // Mudou de ideia: volta a perguntar, e a série deixa de contar.
+  expect(S.posicao(S.responderTeste(certa, em, 'esperando', conferir))).toMatchObject({ numero: 1 })
+  expect(S.desfazer(testado)).not.toHaveProperty('aquecendo')
+})
+
+test('acertar o teste numa ficha de uma série passa ao próximo, e mudar a resposta volta', () => {
+  const uma = { ...ficha, itens: ficha.itens.map((i) => ({ ...i, series: 1 })) }
+  const testado = S.fazer(S.criar(uma, aos(0)), meta, aos(60), supino(0, true))
+  const em = aos(60).toISOString()
+  const certa = S.responderTeste(testado, em, '2-3', conferir)
+  expect(S.posicao(certa)!.item.exercicio).toBe('remada-curvada')
+  expect(S.posicao(S.responderTeste(certa, em, 'esperando', conferir))!.item.exercicio).toBe('supino-reto')
+  // Corrigir para menos que o mínimo diz que a carga pesou: o exercício reabre.
+  const pesou = S.corrigir(certa, em, { kg: 60, n: 4 }, conferir)
+  expect(S.posicao(pesou)).toMatchObject({ numero: 1, item: { exercicio: 'supino-reto' } })
+  expect(pesou.descanso).toEqual(certa.descanso)
+})
+
+test('responder da técnica não mexe em mais nada', () => {
+  const s = S.fazer(nova(), meta, aos(60), supino(0))
+  const em = aos(60).toISOString()
+  const nao = S.responderTecnica(s, em, { tecnica: 'nao', faltou: 1 })
+  expect(nao.itens[0]!.feitas[0]).toEqual({ ...meta, em, tecnica: 'nao', faltou: 1 })
+  expect(S.responderTecnica(nao, em, {})).toEqual(s)
 })

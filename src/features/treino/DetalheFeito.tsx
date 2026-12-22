@@ -36,7 +36,7 @@ export function DetalheFeito({ data, feitos }: { data: string; feitos: TreinoFei
                   {item.feitas.map((f) => (
                     <li key={f.em} className={f.aquecimento && 'text-texto-2'}>
                       <span>{textoSerie(item, f)}</span>
-                      {f.aquecimento && <span className="block text-[15px]">aquecimento</span>}
+                      {f.aquecimento && <span className="block text-[15px]">{f.teste ? 'teste de carga' : 'aquecimento'}</span>}
                     </li>
                   ))}
                 </ul>

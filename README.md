@@ -23,8 +23,11 @@ Em Ajustes → **Equipamento**, "Prefiro máquinas" troca barra e halteres por m
 
 - **Como fazer:** são 4 passos: ajustar o aparelho, segurar e se posicionar, mover e onde sentir. Abre sozinho na primeira vez de cada exercício; depois, toque na foto.
 - **Minha regulagem:** anote como você deixa cada aparelho ("banco no 4"). Aparece sozinho na próxima vez.
-- **Deu pra fazer assim?** Resposta opcional ao confirmar a série. Com um "Não deu", o app mostra o que acertar e só sugere mais carga quando a técnica sair.
-- **Registrar:** arraste **Concluí a série** até o fim, ajuste carga e repetições se mudaram e confirme. O descanso começa sozinho e conta desde o arraste.
+- **Meta:** o app mostra a carga e as repetições de cada série, calculadas do seu histórico. **Por que essa carga?** diz o motivo.
+- **Teste de carga:** no primeiro contato com um exercício, você faz uma série leve e diz quantas ainda sairiam. Em até 3 testes (5, se estiver muito leve) o app acha a carga. Dá para refazer em **⋯**.
+- **Degrau:** em **⋯ → Regulagem e degrau da carga**, anote de quanto em quanto o aparelho sobe.
+- **Deu pra fazer assim?** Pergunta opcional, uma vez por exercício, depois da última série. Com um "Não deu", o app mostra o que acertar e só sugere mais carga quando a técnica sair.
+- **Registrar:** arraste **Concluí a série** até o fim. A meta é gravada e o descanso começa. Saiu diferente? Toque em **Fiz diferente**, no descanso, na série seguinte ou no resumo.
 - **Mexer no descanso:** arraste **Ajustar ou desfazer** para ver −15 s, +15 s, Pular e Desfazer série. Tudo que muda o treino pede arraste, para o bolso não apertar nada.
 - **Aviso:** com o app aberto, a tela pisca em laranja e toca um bipe baixo, por cima da música. O modo silencioso cala o bipe, e dá para desligar em **⋯**.
 - **Tela bloqueada:** o iPhone congela o app, então não há aviso. Ao voltar, o tempo está certo.
@@ -81,6 +84,7 @@ O app não tem servidor. O que você registrar fica só no aparelho, e nenhum da
 - Dicas sobre o efeito do movimento ("empurre o chão"): Chua e colegas (2021) viram vantagem; McKay e colegas (2024), corrigindo o viés de publicação, acharam efeito quase nulo no desempenho. O app usa esse formato por ser curto, sem prometer resultado.
 - Repetições sobrando: as pessoas costumam parar antes do que imaginam. Steele e colegas (2017) viram tendência de melhora com a experiência; Halperin e colegas (2022), numa meta-análise, não viram efeito claro dela.
 - Articulação na linha do eixo: orientação do ExRx, usada só nas máquinas que giram com a articulação.
+- Aumento de carga: de 2 a 10% ao passar 1 ou 2 repetições da meta, como indica o ACSM (2009). As cargas iniciais e os saltos do teste são estimativas do app, sem fonte.
 - Recorde de força estimada: fórmula de Epley, até 12 repetições.
 
 As fotos dos exercícios são do [free-exercise-db](https://github.com/yuhonas/free-exercise-db), em domínio público.

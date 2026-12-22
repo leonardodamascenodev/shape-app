@@ -1,4 +1,4 @@
-import { sugerir, validas, type ItemSessao, type Serie } from './cargas'
+import { sugerir, validas, type ItemSessao, type Regras, type Serie } from './cargas'
 import { GUIA } from './guia'
 
 export type Tecnica = Pick<Serie, 'tecnica' | 'faltou'>
@@ -14,11 +14,11 @@ function ultimaResposta(item: ItemSessao, anteriores: ItemSessao[]): Serie | und
   }
 }
 
-export function blocoDaSerie(item: ItemSessao, anteriores: ItemSessao[]): Bloco | null {
+export function blocoDaSerie(item: ItemSessao, anteriores: ItemSessao[], regras: Regras = {}): Bloco | null {
   const guia = GUIA[item.exercicio]
   if (!guia) return null
   // Se a carga sobe, o último treino saiu bem: um "Não deu" mais antigo já não vale.
-  const ultima = ultimaResposta(item, sugerir(item, anteriores).motivo === 'subir' ? [] : anteriores)
+  const ultima = ultimaResposta(item, sugerir(item, anteriores, regras).motivo === 'subir' ? [] : anteriores)
   const pontos = guia.confere.map((c) => c.texto)
   if (ultima?.tecnica === 'nao') {
     return ultima.faltou === undefined ? { tipo: 'conferir', pontos } : { tipo: 'acertar', texto: guia.confere[ultima.faltou].dica }

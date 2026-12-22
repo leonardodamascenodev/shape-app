@@ -11,6 +11,8 @@ export type TipoCarga = 'barra' | 'halter' | 'maquina' | 'smith' | 'corpo' | 'ne
 export type Exercicio = {
   nome: string
   carga: TipoCarga
+  /** Máquina carregada com anilhas, em vez de pino: dá para subir de 2,5 em 2,5 kg. */
+  anilhas?: true
   /** Quantas vezes o número conta no volume: dois halteres, dois lados. O padrão é 2 no halter e 1 no resto. */
   vezes?: number
   composto?: true
@@ -44,7 +46,7 @@ export const EXERCICIOS: Record<string, Exercicio> = {
     maquinas: ['supino-inclinado-maquina'],
   },
   'supino-halteres': { nome: 'Supino reto com halteres', carga: 'halter', composto: true, evitar: ['ombro'], maquinas: ['supino-maquina', 'supino-smith'] },
-  'supino-inclinado-maquina': { nome: 'Supino inclinado máquina', carga: 'maquina', composto: true },
+  'supino-inclinado-maquina': { nome: 'Supino inclinado máquina', carga: 'maquina', anilhas: true, composto: true },
   'supino-maquina': { nome: 'Supino máquina', carga: 'maquina', composto: true },
   'supino-smith': { nome: 'Supino reto no Smith', carga: 'smith', composto: true, evitar: ['ombro', 'punho'] },
   'crucifixo-maquina': { nome: 'Crucifixo máquina', carga: 'maquina' },
@@ -84,9 +86,9 @@ export const EXERCICIOS: Record<string, Exercicio> = {
     trocas: ['remada-peito-apoiado'],
     maquinas: ['remada-maquina', 'remada-baixa'],
   },
-  'remada-peito-apoiado': { nome: 'Remada com peito apoiado', carga: 'maquina', composto: true },
+  'remada-peito-apoiado': { nome: 'Remada com peito apoiado', carga: 'maquina', anilhas: true, composto: true },
   'remada-baixa': { nome: 'Remada baixa sentado', carga: 'maquina', composto: true },
-  'remada-maquina': { nome: 'Remada máquina', carga: 'maquina', composto: true },
+  'remada-maquina': { nome: 'Remada máquina', carga: 'maquina', anilhas: true, composto: true },
   'puxada-frontal': { nome: 'Puxada frontal', carga: 'maquina', composto: true, evitar: ['punho'], trocas: ['puxada-neutra'] },
   'barra-fixa': { nome: 'Barra fixa', carga: 'corpo', composto: true, evitar: ['punho'], trocas: ['puxada-neutra'], maquinas: ['puxada-neutra'] },
   'puxada-neutra': { nome: 'Puxada com pegada neutra', carga: 'maquina', composto: true },
@@ -110,7 +112,7 @@ export const EXERCICIOS: Record<string, Exercicio> = {
     trocas: ['agachamento-hack', 'elevacao-pelvica'],
     maquinas: ['agachamento-hack', 'leg-press'],
   },
-  'agachamento-hack': { nome: 'Agachamento hack', carga: 'maquina', composto: true, evitar: ['joelho'] },
+  'agachamento-hack': { nome: 'Agachamento hack', carga: 'maquina', anilhas: true, composto: true, evitar: ['joelho'] },
   'agachamento-bulgaro': {
     nome: 'Agachamento búlgaro',
     carga: 'halter',
@@ -121,7 +123,7 @@ export const EXERCICIOS: Record<string, Exercicio> = {
     trocas: ['cadeira-abdutora'],
     maquinas: ['leg-press'],
   },
-  'leg-press': { nome: 'Leg press 45°', carga: 'maquina', composto: true },
+  'leg-press': { nome: 'Leg press 45°', carga: 'maquina', anilhas: true, composto: true },
   stiff: {
     nome: 'Stiff',
     carga: 'barra',
@@ -144,7 +146,7 @@ export const EXERCICIOS: Record<string, Exercicio> = {
   'mesa-flexora': { nome: 'Mesa flexora', carga: 'maquina' },
   'cadeira-flexora': { nome: 'Cadeira flexora', carga: 'maquina' },
   'panturrilha-em-pe': { nome: 'Panturrilha em pé', carga: 'maquina' },
-  'panturrilha-sentado': { nome: 'Panturrilha sentado', carga: 'maquina' },
+  'panturrilha-sentado': { nome: 'Panturrilha sentado', carga: 'maquina', anilhas: true },
   // Abdômen
   'elevacao-pernas': { nome: 'Elevação de pernas', carga: 'nenhuma', maquinas: ['abdominal-maquina', 'abdominal-polia'] },
   'abdominal-polia': { nome: 'Abdominal na polia', carga: 'maquina' },

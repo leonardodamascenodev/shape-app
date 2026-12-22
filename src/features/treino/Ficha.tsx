@@ -27,7 +27,7 @@ export function OrientacaoCarga({ treino, primeiraVolta }: { treino: Treino; pri
   return (
     <p className="text-[16px] leading-snug text-texto-2">
       {primeiraVolta
-        ? `Comece leve e vá ajustando a carga até sobrar ${treino.rir} repetições no fim de cada série.`
+        ? `O app testa a carga com você, começando leve. No fim de cada série devem sobrar ${treino.rir} repetições.`
         : `Pare cada série quando ainda sobrar ${treino.rir} repetições.`}
     </p>
   )

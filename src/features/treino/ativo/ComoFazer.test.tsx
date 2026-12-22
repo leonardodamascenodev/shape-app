@@ -127,9 +127,9 @@ test('começar a registrar logo depois do descanso não é interrompido pelo gui
   passar(151)
   abrirApp()
   await tocar('Concluí a série')
-  await screen.findByRole('dialog', { name: /Série 1 de/ })
-  await esperar(150)
-  expect(screen.getAllByRole('dialog')).toHaveLength(1)
+  await screen.findByRole('group', { name: /Quantas ainda sairiam/ })
+  await esperar(300)
+  expect(screen.queryByRole('dialog')).toBeNull()
 })
 
 test('a prancha tem só duas partes no movimento', async () => {
@@ -196,7 +196,7 @@ test('sem anotar, o convite continua na série seguinte e não impede de conclui
   abrirApp()
   await screen.findByRole('button', { name: 'Anotar regulagem' })
   await tocar('Concluí a série')
-  await screen.findByRole('dialog', { name: 'Série 2 de 4' })
+  await screen.findByRole('timer')
 })
 
 test('dá para ver e mudar a regulagem no Ajuste; o que não se regula não pergunta', async () => {

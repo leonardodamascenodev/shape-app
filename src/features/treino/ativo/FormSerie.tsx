@@ -53,6 +53,8 @@ function Numero({ rotulo, nome, valor, passo, min, aoMudar }: PropsNumero) {
 type Props = {
   item: ItemSessao
   inicial: Valores
+  /** Quanto − e + andam, quando a pessoa anotou o degrau do aparelho. */
+  degrau?: number
   /** Pergunta se deu para manter a técnica. No aquecimento, não. */
   perguntar: boolean
   acao: string
@@ -63,7 +65,7 @@ type Props = {
 }
 
 /** Carga e repetições de uma série, já preenchidas. */
-export function FormSerie({ item, inicial, perguntar, acao, ocupado, erro, aoSalvar, children }: Props) {
+export function FormSerie({ item, inicial, degrau, perguntar, acao, ocupado, erro, aoSalvar, children }: Props) {
   const [kg, setKg] = useState(inicial.kg === null ? '' : escrever(inicial.kg))
   const [n, setN] = useState(escrever(inicial.n))
   const [tecnica, setTecnica] = useState<Tecnica>({
@@ -107,8 +109,8 @@ export function FormSerie({ item, inicial, perguntar, acao, ocupado, erro, aoSal
           rotulo={`${ROTULO_CARGA[carga]} (kg)`}
           nome="carga"
           valor={kg}
-          passo={passo(item.exercicio)}
-          min={zero ? 0 : passo(item.exercicio)}
+          passo={passo(item.exercicio, degrau)}
+          min={zero ? 0 : Math.min(1, passo(item.exercicio, degrau))}
           aoMudar={setKg}
         />
       )}

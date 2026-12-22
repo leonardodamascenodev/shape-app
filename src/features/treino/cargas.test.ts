@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import type { TreinoFeito } from '../../db/tipos'
-import { faixa, preencher, recorde, serieDeAquecimento, sugerir, vezesAnteriores, volume, type ItemSessao, type Serie } from './cargas'
-import { textoCarga } from './textos'
+import { faixa, meta, pedeTroca, recorde, serieDeAquecimento, sugerir, vezesAnteriores, volume, type ItemSessao, type Serie } from './cargas'
+import { motivoDaCarga, textoCarga } from './textos'
 
 const em = '2026-01-08T20:00:00.000Z'
 const serie = (kg: number | null, n: number, aquecimento?: true): Serie => ({ kg, n, em, ...(aquecimento && { aquecimento }) })
@@ -29,7 +29,12 @@ test.each<[string, ItemSessao, ItemSessao[], number | null, string]>([
   ['faltou uma série', supino(0), [supino(60, 8, 8, 8)], 60, 'manter'],
   ['cargas diferentes', supino(0), [item('supino-reto', 2, '6–8', serie(60, 8), serie(62.5, 8))], 62.5, 'manter'],
   ['halter sobe 2', item('rosca-martelo', 2, '10–12'), [item('rosca-martelo', 2, '10–12', serie(20, 12), serie(20, 12))], 22, 'subir'],
-  ['máquina sobe 5', item('leg-press', 1, '10–12'), [item('leg-press', 1, '10–12', serie(50, 12))], 55, 'subir'],
+  ['pino sobe 5', item('mesa-flexora', 1, '10–12'), [item('mesa-flexora', 1, '10–12', serie(50, 12))], 55, 'subir'],
+  ['anilhas sobem 2,5', item('leg-press', 1, '10–12'), [item('leg-press', 1, '10–12', serie(50, 12))], 52.5, 'subir'],
+  ['degrau acima de 10% pede 2 a mais', item('mesa-flexora', 1, '10–12'), [item('mesa-flexora', 1, '10–12', serie(20, 13))], 20, 'esticar'],
+  ['com 2 a mais, sobe', item('mesa-flexora', 1, '10–12'), [item('mesa-flexora', 1, '10–12', serie(20, 14))], 25, 'subir'],
+  ['degrau pequeno demais sobe dois', item('leg-press', 1, '10–12'), [item('leg-press', 1, '10–12', serie(150, 12))], 155, 'subir'],
+  ['barra livre não desce abaixo da barra', supino(0), Array(3).fill(supino(20, 5, 5, 5, 5)), 20, 'manter'],
   ['2 treinos abaixo', supino(0), [supino(60, 5, 5, 5, 5), supino(60, 5, 5, 5, 5)], 60, 'manter'],
   ['3 treinos abaixo', supino(0), Array(3).fill(supino(60, 6, 6, 5, 5)), 55, 'descer'],
   ['3 abaixo com cargas diferentes', supino(0), [supino(60, 5), supino(57.5, 5), supino(60, 5)], 60, 'manter'],
@@ -53,7 +58,7 @@ test('dias com faixas diferentes não se misturam', () => {
   expect(sugerir(item('supino-maquina', 1, '6–8'), [vez('8–10', 60, 8)])).toEqual({ kg: 60, motivo: 'manter' })
   // Cada dia segue a própria progressão.
   expect(sugerir(item('supino-maquina', 1, '8–10'), [vez('6–8', 70, 8), vez('8–10', 60, 10)])).toEqual({ kg: 65, motivo: 'subir' })
-  expect(preencher(item('supino-maquina', 1, '8–10'), [vez('6–8', 70, 7), vez('8–10', 60, 9)])).toEqual({ kg: 60, n: 9 })
+  expect(meta(item('supino-maquina', 1, '8–10'), [vez('6–8', 70, 7), vez('8–10', 60, 9)])).toEqual({ kg: 60, n: 10 })
 })
 
 test('série extra não conta entre as previstas', () => {
@@ -76,14 +81,65 @@ test('usa as últimas vezes do exercício, em qualquer treino, sem aquecimento n
   expect(anteriores.map((i) => i.feitas[0]!.kg)).toEqual([60, 55])
 })
 
-test('preenche a série com o que a pessoa provavelmente fez', () => {
+test('meta: +1 em cada série abaixo do topo, e mínimo quando a carga muda', () => {
   const antes = supino(60, 8, 7, 7, 6)
-  expect(preencher(supino(0), [antes])).toEqual({ kg: 60, n: 8 })
-  expect(preencher(supino(60, 8), [antes])).toEqual({ kg: 60, n: 7 })
-  expect(preencher(supino(0), [supino(60, 8, 8, 8, 8)])).toEqual({ kg: 62.5, n: 6 })
-  expect(preencher(supino(65, 7), [antes])).toEqual({ kg: 65, n: 7 }) // mudou a carga: vale a série anterior
-  expect(preencher(supino(0), [])).toEqual({ kg: null, n: 6 })
-  expect(preencher(item('supino-reto', 4, '6–8', serie(30, 8, true)), [antes])).toEqual({ kg: 60, n: 8 })
+  const metas = (historico: ItemSessao[]) => [0, 1, 2, 3].map((i) => meta(supino(60, ...metasAte(historico, i)), historico).n)
+  const metasAte = (historico: ItemSessao[], i: number): number[] => {
+    const feitas: number[] = []
+    while (feitas.length < i) feitas.push(meta(supino(60, ...feitas), historico).n)
+    return feitas
+  }
+  expect(metas([antes])).toEqual([8, 8, 8, 7])
+  expect(meta(supino(0), [supino(60, 8, 8, 8, 8)])).toEqual({ kg: 62.5, n: 6 })
+  expect(meta(supino(0), Array(3).fill(supino(60, 5, 5, 5, 5)))).toEqual({ kg: 55, n: 6 })
+  expect(meta(supino(0), [])).toEqual({ kg: null, n: 6 })
+  expect(meta(item('supino-reto', 4, '6–8', serie(30, 8, true)), [antes])).toEqual({ kg: 60, n: 8 })
+})
+
+test('meta corrigida: as próximas séries acompanham', () => {
+  const antes = [supino(60, 7, 7, 7, 7)]
+  expect(meta(supino(60, 8), antes)).toEqual({ kg: 60, n: 8 })
+  expect(meta(supino(60, 6), antes)).toEqual({ kg: 60, n: 6 }) // fez menos
+  expect(meta(supino(60, 6, 6), antes)).toEqual({ kg: 60, n: 6 })
+  expect(meta(supino(60, 9), antes)).toEqual({ kg: 60, n: 8 }) // fez mais: a próxima não aumenta
+  expect(meta(supino(55, 7), antes)).toEqual({ kg: 55, n: 7 }) // mudou a carga
+  expect(motivoDaCarga(supino(60, 6), antes)).toMatch(/fez menos que a meta/)
+  expect(motivoDaCarga(supino(55, 7), antes)).toMatch(/mudou a carga/)
+})
+
+test('carga baixa: 2 repetições além do topo em todas, +1 por treino', () => {
+  const flexora = (kg: number, ...reps: number[]) => item('mesa-flexora', 2, '10–12', ...reps.map((n) => serie(kg, n)))
+  expect(meta(flexora(0), [flexora(20, 12, 11)])).toEqual({ kg: 20, n: 12 })
+  expect(meta(flexora(0), [flexora(20, 12, 12)])).toEqual({ kg: 20, n: 13 })
+  expect(meta(flexora(0), [flexora(20, 13, 13)])).toEqual({ kg: 20, n: 14 })
+  expect(meta(flexora(0), [flexora(20, 14, 14)])).toEqual({ kg: 25, n: 10 })
+  // Com o degrau do aparelho anotado, 10% bastam.
+  expect(meta(flexora(0), [flexora(20, 12, 12)], { degrau: 2 })).toEqual({ kg: 22, n: 10 })
+  expect(motivoDaCarga(flexora(0), [flexora(20, 12, 12)])).toMatch(/25 kg, é 25% a mais.*14/)
+})
+
+test('"Não deu" repete sem +1, dentro da faixa ou acima dela', () => {
+  const nao = (...reps: number[]) => ({ ...supino(60, ...reps), feitas: reps.map((n, i) => ({ ...serie(60, n), ...(i === 3 && { tecnica: 'nao' as const }) })) })
+  expect(meta(supino(0), [nao(7, 7, 7, 7)])).toEqual({ kg: 60, n: 7 })
+  expect(meta(supino(0), [nao(8, 8, 8, 8)])).toEqual({ kg: 60, n: 8 })
+})
+
+test('prancha sobe 5 segundos, até o topo; outra faixa começa no mínimo', () => {
+  const prancha = (...s: number[]) => item('prancha', 1, '40–60 s', ...s.map((n) => serie(null, n)))
+  expect(meta(prancha(), [])).toEqual({ kg: null, n: 40 })
+  expect(meta(prancha(), [prancha(45)])).toEqual({ kg: null, n: 50 })
+  expect(meta(prancha(), [prancha(57)])).toEqual({ kg: null, n: 60 })
+  expect(meta(prancha(), [prancha(60)])).toEqual({ kg: null, n: 60 })
+  expect(meta(item('supino-reto', 4, '8–10'), [supino(60, 7)])).toEqual({ kg: 60, n: 8 })
+})
+
+test('barra fixa começa no peso do corpo e pede troca se não chegar ao mínimo', () => {
+  const barra = (...f: Serie[]) => item('barra-fixa', 3, '6–10', ...f)
+  expect(meta(barra(), [])).toEqual({ kg: 0, n: 6 })
+  expect(pedeTroca(barra(serie(0, 3)), [], {})).toBe(true)
+  expect(pedeTroca(barra(serie(0, 6)), [], {})).toBe(false)
+  // 2,5 kg sobre 70 kg de corpo é pouco: sobe direto. Sobre só o extra, seria o dobro.
+  expect(sugerir(item('barra-fixa', 1, '6–10'), [item('barra-fixa', 1, '6–10', serie(2.5, 10))], { pesoCorpo: 70 })).toEqual({ kg: 5, motivo: 'subir' })
 })
 
 test.each<[string, string, Serie, Serie[], string | null]>([
@@ -110,11 +166,11 @@ test('volume soma os dois halteres e os dois lados', () => {
   expect(volume([item('prancha', 1, '40–60 s', serie(null, 60))])).toBe(0)
 })
 
-test('no Smith, a barra sozinha é zero e a carga sobe de 5 em 5', () => {
+test('no Smith, a barra sozinha é zero e a carga sobe de 2,5 em 2,5', () => {
   const stiff = (kg: number) => item('stiff-smith', 1, '8–10', serie(kg, 10))
   expect(textoCarga('stiff-smith', 0)).toBe('Só a barra')
   expect(textoCarga('stiff-smith', 20)).toBe('20 kg')
-  expect(sugerir(stiff(0), [stiff(0)])).toEqual({ kg: 5, motivo: 'subir' })
+  expect(sugerir(stiff(0), [stiff(0)])).toEqual({ kg: 2.5, motivo: 'subir' })
 })
 
 test.each<[string, string, number, number]>([
