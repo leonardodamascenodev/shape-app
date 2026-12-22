@@ -4,7 +4,7 @@ App de treino, dieta e progresso para iPhone. É um PWA: um site que se instala 
 
 **Abrir:** https://leonardodamascenodev.github.io/shape-app/
 
-> Etapa 2 de 7: o app monta seu plano e suas metas, mostra a ficha do dia, guarda treinos, peso e água e faz backup. Treino com cargas e cronômetro, dieta, gráficos e Coach entram nas próximas etapas.
+> Etapa 3 de 7, primeira entrega: o app conduz o treino série por série, com cargas, descanso, recordes e sugestão da próxima carga. A edição do plano e o volume por músculo vêm na segunda entrega. Dieta, gráficos e Coach entram nas próximas etapas.
 
 ## Instalar no iPhone
 
@@ -14,6 +14,15 @@ App de treino, dieta e progresso para iPhone. É um PWA: um site que se instala 
 4. Abra o Shape sempre pelo ícone. O navegador e o app instalado guardam dados separados.
 
 Quando houver versão nova, o app mostra um aviso. Ele só troca de versão quando você toca em **Atualizar**.
+
+## Durante o treino
+
+- **Registrar:** arraste **Concluí a série** até o fim, ajuste carga e repetições se mudaram e confirme. O descanso começa sozinho e conta desde o arraste.
+- **Mexer no descanso:** arraste **Ajustar descanso** para ver −15 s, +15 s e Pular. Tudo que muda o treino pede arraste, para o bolso não apertar nada.
+- **Aviso:** com o app aberto, a tela pisca em laranja e toca um bipe baixo, por cima da música. O modo silencioso cala o bipe, e dá para desligar em **⋯**.
+- **Tela bloqueada:** o iPhone congela o app, então não há aviso. Ao voltar, o tempo está certo.
+- **Tela acesa:** precisa do iOS 18.4 ou mais novo.
+- **Fechou no meio?** Abra de novo e o treino continua de onde parou.
 
 ## Backup
 
@@ -35,6 +44,7 @@ npm test         # testes
 npm run build    # gera a pasta dist/
 npm run preview  # abre a versão gerada, com uso offline
 npm run icones   # refaz os ícones a partir de assets/icone.svg
+npm run fotos    # baixa de novo as fotos dos exercícios
 ```
 
 ## Publicar
@@ -55,6 +65,9 @@ O app não tem servidor. O que você registrar fica só no aparelho, e nenhum da
 - Gasto em repouso: fórmula de Mifflin-St Jeor (1990), multiplicada por um fator de atividade.
 - Proteína de 2 g por kg: dentro da faixa do posicionamento da ISSN (2017).
 - Cada músculo cerca de 2 vezes por semana: meta-análise de Schoenfeld e colegas (2016).
+- Recorde de força estimada: fórmula de Epley, até 12 repetições.
+
+As fotos dos exercícios são do [free-exercise-db](https://github.com/yuhonas/free-exercise-db), em domínio público.
 
 ## Aviso
 

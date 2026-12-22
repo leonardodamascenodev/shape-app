@@ -1,18 +1,66 @@
 import { CircleCheck } from 'lucide-react'
 import * as m from 'motion/react-m'
 import { useState } from 'react'
+import { Arrastar } from '../../components/Arrastar'
 import { Aviso, BotaoPrincipal, BotaoSecundario, BotaoTexto, Cartao } from '../../components/controles'
 import { apagarTreino, marcarFeito } from '../../db/acoes'
+import { descartarSessao, iniciarTreino, mudarSessao } from '../../db/sessao'
 import type { Perfil, TreinoFeito } from '../../db/tipos'
 import { useAcao } from '../../lib/acao'
-import { diaDaSemana, hora, type DataLocal } from '../../lib/datas'
+import { dataPorExtenso, diaDaSemana, hora, type DataLocal } from '../../lib/datas'
+import { prepararSom } from '../../lib/som'
 import { Ficha, OrientacaoCarga } from '../treino/Ficha'
 import { proximoTreino } from '../treino/fila'
 import type { Treino } from '../treino/plano'
+import { validas } from '../treino/cargas'
+import { encerrar, parada, retomar, temSeries, type Sessao } from '../treino/sessao'
 
-type Props = { perfil: Perfil; hoje: DataLocal; plano: Treino[]; feitos: TreinoFeito[]; aoMudar: () => void }
+type Props = { perfil: Perfil; hoje: DataLocal; plano: Treino[]; feitos: TreinoFeito[]; sessao: Sessao | undefined; aoMudar: () => void }
 
-export function CartaoTreino({ perfil, hoje, plano, feitos, aoMudar }: Props) {
+function EmAndamento({ sessao, hoje }: { sessao: Sessao; hoje: DataLocal }) {
+  const { executar, erro, ocupado } = useAcao()
+  const feitas = sessao.itens.reduce((n, i) => n + validas(i).length, 0)
+  const continuar = async () => {
+    prepararSom()
+    // Parado, só volta a conduzir o app depois de retomado.
+    if (await executar(() => mudarSessao((s) => retomar(s, new Date())))) window.location.hash = '#/treino/ativo'
+  }
+  return (
+    <Cartao>
+      <h2 className="text-[28px] leading-tight font-bold tracking-tight">{sessao.ficha.nome}</h2>
+      <p className="mt-1 text-[17px] text-texto-2">
+        Em andamento{sessao.data !== hoje && ` desde ${dataPorExtenso(sessao.data)}`}, {feitas} {feitas === 1 ? 'série feita' : 'séries feitas'}
+      </p>
+      {erro && (
+        <div className="mt-4">
+          <Aviso>{erro}</Aviso>
+        </div>
+      )}
+      <BotaoPrincipal className="mt-5" disabled={ocupado} onClick={() => void continuar()}>
+        Continuar treino
+      </BotaoPrincipal>
+      {parada(sessao, Date.now()) && (
+        <>
+          {temSeries(sessao) && (
+            <BotaoSecundario
+              className="mt-3 min-h-14 w-full rounded-2xl"
+              disabled={ocupado}
+              onClick={() => void executar(() => mudarSessao((s) => retomar(encerrar(s), new Date())))}
+            >
+              Encerrar com o que foi feito
+            </BotaoSecundario>
+          )}
+          <div className="-mx-3 mt-3">
+            <Arrastar rotulo="Descartar treino" perigo desativado={ocupado} aoConcluir={() => void executar(descartarSessao)} />
+          </div>
+        </>
+      )}
+    </Cartao>
+  )
+}
+
+export function CartaoTreino({ perfil, hoje, plano, feitos, sessao, aoMudar }: Props) {
+  const [confirmando, setConfirmando] = useState(false)
   const [mesmoAssim, setMesmoAssim] = useState(false)
   const { executar, erro, ocupado } = useAcao()
   const feito = feitos.find((f) => f.data === hoje)
@@ -28,6 +76,8 @@ export function CartaoTreino({ perfil, hoje, plano, feitos, aoMudar }: Props) {
     </div>
   )
 
+  if (sessao) return <EmAndamento sessao={sessao} hoje={hoje} />
+
   if (feito) {
     return (
       <Cartao>
@@ -42,14 +92,26 @@ export function CartaoTreino({ perfil, hoje, plano, feitos, aoMudar }: Props) {
           </div>
         </div>
         {falha}
-        <BotaoTexto
-          aria-label="Desfazer treino"
-          className="mt-2 -mb-2 w-full"
-          disabled={ocupado}
-          onClick={() => mudar(() => apagarTreino(hoje))}
-        >
-          Desfazer
-        </BotaoTexto>
+        {confirmando ? (
+          <div className="mt-4">
+            <p className="text-[17px] leading-snug">Isso apaga também as cargas e séries que você registrou.</p>
+            <div className="mt-3 flex gap-2">
+              <BotaoSecundario className="flex-1 text-erro" disabled={ocupado} onClick={() => mudar(() => apagarTreino(hoje))}>
+                Apagar treino e séries
+              </BotaoSecundario>
+              <BotaoTexto onClick={() => setConfirmando(false)}>Cancelar</BotaoTexto>
+            </div>
+          </div>
+        ) : (
+          <BotaoTexto
+            aria-label="Desfazer treino"
+            className="mt-2 -mb-2 w-full"
+            disabled={ocupado}
+            onClick={() => (feito.sessao ? setConfirmando(true) : mudar(() => apagarTreino(hoje)))}
+          >
+            Desfazer
+          </BotaoTexto>
+        )}
       </Cartao>
     )
   }
@@ -75,14 +137,24 @@ export function CartaoTreino({ perfil, hoje, plano, feitos, aoMudar }: Props) {
         <h2 className="text-[28px] leading-tight font-bold tracking-tight">{proximo.nome}</h2>
         <p className="shrink-0 text-[17px] text-texto-2 tabular-nums">{proximo.minutos} min</p>
       </div>
-      <div className="mt-2 mb-3">
+      <div className="mt-2">
         <OrientacaoCarga treino={proximo} primeiraVolta={feitos.length < plano.length} />
       </div>
-      <Ficha treino={proximo} />
-      {falha}
-      <BotaoPrincipal className="mt-4" disabled={ocupado} onClick={() => mudar(() => marcarFeito(proximo.id))}>
-        Marcar como feito
+      <BotaoPrincipal
+        className="mt-4 mb-2 min-h-[72px] rounded-[24px] text-[24px]"
+        disabled={ocupado}
+        onClick={() => {
+          prepararSom()
+          mudar(() => iniciarTreino(proximo.id))
+        }}
+      >
+        Iniciar treino
       </BotaoPrincipal>
+      {falha}
+      <Ficha treino={proximo} />
+      <BotaoTexto className="mt-2 -mb-2 w-full" disabled={ocupado} onClick={() => mudar(() => marcarFeito(proximo.id))}>
+        Marcar como feito
+      </BotaoTexto>
     </Cartao>
   )
 }

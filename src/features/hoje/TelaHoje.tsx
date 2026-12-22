@@ -37,14 +37,15 @@ export function TelaHoje({ perfil }: { perfil: Perfil }) {
   const hoje = useHoje()
   const { pausar, segurar } = usePausa()
   const dados = useLiveQuery(async () => {
-    const [plano, feitos, peso, agua, config] = await Promise.all([
+    const [plano, feitos, peso, agua, config, sessao] = await Promise.all([
       banco.plano.toArray(),
       banco.treinosFeitos.toArray(),
       banco.pesos.orderBy('data').last(),
       banco.agua.get(hoje),
       banco.config.get('eu'),
+      banco.emAndamento.get('eu'),
     ])
-    return { dia: hoje, plano: plano.sort((a, b) => a.ordem - b.ordem), feitos, peso, goles: agua?.goles ?? [], config }
+    return { dia: hoje, plano: plano.sort((a, b) => a.ordem - b.ordem), feitos, peso, goles: agua?.goles ?? [], config, sessao }
   }, [hoje])
 
   return (
@@ -60,7 +61,7 @@ export function TelaHoje({ perfil }: { perfil: Perfil }) {
       {/* Na virada do dia, os cards recomeçam com os dados do dia novo. */}
       {dados && dados.dia === hoje && (
         <div key={hoje} className="mt-5 space-y-3" onClickCapture={segurar}>
-          <CartaoTreino perfil={perfil} hoje={hoje} plano={dados.plano} feitos={dados.feitos} aoMudar={pausar} />
+          <CartaoTreino perfil={perfil} hoje={hoje} plano={dados.plano} feitos={dados.feitos} sessao={dados.sessao} aoMudar={pausar} />
           {dados.config && precisaLembrar(hoje, perfil, dados.config) && <LembreteBackup />}
           <CartaoPeso hoje={hoje} ultimo={dados.peso} />
           <CartaoAgua goles={dados.goles} meta={perfil.metas.aguaMl} />

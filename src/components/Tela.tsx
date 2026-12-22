@@ -13,7 +13,7 @@ type Props = {
 /** Estrutura das telas com a barra de abas. */
 export function Tela({ titulo, voltar, acao, children }: Props) {
   return (
-    <main className="relative mx-auto max-w-xl px-4 pt-[env(safe-area-inset-top)] pb-[calc(env(safe-area-inset-bottom)+var(--altura-barra)+32px)]">
+    <main className="relative mx-auto max-w-xl px-4 pt-[env(safe-area-inset-top)] pb-[calc(env(safe-area-inset-bottom)+var(--altura-barra)+var(--altura-faixa,0px)+32px)]">
       {voltar && (
         <a
           href={voltar.href}

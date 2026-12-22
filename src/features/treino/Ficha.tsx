@@ -22,7 +22,7 @@ export function Ficha({ treino }: { treino: Treino }) {
   )
 }
 
-/** Como escolher a carga, já que o app ainda não registra pesos. */
+/** Quando parar cada série. */
 export function OrientacaoCarga({ treino, primeiraVolta }: { treino: Treino; primeiraVolta: boolean }) {
   return (
     <p className="text-[16px] leading-snug text-texto-2">

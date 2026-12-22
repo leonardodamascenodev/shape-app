@@ -110,3 +110,14 @@ export function volume(itens: ItemSessao[]): number {
     return total + validas(item).reduce((soma, s) => soma + (s.kg ?? 0) * s.n * vezes, 0)
   }, 0)
 }
+
+/** As séries desse exercício que foram recorde quando aconteceram. A primeira vez não conta. */
+export function recordesDe(item: ItemSessao, anteriores: ItemSessao[]): { serie: Serie; tipo: Recorde }[] {
+  const antes = anteriores.flatMap(validas)
+  if (!antes.length) return []
+  const feitas = validas(item)
+  return feitas.flatMap((serie, i) => {
+    const tipo = recorde(item.exercicio, serie, [...antes, ...feitas.slice(0, i)])
+    return tipo ? [{ serie, tipo }] : []
+  })
+}

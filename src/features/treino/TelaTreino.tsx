@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ChevronDown, Trash2 } from 'lucide-react'
+import { ChevronDown, ChevronRight, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Aviso, BotaoSecundario, BotaoTexto } from '../../components/controles'
 import { Tela } from '../../components/Tela'
@@ -8,6 +8,7 @@ import { banco } from '../../db/banco'
 import type { TreinoFeito } from '../../db/tipos'
 import { useAcao } from '../../lib/acao'
 import { dataPorExtenso, hora } from '../../lib/datas'
+import { DetalheFeito } from './DetalheFeito'
 import { Ficha, OrientacaoCarga } from './Ficha'
 import { proximoTreino } from './fila'
 import { OutroDia } from './OutroDia'
@@ -46,13 +47,16 @@ function Feito({ treino }: { treino: TreinoFeito }) {
   return (
     <li className="border-linha py-1 pl-5 not-last:border-b">
       <div className="flex items-center gap-3">
-        <div className="flex-1 py-2">
-          <p className="text-[17px] leading-snug font-semibold">{treino.ficha.nome}</p>
-          <p className="mt-0.5 text-[15px] text-texto-2">
-            {data}
-            {treino.feitoEm && `, ${hora(treino.feitoEm)}`}
-          </p>
-        </div>
+        <a href={`#/treino/feito/${treino.data}`} className="flex flex-1 items-center gap-2 py-2 active:opacity-60">
+          <span className="flex-1">
+            <span className="block text-[17px] leading-snug font-semibold">{treino.ficha.nome}</span>
+            <span className="mt-0.5 block text-[15px] text-texto-2">
+              {data}
+              {treino.feitoEm && `, ${hora(treino.feitoEm)}`}
+            </span>
+          </span>
+          <ChevronRight aria-hidden size={20} className="text-texto-2" />
+        </a>
         {!confirmando && (
           <button
             type="button"
@@ -85,6 +89,9 @@ export function TelaTreino({ sub }: { sub: string | null }) {
     return { plano: plano.sort((a, b) => a.ordem - b.ordem), feitos }
   })
 
+  if (sub?.startsWith('feito/')) {
+    return dados ? <DetalheFeito data={sub.slice('feito/'.length)} feitos={dados.feitos} /> : null
+  }
   if (sub === 'outro-dia') {
     return (
       <Tela titulo="Outro dia" voltar={{ href: '#/treino', nome: 'Treino' }}>
@@ -113,7 +120,7 @@ export function TelaTreino({ sub }: { sub: string | null }) {
             </ul>
           ) : (
             <p className="mt-4 text-[17px] leading-snug text-texto-2">
-              Nenhum treino marcado ainda. Quando terminar o de hoje, marque na aba Hoje e ele aparece aqui.
+              Nenhum treino marcado ainda. Inicie o de hoje na aba Hoje e, no fim, ele aparece aqui.
             </p>
           )}
         </>
