@@ -4,7 +4,7 @@ App de treino, dieta e progresso para iPhone. É um PWA: um site que se instala 
 
 **Abrir:** https://leonardodamascenodev.github.io/shape-app/
 
-> Etapa 1 de 7: o app instala, abre offline e tem o visual e as 5 abas. Os módulos entram nas próximas etapas.
+> Etapa 2 de 7: o app monta seu plano e suas metas, mostra a ficha do dia, guarda treinos, peso e água e faz backup. Treino com cargas e cronômetro, dieta, gráficos e Coach entram nas próximas etapas.
 
 ## Instalar no iPhone
 
@@ -14,6 +14,15 @@ App de treino, dieta e progresso para iPhone. É um PWA: um site que se instala 
 4. Abra o Shape sempre pelo ícone. O navegador e o app instalado guardam dados separados.
 
 Quando houver versão nova, o app mostra um aviso. Ele só troca de versão quando você toca em **Atualizar**.
+
+## Backup
+
+Os dados existem só no aparelho. Se você apagar o app, eles somem junto.
+
+- **Guardar:** em Hoje, toque na engrenagem → **Backup** → **Salvar backup** → **Salvar em Arquivos**. O Shape lembra você a cada 30 dias.
+- **Restaurar:** na mesma tela, ou em **Já tenho um backup** ao abrir o app pela primeira vez. O arquivo substitui tudo o que estiver no aparelho.
+
+O arquivo não tem senha e contém dados de saúde. Guarde num lugar só seu.
 
 ## Rodar no computador
 
@@ -40,6 +49,12 @@ Para publicar uma cópia sua:
 ## Privacidade
 
 O app não tem servidor. O que você registrar fica só no aparelho, e nenhum dado pessoal deve entrar neste repositório, que é público.
+
+## De onde vêm os números
+
+- Gasto em repouso: fórmula de Mifflin-St Jeor (1990), multiplicada por um fator de atividade.
+- Proteína de 2 g por kg: dentro da faixa do posicionamento da ISSN (2017).
+- Cada músculo cerca de 2 vezes por semana: meta-análise de Schoenfeld e colegas (2016).
 
 ## Aviso
 
