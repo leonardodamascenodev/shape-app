@@ -38,7 +38,7 @@ export function Resumo({ sessao, feitos, aoCorrigir }: { sessao: Sessao; feitos:
       <h1 className="text-[34px] leading-tight font-bold tracking-tight">Resumo do treino</h1>
       <p className="mt-1 text-[19px] text-texto-2">{sessao.ficha.nome}</p>
       <Balanco
-        treino={{ inicio: sessao.inicio, fim: serie.em, itens: sessao.itens }}
+        treino={sessao}
         treinoId={sessao.treinoId}
         anteriores={feitos}
       />

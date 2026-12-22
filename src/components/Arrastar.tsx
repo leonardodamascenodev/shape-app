@@ -33,7 +33,9 @@ export function Arrastar({ rotulo, aoConcluir, desativado = false, perigo = fals
     setDx(0)
   }
   function comecar(e: PointerEvent<HTMLDivElement>) {
-    if (desativado || gesto.current || e.button !== 0) return
+    // Um toque "primário" só começa sem outro dedo na tela: o arraste anterior terminou sem o navegador avisar.
+    if (desativado || (gesto.current && !e.isPrimary) || e.button !== 0) return
+    setDx(0)
     gesto.current = { id: e.pointerId, x: e.clientX, y: e.clientY }
     e.currentTarget.setPointerCapture?.(e.pointerId)
     setSegurando(true)

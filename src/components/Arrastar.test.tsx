@@ -53,3 +53,26 @@ test('desativado não age', () => {
   arrastar(montar(true), 250)
   expect(agir).not.toHaveBeenCalled()
 })
+
+test('se o fim de um arraste se perder, o próximo ainda funciona', () => {
+  const puxador = montar()
+  // O jsdom só conhece o ponteiro 1; no iPhone, cada toque tem um número novo.
+  puxador.setPointerCapture = () => {}
+  // O sistema tomou o toque e o navegador não avisou.
+  fireEvent.pointerDown(puxador, { pointerId: 1, clientX: 40, button: 0, isPrimary: true })
+  fireEvent.pointerMove(puxador, { pointerId: 1, clientX: 120 })
+  fireEvent.pointerDown(puxador, { pointerId: 2, clientX: 40, button: 0, isPrimary: true })
+  fireEvent.pointerMove(puxador, { pointerId: 2, clientX: 290 })
+  fireEvent.pointerUp(puxador, { pointerId: 2, clientX: 290 })
+  expect(agir).toHaveBeenCalledTimes(1)
+})
+
+test('um segundo dedo no puxador não toma o arraste do primeiro', () => {
+  const puxador = montar()
+  fireEvent.pointerDown(puxador, { pointerId: 1, clientX: 40, button: 0, isPrimary: true })
+  fireEvent.pointerDown(puxador, { pointerId: 2, clientX: 60, button: 0, isPrimary: false })
+  fireEvent.pointerUp(puxador, { pointerId: 2, clientX: 320 })
+  expect(agir).not.toHaveBeenCalled()
+  fireEvent.pointerUp(puxador, { pointerId: 1, clientX: 290 })
+  expect(agir).toHaveBeenCalledTimes(1)
+})

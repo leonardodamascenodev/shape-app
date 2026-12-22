@@ -233,3 +233,14 @@ test('trocar depois de um teste e desfazer devolve as séries ao exercício', ()
   expect(s.itens.map((i) => i.exercicio)).toEqual(['supino-reto', 'remada-curvada'])
   expect(S.posicao(s)).toMatchObject({ numero: 1, total: 2, item: { exercicio: 'supino-reto' } })
 })
+
+const h = (hora: string) => `2026-01-08T${hora}:00.000Z`
+
+test('a duração vai do início até o fim, em qualquer ordem', () => {
+  expect(S.tempoAtivo([h('18:00'), h('18:20'), h('19:05')])).toBe(65 * 60_000)
+  expect(S.tempoAtivo([h('19:05'), h('18:00'), h('18:20')])).toBe(65 * 60_000)
+})
+
+test('três horas ou mais sem registro não entram na duração: a pessoa foi embora', () => {
+  expect(S.tempoAtivo([h('08:00'), h('08:30'), h('19:00'), h('19:10')])).toBe(40 * 60_000)
+})

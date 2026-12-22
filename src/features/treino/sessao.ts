@@ -300,3 +300,16 @@ export function ultimaAtividade(s: Sessao): number {
 
 /** Tempo demais sem registro: provavelmente a pessoa foi embora sem encerrar. */
 export const parada = (s: Sessao, agora: number): boolean => agora - ultimaAtividade(s) >= PARADA_MS
+
+/** Milissegundos de treino entre os instantes. Uma parada longa, como a noite até retomar no dia seguinte, não conta. */
+export function tempoAtivo(instantes: string[]): number {
+  const ordem = instantes.map((i) => Date.parse(i)).sort((a, b) => a - b)
+  return ordem.slice(1).reduce((total, ms, i) => total + (ms - ordem[i]! < PARADA_MS ? ms - ordem[i]! : 0), 0)
+}
+
+/** O início, a volta depois de uma parada e cada série. */
+export const instantesDe = (s: Pick<Sessao, 'inicio' | 'retomadaEm' | 'itens'>): string[] => [
+  s.inicio,
+  ...(s.retomadaEm ? [s.retomadaEm] : []),
+  ...s.itens.flatMap((i) => i.feitas.map((f) => f.em)),
+]

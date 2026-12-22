@@ -30,8 +30,9 @@ import { PassoSerie, type PropsPassoSerie } from './PassoSerie'
 import { PainelRegulagem } from './Regulagem'
 import { Resumo } from './Resumo'
 
-function Relogio({ inicio }: { inicio: string }) {
-  const segundos = (useAgora() - Date.parse(inicio)) / 1000
+function Relogio({ sessao }: { sessao: S.Sessao }) {
+  const agora = new Date(useAgora()).toISOString()
+  const segundos = S.tempoAtivo([...S.instantesDe(sessao), agora]) / 1000
   return (
     <p aria-label="Tempo de treino" className="text-[19px] font-semibold text-texto-2 tabular-nums">
       {cronometro(segundos)}
@@ -212,7 +213,7 @@ export function TreinoAtivo({ perfil, sessao, comBipe }: { perfil: Perfil; sessa
         <a href="#/hoje" aria-label="Voltar às abas" className="-ml-2 grid size-14 place-items-center text-texto-2">
           <ChevronDown aria-hidden size={32} />
         </a>
-        <Relogio inicio={sessao.inicio} />
+        <Relogio sessao={sessao} />
         <button
           type="button"
           aria-label="Opções"

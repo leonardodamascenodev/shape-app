@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { observarAtualizacao, procurarVersao, VERSAO, type Busca } from './atualizacao'
+import { observarAtualizacao, procurarVersao, recarregarAoTrocar, VERSAO, type Busca } from './atualizacao'
 
 function mudarVisibilidade(estado: DocumentVisibilityState) {
   vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(estado)
@@ -104,4 +104,38 @@ test('sinal ruim não deixa "Procurando…" para sempre', async () => {
 
 test('sem service worker, não finge que está atualizado', async () => {
   expect(await procurar(undefined)).toEqual(['falhou'])
+})
+
+/** Uma versão baixada, à espera do toque. */
+function versaoEsperando() {
+  const nova = Object.assign(new EventTarget(), { state: 'installed' })
+  const mudar = (state: string) => {
+    nova.state = state
+    nova.dispatchEvent(new Event('statechange'))
+  }
+  return { registro: { waiting: nova } as unknown as ServiceWorkerRegistration, mudar }
+}
+
+test('na primeira abertura, a versão nova assume sozinha e ninguém avisa: o toque recarrega na hora', () => {
+  const recarregar = vi.fn()
+  recarregarAoTrocar({ waiting: null } as ServiceWorkerRegistration, null, recarregar)
+  expect(recarregar).toHaveBeenCalledTimes(1)
+})
+
+test('na primeira abertura, com outra aba segurando a troca, recarrega quando a versão nova assume', () => {
+  const recarregar = vi.fn()
+  const { registro, mudar } = versaoEsperando()
+  recarregarAoTrocar(registro, null, recarregar)
+  mudar('activating')
+  expect(recarregar).not.toHaveBeenCalled()
+  mudar('activated')
+  expect(recarregar).toHaveBeenCalledTimes(1)
+})
+
+test('nas outras aberturas, quem recarrega é o aviso do navegador', () => {
+  const recarregar = vi.fn()
+  const { registro, mudar } = versaoEsperando()
+  recarregarAoTrocar(registro, {} as ServiceWorker, recarregar)
+  mudar('activated')
+  expect(recarregar).not.toHaveBeenCalled()
 })

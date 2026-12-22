@@ -3,10 +3,11 @@ import type { SessaoFeita, TreinoFeito } from '../../../db/tipos'
 import { formatar } from '../../../lib/numeros'
 import { recordesDe, validas, vezesAnteriores, volume } from '../cargas'
 import type { TreinoId } from '../plano'
+import { instantesDe, tempoAtivo } from '../sessao'
 import { ROTULO_RECORDE, textoSerie } from '../textos'
 
 type Props = {
-  treino: Pick<SessaoFeita, 'inicio' | 'fim' | 'itens'>
+  treino: Pick<SessaoFeita, 'inicio' | 'itens'>
   treinoId: TreinoId
   /** Só os treinos de antes deste. */
   anteriores: TreinoFeito[]
@@ -23,8 +24,8 @@ function comparar(volumeAtual: number, treinoId: TreinoId, anteriores: TreinoFei
 
 /** Números do treino: duração, séries, volume, comparação e recordes. */
 export function Balanco({ treino, treinoId, anteriores }: Props) {
-  const { inicio, fim, itens } = treino
-  const minutos = Math.max(1, Math.round((Date.parse(fim) - Date.parse(inicio)) / 60_000))
+  const { itens } = treino
+  const minutos = Math.max(1, Math.round(tempoAtivo(instantesDe(treino)) / 60_000))
   const total = volume(itens)
   const comparacao = comparar(total, treinoId, anteriores)
   // Um por exercício: o último é o melhor, porque cada um supera o anterior.

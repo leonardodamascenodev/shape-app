@@ -94,8 +94,10 @@ export function PassoSerie(props: PropsPassoSerie) {
   const { segundos } = faixa(item.reps)
   const bloco = blocoDaSerie(item, anteriores, regras)
   const texto = textoSerie(item, alvo)
-  const mudanca = !aquecendo && mudancaDaCarga(item, anteriores, regras)
-  const trocar = !aquecendo && pedeTroca(item, anteriores, regras)
+  // O aviso de limitação ocupa meia tela e já oferece a troca. Com ele, só fica o que a série precisa:
+  // o resto empurrava a barra de concluir para fora da tela.
+  const mudanca = !aquecendo && !limitado && mudancaDaCarga(item, anteriores, regras)
+  const trocar = !aquecendo && !limitado?.troca && pedeTroca(item, anteriores, regras)
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -127,13 +129,15 @@ export function PassoSerie(props: PropsPassoSerie) {
         )}
         {teste ? (
           <>
-            <p className="mt-3 text-[17px] leading-snug font-semibold">
-              {escolhida === null || escolhida === teste.kg ? ORIGEM_DO_TESTE[teste.origem] : 'Carga escolhida por você.'}
-            </p>
+            {!limitado && (
+              <p className="mt-3 text-[17px] leading-snug font-semibold">
+                {escolhida === null || escolhida === teste.kg ? ORIGEM_DO_TESTE[teste.origem] : 'Carga escolhida por você.'}
+              </p>
+            )}
             <p className={nota}>
               Faça {alvo.n} repetições{item.porLado && ' de cada lado'} e pare. Se a técnica falhar antes, pare também.
             </p>
-            {explicar.teste && <p className={nota}>Testar a carga alonga este primeiro treino. Nenhum exercício sai por causa disso.</p>}
+            {explicar.teste && !limitado && <p className={nota}>Testar a carga alonga este primeiro treino. Nenhum exercício sai por causa disso.</p>}
           </>
         ) : (
           <>
@@ -145,9 +149,8 @@ export function PassoSerie(props: PropsPassoSerie) {
             {mudanca && <p className="mt-1 text-[17px] leading-snug font-semibold">{mudanca}</p>}
             {aquecendo && <p className={nota}>Leve, só para preparar. Não conta como série.</p>}
             {!aquecendo && !segundos && <p className={nota}>Pare quando ainda sobrarem {sessao.ficha.rir} repetições.</p>}
-            {/* O aviso de limitação precisa do lugar. */}
             {!aquecendo && explicar.correcao && !limitado && <p className={nota}>Parou antes da meta? Depois da série, toque em "Fiz diferente".</p>}
-            {!aquecendo && (
+            {!aquecendo && !limitado && (
               <button
                 type="button"
                 aria-expanded={porque}
@@ -158,7 +161,7 @@ export function PassoSerie(props: PropsPassoSerie) {
                 <ChevronDown aria-hidden size={20} className={porque ? 'rotate-180' : ''} />
               </button>
             )}
-            {porque && !aquecendo && <p className="-mt-1 mb-1 text-[17px] leading-snug">{motivoDaCarga(item, anteriores, regras)}</p>}
+            {porque && !aquecendo && !limitado && <p className="-mt-1 mb-1 text-[17px] leading-snug">{motivoDaCarga(item, anteriores, regras)}</p>}
           </>
         )}
         {limitado && (
@@ -191,8 +194,8 @@ export function PassoSerie(props: PropsPassoSerie) {
             Ainda pesado? Trocar exercício
           </BotaoSecundario>
         )}
-        {/* O motivo aberto toma o lugar da dica: os dois não cabem. */}
-        {bloco && !porque && !limitado && <BlocoDaSerie bloco={bloco} />}
+        {/* O motivo aberto e a oferta de troca tomam o lugar da dica: juntos, não cabem. */}
+        {bloco && !porque && !limitado && !trocar && <BlocoDaSerie bloco={bloco} />}
         {aquecendo && (
           <button type="button" onClick={aoCancelarAquecimento} className="min-h-12 self-start text-[17px] font-medium text-acento-texto">
             Ir direto para a série

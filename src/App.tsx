@@ -20,7 +20,7 @@ import { FaixaAtivo } from './features/treino/ativo/FaixaAtivo'
 import { TreinoAtivo } from './features/treino/ativo/TreinoAtivo'
 import { parada, type Sessao } from './features/treino/sessao'
 import { TelaTreino } from './features/treino/TelaTreino'
-import { ContextoAtualizacao, observarAtualizacao } from './lib/atualizacao'
+import { ContextoAtualizacao, observarAtualizacao, recarregarAoTrocar } from './lib/atualizacao'
 import { useRota, type Rota } from './lib/rotas'
 import { estaInstalado } from './lib/standalone'
 import { useTelaAcesa } from './lib/telaAcesa'
@@ -126,7 +126,14 @@ export function App() {
   } = useRegisterSW({ onRegisteredSW: (_url, r) => setRegistro(r) })
 
   const atualizacao = useMemo(
-    () => ({ registro, pronta: temVersaoNova, atualizar: () => void updateServiceWorker() }),
+    () => ({
+      registro,
+      pronta: temVersaoNova,
+      atualizar: () => {
+        recarregarAoTrocar(registro)
+        void updateServiceWorker()
+      },
+    }),
     [registro, temVersaoNova, updateServiceWorker],
   )
   const { tela, sub } = useRota()

@@ -379,6 +379,19 @@ test.each([['Só hoje', undefined], ['Sempre', true]] as const)('exercício que 
   expect((await banco.plano.get('upper'))!.editada).toBe(editada)
 })
 
+test('com o aviso de limitação, sai o que é secundário: junto, a barra de concluir desce para fora da tela', async () => {
+  await historico()
+  await iniciarTreino('upper')
+  await banco.perfil.update('eu', { limitacoes: ['ombro'] })
+  abrirApp()
+  await screen.findByRole('region', { name: 'Limitação' })
+  expect(screen.queryByRole('button', { name: 'Por que essa carga?' })).toBeNull()
+  screen.getByText(/Pare quando ainda sobrarem/)
+  await tocar('Só hoje')
+  await titulo('Supino máquina')
+  expect(screen.queryByRole('region', { name: 'Limitação' })).toBeNull()
+})
+
 test('aviso de limitação: continua depois do aquecimento, e "Sempre" diz o que entra na ficha quando é diferente', async () => {
   await historico()
   await iniciarTreino('upper')
@@ -895,4 +908,16 @@ test('degrau pequeno demais é recusado', async () => {
   await escrever(/De quanto em quanto/, '0,1')
   await tocar('Salvar regulagem')
   expect((await screen.findByRole('alert')).textContent).toMatch(/0,5/)
+})
+
+test('com "Ainda pesado?" na tela, os pontos de conferir saem: os três juntos empurravam a barra para fora', async () => {
+  await iniciarTreino('upper')
+  abrirApp()
+  await titulo('Supino reto com barra')
+  screen.getByRole('region', { name: 'Confira antes de começar' })
+  await tocar('Concluí a série')
+  await tocar('Não cheguei a 6')
+  passar(200)
+  await screen.findByRole('button', { name: /Trocar exercício/ }, { timeout: 2000 })
+  expect(screen.queryByRole('region', { name: 'Confira antes de começar' })).toBeNull()
 })

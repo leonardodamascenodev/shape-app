@@ -48,6 +48,23 @@ export async function procurarVersao(
 }
 
 /**
+ * "Atualizar" espera o navegador avisar que a versão nova assumiu a página. Na primeira abertura depois de instalar,
+ * nenhuma versão cuida da página ainda (`atual` é null): a nova assume sozinha, sem aviso, e só falta recarregar.
+ */
+export function recarregarAoTrocar(
+  registro: ServiceWorkerRegistration | undefined,
+  atual: ServiceWorker | null = navigator.serviceWorker?.controller ?? null,
+  recarregar: () => void = () => window.location.reload(),
+): void {
+  const nova = registro?.waiting
+  if (atual) return
+  if (!nova) return recarregar()
+  nova.addEventListener('statechange', () => {
+    if (nova.state === 'activated') recarregar()
+  })
+}
+
+/**
  * No iOS, o app instalado volta do segundo plano sem navegar, então o navegador
  * não procura versão nova sozinho. Devolve a função que encerra a observação.
  */
