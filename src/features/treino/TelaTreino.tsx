@@ -1,30 +1,123 @@
-import { Peca } from '../../components/Peca'
-import { TelaEmBreve } from '../../components/TelaEmBreve'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { ChevronDown, Trash2 } from 'lucide-react'
+import { useState } from 'react'
+import { Aviso, BotaoSecundario, BotaoTexto } from '../../components/controles'
+import { Tela } from '../../components/Tela'
+import { apagarTreino } from '../../db/acoes'
+import { banco } from '../../db/banco'
+import type { TreinoFeito } from '../../db/tipos'
+import { useAcao } from '../../lib/acao'
+import { dataPorExtenso, hora } from '../../lib/datas'
+import { Ficha, OrientacaoCarga } from './Ficha'
+import { proximoTreino } from './fila'
+import { OutroDia } from './OutroDia'
+import type { Treino } from './plano'
 
-export function TelaTreino() {
+function Fila({ plano, feitos }: { plano: Treino[]; feitos: TreinoFeito[] }) {
+  const proximo = proximoTreino(plano, feitos)
   return (
-    <TelaEmBreve
-      titulo="Treino"
-      frase="Série por série, com o boneco mostrando o exercício e o descanso no tempo certo."
-    >
-      <Peca de={{ x: 120, rotate: 90 }}>
-        <circle cx="222" cy="176" r="164" className="fill-acento" />
-        <circle cx="222" cy="176" r="142" strokeWidth="5" className="fill-none stroke-superficie" />
-        {[0, 120, 240].map((giro) => (
-          <rect
-            key={giro}
-            x="180"
-            y="64"
-            width="84"
-            height="30"
-            rx="15"
-            transform={`rotate(${giro} 222 176)`}
-            className="fill-superficie"
-          />
-        ))}
-        <circle cx="222" cy="176" r="50" className="fill-peca-1" />
-        <circle cx="222" cy="176" r="22" className="fill-superficie" />
-      </Peca>
-    </TelaEmBreve>
+    <div className="mt-3 overflow-hidden rounded-[20px] bg-superficie">
+      {plano.map((t) => (
+        // A chave muda com o próximo: a ficha da vez abre sozinha.
+        <details key={`${t.id}-${t.id === proximo.id}`} open={t.id === proximo.id} className="group border-linha not-last:border-b">
+          <summary className="flex min-h-16 cursor-pointer list-none items-center gap-3 px-5 py-3 [&::-webkit-details-marker]:hidden">
+            <span className="flex-1 text-[19px] leading-snug font-semibold">{t.nome}</span>
+            {t.id === proximo.id ? (
+              <span className="text-[16px] font-semibold text-acento-texto">Próximo</span>
+            ) : (
+              <span className="text-[16px] text-texto-2 tabular-nums">{t.minutos} min</span>
+            )}
+            <ChevronDown aria-hidden size={22} className="text-texto-2 transition-transform group-open:rotate-180" />
+          </summary>
+          <div className="px-5 pb-3">
+            <OrientacaoCarga treino={t} primeiraVolta={feitos.length < plano.length} />
+            <Ficha treino={t} />
+          </div>
+        </details>
+      ))}
+    </div>
+  )
+}
+
+function Feito({ treino }: { treino: TreinoFeito }) {
+  const [confirmando, setConfirmando] = useState(false)
+  const { executar, erro, ocupado } = useAcao()
+  const data = dataPorExtenso(treino.data)
+  return (
+    <li className="border-linha py-1 pl-5 not-last:border-b">
+      <div className="flex items-center gap-3">
+        <div className="flex-1 py-2">
+          <p className="text-[17px] leading-snug font-semibold">{treino.ficha.nome}</p>
+          <p className="mt-0.5 text-[15px] text-texto-2">
+            {data}
+            {treino.feitoEm && `, ${hora(treino.feitoEm)}`}
+          </p>
+        </div>
+        {!confirmando && (
+          <button
+            type="button"
+            aria-label={`Apagar treino de ${data}`}
+            onClick={() => setConfirmando(true)}
+            className="mr-1 grid size-12 place-items-center text-texto-2"
+          >
+            <Trash2 aria-hidden size={20} />
+          </button>
+        )}
+      </div>
+      {confirmando && (
+        <div className="flex gap-2 pr-5 pb-3">
+          <BotaoSecundario className="flex-1 text-erro" disabled={ocupado} onClick={() => void executar(() => apagarTreino(treino.data))}>
+            Apagar
+          </BotaoSecundario>
+          <BotaoTexto className="flex-1" onClick={() => setConfirmando(false)}>
+            Cancelar
+          </BotaoTexto>
+        </div>
+      )}
+      {erro && <Aviso>{erro}</Aviso>}
+    </li>
+  )
+}
+
+export function TelaTreino({ sub }: { sub: string | null }) {
+  const dados = useLiveQuery(async () => {
+    const [plano, feitos] = await Promise.all([banco.plano.toArray(), banco.treinosFeitos.orderBy('data').reverse().toArray()])
+    return { plano: plano.sort((a, b) => a.ordem - b.ordem), feitos }
+  })
+
+  if (sub === 'outro-dia') {
+    return (
+      <Tela titulo="Outro dia" voltar={{ href: '#/treino', nome: 'Treino' }}>
+        {dados && <OutroDia {...dados} />}
+      </Tela>
+    )
+  }
+  return (
+    <Tela titulo="Treino">
+      {dados && (
+        <>
+          <h2 className="mt-6 text-[22px] font-bold tracking-tight">Sua fila</h2>
+          <Fila {...dados} />
+          <h2 className="mt-9 text-[22px] font-bold tracking-tight">Treinos feitos</h2>
+          <a
+            href="#/treino/outro-dia"
+            className="mt-3 flex min-h-13 items-center justify-center rounded-2xl bg-controle text-[17px] font-semibold transition-transform active:scale-[0.98]"
+          >
+            Marcar treino de outro dia
+          </a>
+          {dados.feitos.length ? (
+            <ul aria-label="Treinos feitos" className="mt-3 rounded-[20px] bg-superficie">
+              {dados.feitos.map((f) => (
+                <Feito key={f.data} treino={f} />
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-4 text-[17px] leading-snug text-texto-2">
+              Nenhum treino marcado ainda. Quando terminar o de hoje, marque na aba Hoje e ele aparece aqui.
+            </p>
+          )}
+        </>
+      )}
+    </Tela>
   )
 }
