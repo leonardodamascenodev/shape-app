@@ -8,8 +8,12 @@ const base = '/shape-app/'
 // O CI roda em UTC, onde confundir data local com UTC passaria despercebido.
 if (process.env.VITEST) process.env.TZ = 'America/Sao_Paulo'
 
+// O horário do build é a versão que aparece em Ajustes.
+const publicadoEm = process.env.VITEST ? '2026-01-07T22:05:00.000Z' : new Date().toISOString()
+
 export default defineConfig({
   base,
+  define: { __PUBLICADO_EM__: JSON.stringify(publicadoEm) },
   plugins: [
     react(),
     tailwindcss(),

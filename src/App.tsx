@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { domAnimation, LazyMotion, MotionConfig } from 'motion/react'
-import { useEffect, useLayoutEffect, useState, type ComponentType, type CSSProperties } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useState, type ComponentType, type CSSProperties } from 'react'
 import { useRegisterSW } from 'virtual:pwa-register/react'
 import { AvisoAtualizacao } from './components/AvisoAtualizacao'
 import { BarraAbas } from './components/BarraAbas'
@@ -20,7 +20,7 @@ import { FaixaAtivo } from './features/treino/ativo/FaixaAtivo'
 import { TreinoAtivo } from './features/treino/ativo/TreinoAtivo'
 import { parada, type Sessao } from './features/treino/sessao'
 import { TelaTreino } from './features/treino/TelaTreino'
-import { observarAtualizacao } from './lib/atualizacao'
+import { ContextoAtualizacao, observarAtualizacao } from './lib/atualizacao'
 import { useRota, type Rota } from './lib/rotas'
 import { estaInstalado } from './lib/standalone'
 import { useTelaAcesa } from './lib/telaAcesa'
@@ -45,9 +45,10 @@ function useViva(sessao: Sessao | undefined): boolean {
   return sessao !== undefined && !parada(sessao, agora)
 }
 
-function Abas({ perfil, sessao, comBipe }: { perfil: Perfil; sessao: Sessao | undefined; comBipe: boolean }) {
+type Treino = { sessao: Sessao | undefined; comBipe: boolean }
+
+function Abas({ perfil, sessao, comBipe, viva }: Treino & { perfil: Perfil; viva: boolean }) {
   const { tela, sub } = useRota()
-  const viva = useViva(sessao)
   const noAtivo = tela === 'treino' && sub === 'ativo'
   useTelaAcesa(viva)
   // Iniciar, continuar ou reabrir o app no meio do treino: tudo leva à mesma tela.
@@ -93,16 +94,17 @@ const usePerfil = () =>
 
 type PropsConteudo = {
   perfil: ReturnType<typeof usePerfil>
-  treino: { sessao: Sessao | undefined; comBipe: boolean } | undefined
+  treino: Treino | undefined
+  viva: boolean
   aoResponder: (r: boolean) => void
 }
 
-function Conteudo({ perfil, treino, aoResponder }: PropsConteudo) {
+function Conteudo({ perfil, treino, viva, aoResponder }: PropsConteudo) {
   if (perfil === undefined || (perfil && perfil !== 'erro' && !treino)) return null
   if (perfil === 'erro') return <TelaErro />
   return perfil ? (
     <ProtecaoErro>
-      <Abas perfil={perfil} {...treino!} />
+      <Abas perfil={perfil} {...treino!} viva={viva} />
     </ProtecaoErro>
   ) : (
     <Onboarding aoResponder={aoResponder} />
@@ -123,6 +125,17 @@ export function App() {
     updateServiceWorker,
   } = useRegisterSW({ onRegisteredSW: (_url, r) => setRegistro(r) })
 
+  const atualizacao = useMemo(
+    () => ({ registro, pronta: temVersaoNova, atualizar: () => void updateServiceWorker() }),
+    [registro, temVersaoNova, updateServiceWorker],
+  )
+  const { tela, sub } = useRota()
+  const viva = useViva(treino?.sessao)
+  // Ajustes tem o próprio "Atualizar".
+  const emAjustes = !!perfil && perfil !== 'erro' && tela === 'ajustes' && sub === null
+  // Com treino em andamento, o aviso só volta a Hoje depois que ele fica parado.
+  const treinando = !!treino?.sessao && (viva || tela !== 'hoje')
+
   useEffect(() => (registro ? observarAtualizacao(registro) : undefined), [registro])
 
   useEffect(() => {
@@ -138,12 +151,14 @@ export function App() {
         {/* O relógio do iPhone é sempre branco: precisa de fundo escuro nos dois temas. */}
         <div aria-hidden className="fixed inset-x-0 top-0 z-30 h-[env(safe-area-inset-top)] bg-black" />
         <PortaInstalacao instalado={estaInstalado()}>
-          <Conteudo perfil={perfil} treino={treino} aoResponder={setRespondendo} />
+          <ContextoAtualizacao value={atualizacao}>
+            <Conteudo perfil={perfil} treino={treino} viva={viva} aoResponder={setRespondendo} />
+          </ContextoAtualizacao>
         </PortaInstalacao>
         <AvisoAtualizacao
-          visivel={temVersaoNova && !respondendo && !treino?.sessao}
+          visivel={temVersaoNova && !respondendo && !treinando && !emAjustes}
           noTopo={perfil === null}
-          aoAtualizar={() => void updateServiceWorker()}
+          aoAtualizar={atualizacao.atualizar}
         />
       </MotionConfig>
     </LazyMotion>

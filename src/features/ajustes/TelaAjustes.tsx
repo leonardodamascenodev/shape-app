@@ -14,6 +14,7 @@ import { ContaDasMetas } from '../onboarding/ContaDasMetas'
 import { DIAS, LIBERACAO, LIMITACOES_TEXTO, OBJETIVOS, PERGUNTAS, PREFERENCIAS, SINAIS_TEXTO } from '../onboarding/perguntas'
 import { EditarPerfil } from './EditarPerfil'
 import { TelaBackup } from './TelaBackup'
+import { VersaoInstalada } from './VersaoInstalada'
 
 // Peso e cintura têm histórico próprio: não são editados aqui.
 const EDITAVEIS = PERGUNTAS.filter((p) => p.campo !== 'peso' && p.campo !== 'cintura')
@@ -73,6 +74,7 @@ export function TelaAjustes({ perfil, sub }: { perfil: Perfil; sub: string | nul
           6 cards
         </Linha>
       </ul>
+      <VersaoInstalada />
 
       <h2 className="mt-9 text-[22px] font-bold tracking-tight">Seu perfil</h2>
       <ul className="mt-3 overflow-hidden rounded-[20px] bg-superficie">

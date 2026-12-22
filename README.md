@@ -13,7 +13,7 @@ App de treino, dieta e progresso para iPhone. É um PWA: um site que se instala 
 3. Escolha **Adicionar à Tela de Início**.
 4. Abra o Shape sempre pelo ícone. O navegador e o app instalado guardam dados separados.
 
-Quando houver versão nova, o app mostra um aviso. Ele só troca de versão quando você toca em **Atualizar**.
+Quando houver versão nova, o app mostra um aviso. Ele só troca de versão quando você toca em **Atualizar**. Durante o treino o aviso espera, e volta em Hoje se o treino ficar parado por 3 horas. Em **Ajustes** dá para ver a versão instalada (data e hora da publicação), procurar uma nova e atualizar a qualquer momento, mesmo com treino em andamento.
 
 ## Máquinas ou peso livre
 
