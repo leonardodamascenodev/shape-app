@@ -84,13 +84,14 @@ export const GUIA: Record<string, Guia> = {
     ida: { nome: 'Desça', frase: 'Leve a barra até o meio do peito.' },
     volta: { nome: 'Suba', frase: 'Empurre a barra para o teto.', forca: true },
     confere: [
-      { texto: 'Barra na linha do peito', dica: 'Mude o banco até a barra cair no meio do peito.', em: [250, 70] },
+      { texto: 'Travas de segurança no lugar', dica: 'Ajuste as travas logo abaixo da altura do peito.', em: [428, 170] },
       { texto: 'Pés firmes no chão', dica: 'Pressione o chão com os dois pés.', em: [285, 365] },
     ],
     dicas: ['Empurre a barra em direção ao teto.', 'Afunde as costas no banco.', 'Desça sem deixar a barra bater.'],
     erros: [
       ['Banco longe da linha da barra', 'Barra em cima do meio do peito'],
       ['Descer solto', 'Descer em 2 segundos'],
+      ['Soltar a barra fora do gancho', 'Girar para soltar e para prender'],
     ],
   },
   'supino-inclinado-halteres': {
@@ -217,15 +218,16 @@ export const GUIA: Record<string, Guia> = {
   'elevacao-lateral-polia': {
     primario: 'Ombros',
     secundarios: [],
-    recorte: [110, 70, 390, 300],
-    setas: [[[235, 240], [160, 165], [175, 220]], [[365, 240], [445, 165], [430, 220]]],
-    ida: { nome: 'Abra', frase: 'Leve os pegadores para as paredes.', forca: true },
-    volta: { nome: 'Volte', frase: 'Deixe os cabos voltarem devagar.' },
+    comeca: 1,
+    recorte: [170, 30, 360, 380],
+    setas: [[[350, 240], [222, 95], [225, 215]]],
+    ida: { nome: 'Suba', frase: 'Leve a mão para a parede do lado.', forca: true },
+    volta: { nome: 'Desça', frase: 'Deixe o cabo trazer a mão devagar.' },
     confere: [
-      { texto: 'Cabos cruzados, polias embaixo', dica: 'Pegue com cada mão o cabo do lado oposto.', em: [305, 255] },
-      { texto: 'Braços meio dobrados', dica: 'Dobre um pouco os braços e mantenha assim.', em: [255, 190] },
+      { texto: 'Polia embaixo, do outro lado', dica: 'Pegue o cabo do lado oposto ao braço.', em: [492, 355] },
+      { texto: 'Braço meio dobrado', dica: 'Dobre um pouco o braço e mantenha assim.', em: [318, 195] },
     ],
-    dicas: ['Leve os pegadores para as paredes.', 'Mantenha os cabos sempre esticados.', 'Volte mais devagar do que abriu.'],
+    dicas: ['Leve a mão para a parede do lado.', 'Mantenha o cabo sempre esticado.', 'Desça mais devagar do que subiu.'],
     erros: [
       ['Puxar com impulso', 'Tronco parado'],
       ['Passar da altura do ombro', 'Parar na linha do ombro'],
@@ -570,6 +572,7 @@ export const GUIA: Record<string, Guia> = {
     erros: [
       ['Joelho travado no alto', 'Joelho quase esticado'],
       ['Descer solto', 'Descer em 2 segundos'],
+      ['Sair sem fechar a trava', 'Abrir ao começar, fechar ao sair'],
     ],
   },
   'agachamento-bulgaro': {
@@ -604,6 +607,7 @@ export const GUIA: Record<string, Guia> = {
     erros: [
       ['Quadril saindo do banco', 'Parar antes de o quadril subir'],
       ['Joelho travado no alto', 'Joelho quase esticado'],
+      ['Sair sem fechar a trava', 'Abrir ao começar, fechar ao sair'],
     ],
   },
   stiff: {
@@ -641,6 +645,7 @@ export const GUIA: Record<string, Guia> = {
     erros: [
       ['Costas curvadas', 'Costas retas'],
       ['Agachar', 'Só o quadril vai para trás'],
+      ['Soltar a barra fora do gancho', 'Girar para soltar e para prender'],
     ],
   },
   'mesa-flexora': {

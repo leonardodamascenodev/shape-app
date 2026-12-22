@@ -64,7 +64,7 @@ export const EXERCICIOS: Record<string, Exercicio> = {
     trocas: ['elevacao-lateral-polia'],
   },
   'elevacao-lateral-halteres': { nome: 'Elevação lateral com halteres', carga: 'halter', maquinas: ['elevacao-lateral-polia'] },
-  'elevacao-lateral-polia': { nome: 'Elevação lateral na polia', carga: 'maquina' },
+  'elevacao-lateral-polia': { nome: 'Elevação lateral na polia', carga: 'maquina', vezes: 2, porLado: true },
   // Costas
   'remada-curvada': {
     nome: 'Remada curvada com barra',

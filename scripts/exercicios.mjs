@@ -13,7 +13,7 @@ const FOTOS = {
   'desenvolvimento-halteres': 'Dumbbell_Shoulder_Press',
   'desenvolvimento-maquina': 'Machine_Shoulder_Military_Press',
   'elevacao-lateral-halteres': 'Side_Lateral_Raise',
-  'elevacao-lateral-polia': 'Cable_Seated_Lateral_Raise',
+  'elevacao-lateral-polia': 'Standing_Low-Pulley_Deltoid_Raise',
   'remada-curvada': 'Bent_Over_Barbell_Row',
   'remada-unilateral': 'One-Arm_Dumbbell_Row',
   'remada-peito-apoiado': 'Lying_T-Bar_Row',
@@ -55,7 +55,7 @@ const FOTOS = {
 }
 
 /** Tiradas quase no escuro: sem clarear, não dá para ver o aparelho. */
-const ESCURAS = ['remada-maquina', 'supino-inclinado-maquina', 'elevacao-lateral-polia', 'agachamento-hack']
+const ESCURAS = ['remada-maquina', 'supino-inclinado-maquina', 'agachamento-hack']
 
 await mkdir('public/exercicios', { recursive: true })
 for (const [id, pasta] of Object.entries(FOTOS)) {

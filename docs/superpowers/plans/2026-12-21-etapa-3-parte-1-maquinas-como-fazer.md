@@ -50,8 +50,8 @@ gerarPlano(e: { …; preferencia?: Preferencia }): Treino[]
 
 Ordem de busca do substituto: máquinas do exercício, trocas por limitação, máquinas dessas trocas. Só máquina e só permitido. Sem nenhum: fica o original se permitido; senão, a troca livre de hoje; senão, sai. Troca por preferência mantém as repetições; composto que vira isolador descansa 60 s. Troca por limitação segue a regra atual.
 
-- [ ] Testes: as 5 fichas exatas da tabela da spec com `maquinas`; `misto` e ausente iguais ao plano atual; as 96 combinações com `maquinas` sem repetição, sem proibido e com 3 ou mais exercícios; exercício livre só aparece se todas as suas máquinas são proibidas ou já estão na ficha; Smith aceita 0 e mostra "Só a barra".
-- [ ] Implementar, baixar fotos, `npm test`, commit `feat: fichas só com máquinas`.
+- [x] Testes: as 5 fichas exatas da tabela da spec com `maquinas`; `misto` e ausente iguais ao plano atual; as 96 combinações com `maquinas` sem repetição, sem proibido e com 3 ou mais exercícios; exercício livre só aparece se todas as suas máquinas são proibidas ou já estão na ficha; Smith aceita 0 e mostra "Só a barra".
+- [x] Implementar, baixar fotos, `npm test`, commit `feat: fichas só com máquinas`.
 
 ### Task 2: Guia visual como dado
 
@@ -73,9 +73,9 @@ type Fase = { nome: string; frase: string; forca?: true }  // força = 1 s; a ou
 alternativas(id, naFicha, limitacoes, preferencia?): string[]   // com 'maquinas', livres por último
 <Demonstracao exercicio passo={0|1|2} />
 ```
-- [ ] Testes, para todo exercício: fotos existem; recorte dentro da foto; setas e pontos dentro do recorte; exatamente uma fase com força (menos a prancha); 3 dicas; 2 ou 3 erros; frases de até 60 caracteres e pontos de até 36.
-- [ ] Conferir cada exercício em folha de contato gerada do próprio componente, nos 3 passos.
-- [ ] Commit `feat: guia visual dos exercícios`.
+- [x] Testes, para todo exercício: fotos existem; recorte dentro da foto; setas e pontos dentro do recorte; exatamente uma fase com força (menos a prancha); 3 dicas; 2 ou 3 erros; frases de até 60 caracteres e pontos de até 36.
+- [x] Conferir cada exercício em folha de contato gerada do próprio componente, nos 3 passos.
+- [x] Commit `feat: guia visual dos exercícios`.
 
 ### Task 3: Técnica
 
@@ -92,19 +92,19 @@ escolherPreferencia(p: Preferencia): Promise<void>
 ```
 Vale a última resposta dada, nesse treino ou nos anteriores. "Não deu" sem ponto escolhido mostra os 2 pontos de novo.
 
-- [ ] Testes: topo com um "Não deu" → mantém e `'tecnica'`; no treino seguinte sem "Não deu" → sobe; sem resposta → sobe; "Não deu" fora do topo não muda a regra; dica fixa no treino e outra no seguinte; "acertar" some após "Deu"; corrigir a resposta; preferência refaz o plano e preserva histórico e treino em andamento; backup formato 3 ida e volta, 1 e 2 importam, 4 pede atualização, `tecnica` inválida é recusada.
-- [ ] Commit `feat: técnica antes da carga`.
+- [x] Testes: topo com um "Não deu" → mantém e `'tecnica'`; no treino seguinte sem "Não deu" → sobe; sem resposta → sobe; "Não deu" fora do topo não muda a regra; dica fixa no treino e outra no seguinte; "acertar" some após "Deu"; corrigir a resposta; preferência refaz o plano e preserva histórico e treino em andamento; backup formato 3 ida e volta, 1 e 2 importam, 4 pede atualização, `tecnica` inválida é recusada.
+- [x] Commit `feat: técnica antes da carga`.
 
 ### Task 4: Telas
 
 **Files:** novos `ativo/{ComoFazer,Conferencia}.tsx`, `src/features/hoje/CartaoPreferencia.tsx`; `ativo/{Opcoes,PassoSerie,FormSerie,TreinoAtivo}.tsx`, `onboarding/{perguntas,rascunho}`, `TelaHoje.tsx`, `index.css`.
 
-- [ ] Testes: passos avançam só com toque; prancha tem 2; YouTube com o nome certo e desativado offline; foto abre "Como fazer"; 1ª série mostra 2 pontos, a 2ª mostra uma dica; "Não deu" e ponto gravam e trocam o bloco; confirmar sem responder grava; aquecimento não pergunta; onboarding exige a preferência; cartão aparece só sem preferência e some ao escolher.
-- [ ] Commit `feat: novo Como fazer e conferência da técnica`.
+- [x] Testes: passos avançam só com toque; prancha tem 2; YouTube com o nome certo e desativado offline; foto abre "Como fazer"; 1ª série mostra 2 pontos, a 2ª mostra uma dica; "Não deu" e ponto gravam e trocam o bloco; confirmar sem responder grava; aquecimento não pergunta; onboarding exige a preferência; cartão aparece só sem preferência e some ao escolher.
+- [x] Commit `feat: novo Como fazer e conferência da técnica`.
 
 ### Task 5: Conferência, revisão e deploy
 
-- [ ] README: preferência, técnica, fontes. `npm test && npm run build`.
-- [ ] No Chrome, build em 390×844, claro, escuro e movimento reduzido: onboarding, cartão, treino, "Como fazer", offline; atualização a partir do build da `main` com treino em andamento.
-- [ ] Revisão independente do diff `main..etapa-3-parte-1`. Corrigir os problemas reais com teste.
-- [ ] Merge na `main`, push, deploy verde, página e `sw.js` com 200. Avisar o usuário com o roteiro do iPhone.
+- [x] README: preferência, técnica, fontes. `npm test && npm run build`.
+- [x] No Chrome, build em 390×844, claro, escuro e movimento reduzido: onboarding, cartão, treino, "Como fazer", offline; atualização a partir do build da `main` com treino em andamento.
+- [x] Revisão independente do diff `main..etapa-3-parte-1`. Corrigir os problemas reais com teste.
+- [x] Merge na `main`, push, deploy verde, página e `sw.js` com 200. Avisar o usuário com o roteiro do iPhone.

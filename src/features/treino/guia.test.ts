@@ -1,6 +1,6 @@
 import sharp from 'sharp'
 import { expect, test } from 'vitest'
-import { EXERCICIOS, livre } from './exercicios'
+import { EXERCICIOS, info, livre } from './exercicios'
 import { tamanho } from './ativo/Demonstracao'
 import { alternativas, GUIA, type Ponto } from './guia'
 import { gerarPlano } from './plano'
@@ -63,4 +63,16 @@ test('quem prefere máquinas vê as máquinas primeiro, sem perder os livres', (
   expect(opcoes.slice(0, 2).sort()).toEqual(['supino-inclinado-maquina', 'supino-smith'])
   expect(opcoes.findIndex(livre)).toBe(opcoes.findLastIndex((o) => !livre(o)) + 1)
   expect(opcoes).toContain('supino-reto')
+})
+
+test('onde o peso fica preso numa trava, o guia diz como soltar e prender', () => {
+  const presos = [...ids.filter((id) => info(id).carga === 'smith'), 'agachamento-hack', 'leg-press']
+  for (const id of presos) expect(GUIA[id]!.erros.flat().join(' '), id).toMatch(/gancho|trava/)
+  // No supino, a barra passa por cima da pessoa.
+  for (const id of ['supino-reto', 'supino-smith']) expect(GUIA[id]!.confere[0].texto).toBe('Travas de segurança no lugar')
+})
+
+test('a elevação lateral na polia é em pé, um braço de cada vez', () => {
+  expect(info('elevacao-lateral-polia')).toMatchObject({ porLado: true, vezes: 2 })
+  expect(GUIA['elevacao-lateral-polia']!.setas).toHaveLength(1)
 })
