@@ -70,7 +70,7 @@ Base: os 5 treinos do prompt (Upper, Lower, Push, Pull, Legs + abdômen). Adapta
 |---|---|
 | TMB | Mifflin-St Jeor |
 | Gasto | TMB × 1,375 (2–3 dias), 1,55 (4–5) ou 1,725 (6) |
-| Calorias | ganhar +7,5%, manter 0, definir −15%; nunca abaixo da TMB nem mais de 500 acima do gasto; arredonda para 50 |
+| Calorias | ganhar +7,5%, manter 0, definir −15%; nunca abaixo da TMB nem de 1.200 kcal (mulher) ou 1.500 (homem), nem mais de 500 acima do gasto; arredonda para 50 |
 | Proteína / gordura | 2,0 g/kg / 0,95 g/kg |
 | Carboidrato | o restante das calorias |
 | Água | 37,5 ml/kg, arredonda para 100 ml |

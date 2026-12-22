@@ -2,6 +2,8 @@
 
 > **Para agentes:** SUB-SKILL OBRIGATÓRIA: superpowers:executing-plans (execução nativa). Os passos usam `- [ ]`.
 
+**Status:** concluída em 21/12/2026, conferida no iPhone (atualização, onboarding, Hoje, toque duplo, treino de outro dia, modo avião, backup e restauração).
+
 **Goal:** depois do onboarding, a pessoa usa Hoje todo dia (ficha, treino feito, peso, água), com histórico e backup no aparelho.
 
 **Architecture:** regras puras em `src/lib` e `src/features/*/`, sem React nem banco. `src/db` é o único lugar que grava. As telas leem com `useLiveQuery` e chamam as funções de `src/db`. Próximo treino, streak e afins são sempre calculados do histórico, nunca guardados.
@@ -219,5 +221,5 @@ Usar a skill `frontend-design` antes de começar; vale para as tarefas 5 a 8.
 - [x] **Step 2:** No Chrome em 390×844 com o build: onboarding → marcar → outro dia → exportar → importar; desligar o servidor e recarregar → abre com os dados. Atualizar da versão da `main` para esta → aviso → onboarding.
 - [x] **Step 3:** Conferir que nenhum arquivo rastreado traz dados pessoais.
 - [x] **Step 4:** Revisão independente (superpowers:requesting-code-review) do diff `main..etapa-2`, com spec e plano. Corrigir os problemas reais, com teste para cada um.
-- [ ] **Step 5:** Merge na `main`, push, `gh run watch --exit-status` → verde; página e `sw.js` respondem 200.
-- [ ] **Step 6:** O usuário testa no iPhone: atualizar, onboarding, registrar, modo avião, exportar para Arquivos e importar.
+- [x] **Step 5:** Merge na `main`, push, `gh run watch --exit-status` → verde; página e `sw.js` respondem 200.
+- [x] **Step 6:** O usuário testa no iPhone: atualizar, onboarding, registrar, modo avião, exportar para Arquivos e importar.

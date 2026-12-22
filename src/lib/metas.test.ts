@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { calcularMetas, podeDefinir } from './metas'
+import { calcularMetas, podeDefinir, subiuAoPiso } from './metas'
 
 const homem = { sexo: 'masculino', objetivo: 'ganhar', idade: 30, alturaCm: 180, pesoKg: 80, diasPorSemana: 5 } as const
 
@@ -42,4 +42,19 @@ test('definir exige 18 anos e IMC de 18,5', () => {
   expect(podeDefinir({ idade: 17, alturaCm: 180, pesoKg: 80 })).toBe(false)
   expect(podeDefinir({ idade: 18, alturaCm: 100, pesoKg: 18.4 })).toBe(false)
   expect(podeDefinir({ idade: 18, alturaCm: 100, pesoKg: 18.5 })).toBe(true)
+})
+
+test('as calorias não ficam abaixo do piso de 1.200 (mulher) e 1.500 (homem)', () => {
+  const idosa = { sexo: 'feminino', objetivo: 'definir', idade: 88, alturaCm: 130, pesoKg: 49, diasPorSemana: 2 } as const
+  const idoso = { sexo: 'masculino', objetivo: 'definir', idade: 75, alturaCm: 160, pesoKg: 55, diasPorSemana: 3 } as const
+  expect(calcularMetas(idosa).kcal).toBe(1200)
+  expect(calcularMetas(idoso).kcal).toBe(1500)
+  expect(subiuAoPiso(idosa, calcularMetas(idosa))).toBe(true)
+  expect(subiuAoPiso(homem, calcularMetas(homem))).toBe(false)
+})
+
+test('nem o piso passa de 500 acima do gasto', () => {
+  const m = calcularMetas({ sexo: 'masculino', objetivo: 'manter', idade: 100, alturaCm: 130, pesoKg: 35, diasPorSemana: 2 })
+  expect(m.kcal).toBeLessThanOrEqual(m.gasto + 500)
+  expect(m.kcal).toBeGreaterThan(m.gasto + 400)
 })

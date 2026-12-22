@@ -18,6 +18,9 @@ type Entrada = Corpo & { sexo: Sexo; objetivo: Objetivo; idade: number; diasPorS
 
 const AJUSTE: Record<Objetivo, number> = { ganhar: 1.075, manter: 1, definir: 0.85 }
 
+/** Menos que isso, só com acompanhamento profissional. */
+export const PISO_KCAL: Record<Sexo, number> = { feminino: 1200, masculino: 1500 }
+
 export const fatorAtividade = (dias: number): number => (dias <= 3 ? 1.375 : dias <= 5 ? 1.55 : 1.725)
 
 const metros2 = (alturaCm: number) => (alturaCm / 100) ** 2
@@ -25,7 +28,7 @@ const metros2 = (alturaCm: number) => (alturaCm / 100) ** 2
 export function calcularMetas({ sexo, objetivo, idade, alturaCm, pesoKg, diasPorSemana }: Entrada): Metas {
   const tmb = 10 * pesoKg + 6.25 * alturaCm - 5 * idade + (sexo === 'masculino' ? 5 : -161)
   const gasto = tmb * fatorAtividade(diasPorSemana)
-  const alvo = Math.min(gasto * AJUSTE[objetivo], gasto + 500)
+  const alvo = Math.min(Math.max(gasto * AJUSTE[objetivo], PISO_KCAL[sexo]), gasto + 500)
   let kcal = Math.round(alvo / 50) * 50
   if (kcal < tmb) kcal = Math.ceil(tmb / 50) * 50
   if (kcal > gasto + 500) kcal -= 50
@@ -47,6 +50,13 @@ export function calcularMetas({ sexo, objetivo, idade, alturaCm, pesoKg, diasPor
     carbo: Math.round((kcal - proteina * 4 - gordura * 9) / 4),
     aguaMl: Math.round((37.5 * pesoAjustado) / 100) * 100,
   }
+}
+
+/** A meta ficou acima do que o objetivo pedia, por causa do piso. */
+export function subiuAoPiso({ sexo, objetivo }: { sexo: Sexo; objetivo: Objetivo }, { gasto, kcal }: Metas): boolean {
+  const pedido = gasto * AJUSTE[objetivo]
+  // 25 kcal é a folga do arredondamento.
+  return pedido < PISO_KCAL[sexo] - 25 && kcal > pedido + 25
 }
 
 /** Corte de calorias só para adultos que não estão abaixo do peso. */

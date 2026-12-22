@@ -1,5 +1,5 @@
 import { type DadosPerfil } from '../../db/tipos'
-import type { Metas } from '../../lib/metas'
+import { PISO_KCAL, subiuAoPiso, type Metas } from '../../lib/metas'
 import { formatar } from '../../lib/numeros'
 
 const MOTIVO = {
@@ -9,7 +9,10 @@ const MOTIVO = {
 }
 
 /** Cada meta com a conta que levou a ela. */
-export function ContaDasMetas({ perfil, metas }: { perfil: Pick<DadosPerfil, 'objetivo' | 'dias'>; metas: Metas }) {
+export function ContaDasMetas({ perfil, metas }: { perfil: Pick<DadosPerfil, 'sexo' | 'objetivo' | 'dias'>; metas: Metas }) {
+  const motivo = subiuAoPiso(perfil, metas)
+    ? `A meta sobe por segurança: abaixo do mínimo de ${formatar(PISO_KCAL[perfil.sexo])} kcal, só com acompanhamento profissional.`
+    : MOTIVO[perfil.objetivo]
   const ajustado = metas.proteina < Math.round(2 * metas.pesoBase)
   const porKg = ajustado ? 'por kg de um peso ajustado à sua altura e às calorias' : 'por kg do seu peso'
   const linhas = [
@@ -26,7 +29,7 @@ export function ContaDasMetas({ perfil, metas }: { perfil: Pick<DadosPerfil, 'ob
       </p>
       <p className="mt-3 text-[17px] leading-snug text-texto-2">
         Com {formatar(metas.pesoBase)} kg, seu corpo gasta cerca de {formatar(metas.tmb)} kcal em repouso e{' '}
-        {formatar(metas.gasto)} no dia, contando {perfil.dias.length} treinos por semana. {MOTIVO[perfil.objetivo]}
+        {formatar(metas.gasto)} no dia, contando {perfil.dias.length} treinos por semana. {motivo}
       </p>
       <dl className="mt-5 divide-y divide-linha border-y border-linha">
         {linhas.map((l) => (
