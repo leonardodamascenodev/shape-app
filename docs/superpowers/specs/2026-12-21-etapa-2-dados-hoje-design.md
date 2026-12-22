@@ -25,7 +25,7 @@ Os mesmos da etapa 1: custo zero, sem servidor, offline, português, iPhone 13 e
 - **Um documento único:** backup trivial, mas regrava tudo a cada toque e não comporta fotos.
 - **Todas as tabelas já:** sem migrações, mas obriga a adivinhar as etapas 3 a 6.
 
-O usuário decidiu: ficha com "Marcar como feito", data do treino salva desde já e backup nesta etapa.
+O usuário decidiu: treino esquecido pode ser lançado até 7 dias depois; ficha com "Marcar como feito", data do treino salva desde já e backup nesta etapa.
 
 ## Dados
 IndexedDB via Dexie. `navigator.storage.persist()` é pedido na primeira abertura.
@@ -34,7 +34,7 @@ IndexedDB via Dexie. `navigator.storage.persist()` é pedido na primeira abertur
 |---|---|
 | `perfil` | nome, nascimento, sexo, altura, objetivo, dias da semana, tempo por treino, experiência, prontidão, limitações e as metas calculadas, com o peso usado na conta |
 | `plano` | os treinos na ordem da fila, já adaptados à pessoa |
-| `treinosFeitos` | data local, data e hora exatas, treino e cópia da ficha daquele dia |
+| `treinosFeitos` | data local, data e hora exatas, treino e cópia da ficha daquele dia; a hora fica vazia quando lançado depois |
 | `pesos`, `cinturas` | um valor por data |
 | `agua` | total em ml por data |
 | `config` | último backup e adiamento do lembrete |
@@ -55,7 +55,7 @@ Nada é gravado até a confirmação final; aí tudo entra de uma vez. Fechar no
 
 ## Plano
 Base: os 5 treinos do prompt (Upper, Lower, Push, Pull, Legs + abdômen). Adaptações:
-- **Fila:** o próximo treino é o seguinte ao último feito. Com menos de 5 dias, a volta demora mais, e o app avisa que cada músculo será treinado menos de 2x por semana.
+- **Fila:** o próximo treino é o seguinte ao último feito, pela data do treino e não pela ordem de registro. Com menos de 5 dias, a volta demora mais, e o app avisa que cada músculo será treinado menos de 2x por semana.
 - **Tempo:** se a estimativa passar do limite, saem isoladores do fim da ficha. Compostos nunca saem. A ficha mostra a duração estimada.
 - **Iniciante:** exercícios de 4 séries passam a 3, com 3 repetições na reserva. Intermediário: 1 a 2 na reserva.
 - **Limitações:** trocas fixas por região, sem repetir exercício na mesma ficha:
@@ -98,6 +98,8 @@ Metas  kcal · prot · carbo · gord
 ## Aba Treino
 As fichas do plano, com a próxima destacada, e a lista de treinos feitos por data, da qual dá para apagar um registro errado. Dieta, Progresso e Coach continuam "em breve".
 
+**Marcar treino de outro dia:** a pessoa escolhe uma data dos últimos 7 dias (de ontem para trás) e qual treino fez. O app já sugere o que vinha na fila naquela data. Dias que já têm treino aparecem ocupados: continua valendo um por dia. Se o treino lançado for o mais recente, a fila anda a partir dele; se já houver um mais novo, a fila não muda. O registro guarda a data escolhida e fica sem horário, em vez de inventar um.
+
 ## Ajustes
 Aberto pela engrenagem de Hoje: editar perfil, recalcular metas, backup e aviso de saúde. Editar rotina, experiência ou limitações refaz o plano sem mexer no histórico.
 
@@ -111,7 +113,7 @@ Aberto pela engrenagem de Hoje: editar perfil, recalcular metas, backup e aviso 
 Se o banco não abrir ou uma gravação falhar, a tela diz o que houve e nunca mostra como salvo o que não foi.
 
 ## Pronto quando
-- Testes cobrem metas, fila, adaptações do plano, datas locais, toque duplo, exportar e importar (ida e volta, arquivo ruim, falha no meio).
+- Testes cobrem metas, fila, adaptações do plano, datas locais, toque duplo, treino lançado em data passada, exportar e importar (ida e volta, arquivo ruim, falha no meio).
 - Onboarding, Hoje, Treino, Ajustes e backup conferidos em 390×844, claro e escuro, e offline.
 - Quem já tinha a etapa 1 instalada atualiza e cai no onboarding.
 - Revisão independente feita e problemas reais corrigidos antes do deploy.
