@@ -31,6 +31,9 @@ function EmAndamento({ sessao, hoje }: { sessao: Sessao; hoje: DataLocal }) {
       <p className="mt-1 text-[17px] text-texto-2">
         Em andamento{sessao.data !== hoje && ` desde ${dataPorExtenso(sessao.data)}`}, {feitas} {feitas === 1 ? 'série feita' : 'séries feitas'}
       </p>
+      {sessao.concluindo && (
+        <p className="mt-2 text-[17px] leading-snug font-medium">Há uma série sem confirmar. Continue o treino para registrar.</p>
+      )}
       {erro && (
         <div className="mt-4">
           <Aviso>{erro}</Aviso>

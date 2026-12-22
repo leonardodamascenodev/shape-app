@@ -1,4 +1,4 @@
-import { faixa, sugerir, validas, vezesAnteriores, type ItemSessao, type Recorde, type Serie } from './cargas'
+import { daMesmaFaixa, faixa, sugerir, validas, vezesAnteriores, type ItemSessao, type Recorde, type Serie } from './cargas'
 import { info } from './exercicios'
 
 const quilos = (kg: number) => `${kg.toLocaleString('pt-BR', { maximumFractionDigits: 2, useGrouping: 'always' })} kg`
@@ -36,7 +36,7 @@ export const ROTULO_RECORDE: Record<Recorde, string> = {
 
 /** Uma frase sobre a série que vem, sempre com base no que já foi feito. */
 export function motivoDaCarga(item: ItemSessao, anteriores: ReturnType<typeof vezesAnteriores>): string {
-  const ultima = anteriores[0]
+  const ultima = daMesmaFaixa(item, anteriores)[0]
   const feitas = validas(item).length
   if (!ultima) {
     return info(item.exercicio).carga === 'nenhuma'

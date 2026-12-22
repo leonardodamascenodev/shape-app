@@ -18,7 +18,7 @@ Quando houver versão nova, o app mostra um aviso. Ele só troca de versão quan
 ## Durante o treino
 
 - **Registrar:** arraste **Concluí a série** até o fim, ajuste carga e repetições se mudaram e confirme. O descanso começa sozinho e conta desde o arraste.
-- **Mexer no descanso:** arraste **Ajustar descanso** para ver −15 s, +15 s e Pular. Tudo que muda o treino pede arraste, para o bolso não apertar nada.
+- **Mexer no descanso:** arraste **Ajustar ou desfazer** para ver −15 s, +15 s, Pular e Desfazer série. Tudo que muda o treino pede arraste, para o bolso não apertar nada.
 - **Aviso:** com o app aberto, a tela pisca em laranja e toca um bipe baixo, por cima da música. O modo silencioso cala o bipe, e dá para desligar em **⋯**.
 - **Tela bloqueada:** o iPhone congela o app, então não há aviso. Ao voltar, o tempo está certo.
 - **Tela acesa:** precisa do iOS 18.4 ou mais novo.

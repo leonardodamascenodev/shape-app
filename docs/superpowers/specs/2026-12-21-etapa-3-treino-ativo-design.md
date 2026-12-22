@@ -44,15 +44,15 @@ O usuário delegou essa escolha. Ele decidiu: duas entregas; o aviso nunca pausa
 │ Supino reto com barra  │   │         │ 1:47│        │
 │ Série 2 de 4           │   │         ╰─────╯        │
 │ 60 kg · 6–8 reps       │   │ Feito: 60 kg × 8       │
-│ Pare com 1–2 sobrando  │   │ Desfazer               │
+│ Pare com 1–2 sobrando  │   │                        │
 │ Última vez: 60 kg × 7  │   │ Próxima: série 3 de 4  │
-│ (●→ Concluí a série  ) │   │ (●→ Ajustar descanso ) │
+│ (●→ Concluí a série  ) │   │ (●→ Ajustar/desfazer ) │
 └────────────────────────┘   └────────────────────────┘
 ```
 1. **Iniciar treino**, em Hoje, abre o treino em tela cheia, sem a barra de abas. O relógio do treino fica no topo.
 2. **Concluí a série** (arrastar) abre um painel com carga e repetições preenchidas, em botões − e + grandes. Tocar no número abre o teclado. **Confirmar** grava.
 3. **O descanso conta desde o arraste**, não desde a confirmação: ajustar a carga não rouba tempo.
-4. **Descanso:** anel grande com o tempo e o que vem a seguir. Na última série do exercício, mostra a foto do próximo. Arrastar "Ajustar descanso" revela −15 s, +15 s e Pular por 8 segundos.
+4. **Descanso:** anel grande com o tempo e o que vem a seguir. Na última série do exercício, mostra a foto do próximo. Arrastar "Ajustar ou desfazer" revela −15 s, +15 s, Pular e Desfazer série por 8 segundos.
 5. **Fim do descanso:** a tela passa sozinha para a próxima série, piscando em laranja por 6 segundos, no máximo uma vez por segundo, com o bipe. Com movimento reduzido, fica laranja sem piscar.
 6. **Última série:** resumo. **Salvar treino** grava no histórico e avança a fila.
 
@@ -93,13 +93,13 @@ Os 37 exercícios do app têm duas fotos no free-exercise-db (domínio público)
 O teclado aceita qualquer valor, com vírgula ou ponto.
 
 ### Sugestão
-Usa as últimas vezes que a pessoa fez aquele exercício, em qualquer treino:
+Usa as últimas vezes que a pessoa fez aquele exercício, em qualquer treino. Se ele aparece em duas fichas com faixas diferentes, cada faixa segue a própria progressão:
 - **Nunca fez:** a carga começa vazia, com a orientação de começar leve. Não confirma sem ela.
 - **Todas as séries previstas chegaram ao topo da faixa, com a mesma carga:** sugere aumentar e volta ao mínimo da faixa.
 - **Ficou abaixo do mínimo em 3 treinos seguidos com a mesma carga:** sugere 10% a menos, arredondado para o passo.
 - **Outros casos:** mantém a carga.
 
-A tela diz o motivo em uma frase. Da segunda série em diante, a carga vem da série anterior do próprio treino. As repetições vêm da mesma série da última vez, ou do mínimo da faixa quando a carga mudou. O app sugere; quem decide é a pessoa.
+A tela diz o motivo em uma frase. Da segunda série em diante, a carga vem da série anterior do próprio treino. As repetições vêm da mesma série da última vez, ou do mínimo da faixa quando a carga sugerida mudou. Se a pessoa mudou a carga no próprio treino, vêm da série anterior. O app sugere; quem decide é a pessoa.
 
 ### Recordes
 "Recorde!" aparece ao confirmar uma série que supera o histórico em carga, em repetições com a mesma carga ou em 1RM estimado (Epley, até 12 repetições). A primeira vez no exercício não conta como recorde. Barra fixa não usa 1RM, porque o peso do corpo não entra na conta. Na prancha, vale o tempo.

@@ -40,6 +40,18 @@ test.each<[string, ItemSessao, ItemSessao[], number | null, string]>([
   expect(sugerir(alvo, anteriores)).toEqual({ kg, motivo })
 })
 
+test('dias com faixas diferentes não se misturam', () => {
+  const vez = (reps: string, kg: number, n: number) => item('supino-maquina', 1, reps, serie(kg, n))
+  // 60 × 7 está dentro de 6–8: não é queda no dia de 8–10.
+  const tres = [vez('6–8', 60, 7), vez('8–10', 60, 7), vez('6–8', 60, 7)]
+  expect(sugerir(item('supino-maquina', 1, '8–10'), tres)).toEqual({ kg: 60, motivo: 'manter' })
+  // 60 × 8 é o mínimo de 8–10, não o topo de 6–8.
+  expect(sugerir(item('supino-maquina', 1, '6–8'), [vez('8–10', 60, 8)])).toEqual({ kg: 60, motivo: 'manter' })
+  // Cada dia segue a própria progressão.
+  expect(sugerir(item('supino-maquina', 1, '8–10'), [vez('6–8', 70, 8), vez('8–10', 60, 10)])).toEqual({ kg: 65, motivo: 'subir' })
+  expect(preencher(item('supino-maquina', 1, '8–10'), [vez('6–8', 70, 7), vez('8–10', 60, 9)])).toEqual({ kg: 60, n: 9 })
+})
+
 test('série extra não conta entre as previstas', () => {
   expect(sugerir(supino(0), [{ ...supino(60, 8, 8, 8, 8, 5), extras: 1 }]).motivo).toBe('subir')
 })

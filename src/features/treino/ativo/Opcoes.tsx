@@ -98,7 +98,8 @@ export function Opcoes({ sessao, perfil, comBipe, aoFechar }: Props) {
     if (await executar(() => mudarSessao(f))) aoFechar()
   }
   // Quem acabou de terminar um exercício e quer mais uma série fala dele, não do próximo.
-  const alvoExtra = sessao.descanso || !onde ? ultima?.indice : onde.indice
+  const descansando = sessao.descanso && Date.now() < Date.parse(sessao.descanso.fim)
+  const alvoExtra = descansando || !onde ? ultima?.indice : onde.indice
   const falha = erro && (
     <div className="mt-3">
       <Aviso>{erro}</Aviso>

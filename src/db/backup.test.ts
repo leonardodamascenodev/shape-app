@@ -168,3 +168,11 @@ test.each<[string, (b: Solto) => void]>([
   estragar(b)
   expect(() => lerBackup(JSON.stringify(b))).toThrow(ErroBackup)
 })
+
+test('backup feito depois de trocar um exercício no meio volta a valer', async () => {
+  await banco.treinosFeitos.clear()
+  await iniciarTreino('upper')
+  await umaSerie(60)
+  await mudarSessao((s) => trocar(s, 'supino-maquina'))
+  lerBackup(JSON.stringify(await montarBackup()))
+})

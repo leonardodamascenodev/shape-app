@@ -171,7 +171,7 @@ test('mexer no descanso só depois do arraste', async () => {
   abrirApp()
   await screen.findByRole('timer')
   expect(screen.queryByRole('button', { name: /15 segundos|Pular/ })).toBeNull()
-  await tocar('Ajustar descanso')
+  await tocar('Ajustar ou desfazer')
   await tocar('Mais 15 segundos')
   await waitFor(() => expect(screen.getByRole('timer').textContent).toBe('2:45'))
   await tocar('Menos 15 segundos')
@@ -180,10 +180,13 @@ test('mexer no descanso só depois do arraste', async () => {
   await screen.findByText('Série 2 de 4')
 })
 
-test('desfazer no descanso volta à série', async () => {
+test('desfazer no descanso só aparece depois do arraste, e volta à série', async () => {
   await iniciarTreino('upper')
   await serie()
   abrirApp()
+  await screen.findByRole('timer')
+  expect(screen.queryByRole('button', { name: 'Desfazer série' })).toBeNull()
+  await tocar('Ajustar ou desfazer')
   await tocar('Desfazer série')
   await screen.findByText('Série 1 de 4')
 })
@@ -263,6 +266,61 @@ test('corrigir e apagar uma série', async () => {
   await tocar(/55 kg × 8/)
   await tocar('Apagar série')
   await waitFor(async () => expect((await sessao()).itens[0]!.feitas).toHaveLength(0))
+})
+
+test('apagar a única série durante o descanso volta à primeira série', async () => {
+  await iniciarTreino('upper')
+  await serie(60, 8)
+  abrirApp()
+  await screen.findByRole('timer')
+  await opcao('Corrigir série')
+  await tocar(/60 kg × 8/)
+  await tocar('Apagar série')
+  await screen.findByText('Série 1 de 4')
+})
+
+test('descanso gravado sem nenhuma série não derruba a tela', async () => {
+  await iniciarTreino('upper')
+  await serie()
+  await banco.emAndamento.toCollection().modify((s) => void (s.itens[0]!.feitas = []))
+  abrirApp()
+  await screen.findByRole('timer')
+})
+
+test('vencido o descanso, "mais uma série" fala do exercício da vez', async () => {
+  await iniciarTreino('upper')
+  for (let i = 0; i < 4; i++) {
+    passar(200)
+    await serie()
+  }
+  passar(200)
+  abrirApp()
+  await tocar('Opções')
+  await screen.findByRole('button', { name: /^Mais uma série de Remada curvada/ })
+})
+
+test('esforço e nota sobrevivem a sair do resumo', async () => {
+  await iniciarTreino('upper')
+  await serie()
+  await mudarSessao(encerrar)
+  const { unmount } = abrirApp()
+  await tocar('Esforço 8')
+  await escrever(/Nota/, 'Dormi mal')
+  await waitFor(async () => expect(await sessao()).toMatchObject({ esforco: 8, nota: 'Dormi mal' }))
+  unmount()
+  abrirApp()
+  expect((await campo(/Nota/)).value).toBe('Dormi mal')
+  expect(screen.getByRole('button', { name: 'Esforço 8' }).getAttribute('aria-pressed')).toBe('true')
+  lerBackup(JSON.stringify(await montarBackup()))
+})
+
+test('treino parado com série por confirmar avisa antes de encerrar', async () => {
+  await iniciarTreino('upper')
+  await serie()
+  await mudarSessao((s) => concluir(s, new Date()))
+  passar(3 * 3600)
+  abrirApp()
+  await screen.findByText(/série sem confirmar/)
 })
 
 test('desligar o bipe vale para os próximos treinos', async () => {

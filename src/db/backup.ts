@@ -68,10 +68,13 @@ const ITEM = {
 // O histórico pode citar exercício que saiu do catálogo; o que ainda vai ser treinado, não.
 const conhecido = um(...Object.keys(EXERCICIOS))
 
+const ESFORCO = um(null, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10)
+const NOTA: Regra = (v) => typeof v === 'string'
+
 const itemSessao = {
   ...ITEM,
   feitas: lista(forma({ kg: ou(numero, null), n: positivo, em: instante, aquecimento: um(true, undefined) })),
-  extras: ou(numero, undefined),
+  extras: ou(Number.isInteger, undefined),
   pulado: um(true, undefined),
 }
 
@@ -100,6 +103,8 @@ const sessao: Regra = (v) =>
     aquecendo: um(true, undefined),
     concluindo: ou(instante, null),
     descanso: ou(forma({ inicio: instante, fim: instante }), null),
+    esforco: ou(ESFORCO, undefined),
+    nota: ou(NOTA, undefined),
   })(v) &&
   um(null, ...((v as Linha).itens as unknown[]).keys())((v as Linha).atual)
 
@@ -144,8 +149,8 @@ const TABELAS: Record<string, { chave: string; linha: Regra }> = {
           inicio: instante,
           fim: instante,
           itens: lista(forma(itemSessao), 1),
-          esforco: um(null, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10),
-          nota: (v) => typeof v === 'string',
+          esforco: ESFORCO,
+          nota: NOTA,
         }),
         undefined,
       ),

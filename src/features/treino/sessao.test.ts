@@ -135,3 +135,28 @@ test('nenhuma transição altera o objeto recebido', () => {
   for (const f of [S.desfazer, S.pularExercicio, S.encerrar, S.aquecer, (x: S.Sessao) => S.trocar(x, 'prancha'), (x: S.Sessao) => fazer(x, 90)]) f(s)
   expect(s).toEqual(copia)
 })
+
+// ---- Achados da revisão independente ----
+
+test('apagar a série que abriu o descanso encerra o descanso; apagar outra, não', () => {
+  const s = fazer(fazer(nova(), 60), 300)
+  const [primeira, segunda] = s.itens[0]!.feitas
+  expect(S.corrigir(s, segunda!.em, null).descanso).toBeNull()
+  expect(S.corrigir(s, primeira!.em, null).descanso).toEqual(s.descanso)
+  expect(S.corrigir(s, segunda!.em, { kg: 50, n: 5 }).descanso).toEqual(s.descanso)
+})
+
+test('pedir aquecimento não encerra o descanso', () => {
+  const s = fazer(nova(), 60)
+  expect(S.aquecer(s)).toMatchObject({ aquecendo: true, descanso: s.descanso })
+})
+
+test('depois de uma troca, desfazer e "mais uma série" mantêm o total de séries', () => {
+  const faltam = (s: S.Sessao) => s.itens.slice(0, 2).reduce((n, i) => n + (i.series + (i.extras ?? 0)), 0)
+  const quatro = { ...ficha, itens: ficha.itens.map((i) => ({ ...i, series: 4 })) }
+  const s = S.trocar(fazer(fazer(S.criar(quatro, aos(0)), 60), 300), 'supino-maquina')
+  expect(faltam(s)).toBe(4)
+  expect(S.posicao(S.desfazer(s))).toMatchObject({ numero: 2, total: 2, item: { exercicio: 'supino-reto' } })
+  expect(faltam(S.maisUmaSerie(s, 0))).toBe(5)
+  expect(S.pendente(s.itens[0]!)).toBe(false)
+})

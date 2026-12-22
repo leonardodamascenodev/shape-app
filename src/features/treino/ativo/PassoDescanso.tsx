@@ -2,7 +2,7 @@ import { Trophy } from 'lucide-react'
 import * as m from 'motion/react-m'
 import { useEffect, useState } from 'react'
 import { Arrastar } from '../../../components/Arrastar'
-import { BotaoTexto } from '../../../components/controles'
+import { BotaoSecundario } from '../../../components/controles'
 import { cronometro } from '../../../lib/datas'
 import { useAgora } from '../../../lib/relogio'
 import { preencher, recordesDe, type ItemSessao } from '../cargas'
@@ -64,11 +64,11 @@ export function PassoDescanso({ sessao, onde, anteriores, ocupado, mudar }: Prop
   }, [ajusteAte])
 
   const { inicio, fim } = sessao.descanso!
-  const ultima = ultimaSerie(sessao)!
-  const feito = sessao.itens[ultima.indice]!
-  const recorde = recordesDe(feito, anteriores(feito.exercicio)).find((r) => r.serie.em === ultima.serie.em)
+  const ultima = ultimaSerie(sessao)
+  const feito = ultima && sessao.itens[ultima.indice]
+  const recorde = feito && recordesDe(feito, anteriores(feito.exercicio)).find((r) => r.serie.em === ultima.serie.em)
   const { item, indice, numero, total } = onde
-  const mudou = indice !== ultima.indice
+  const mudou = indice !== ultima?.indice
   const { kg } = preencher(item, anteriores(item.exercicio))
   const ajustar = (segundos: number) => {
     setAjusteAte(Date.now())
@@ -92,10 +92,12 @@ export function PassoDescanso({ sessao, onde, anteriores, ocupado, mudar }: Prop
               Recorde: {ROTULO_RECORDE[recorde.tipo]}
             </m.p>
           )}
-          <p className="text-[21px] font-semibold tabular-nums">{textoSerie(feito, ultima.serie)}</p>
-          <BotaoTexto disabled={ocupado} onClick={() => mudar(desfazer)}>
-            Desfazer série
-          </BotaoTexto>
+          {feito && <p className="text-[21px] font-semibold tabular-nums">{textoSerie(feito, ultima.serie)}</p>}
+          {ajusteAte > 0 && ultima && (
+            <BotaoSecundario className="mt-3 min-h-14 rounded-2xl px-6" disabled={ocupado} onClick={() => mudar(desfazer)}>
+              Desfazer série
+            </BotaoSecundario>
+          )}
         </div>
       </div>
       <div className="mb-4 flex items-center gap-4 rounded-[24px] bg-superficie p-3 pr-5">
@@ -103,8 +105,8 @@ export function PassoDescanso({ sessao, onde, anteriores, ocupado, mudar }: Prop
         <div className={mudou ? '' : 'pl-2'}>
           <p className="text-[21px] leading-tight font-bold tracking-tight">{mudou ? `Próximo: ${item.nome}` : item.nome}</p>
           <p className="mt-1 text-[17px] text-texto-2 tabular-nums">
-            Série {numero} de {total}
-            {kg !== null && `, ${textoCarga(item.exercicio, kg)}`}
+            {sessao.aquecendo ? 'Aquecimento' : `Série ${numero} de ${total}`}
+            {!sessao.aquecendo && kg !== null && `, ${textoCarga(item.exercicio, kg)}`}
           </p>
         </div>
       </div>
@@ -121,7 +123,7 @@ export function PassoDescanso({ sessao, onde, anteriores, ocupado, mudar }: Prop
           </button>
         </div>
       ) : (
-        <Arrastar rotulo="Ajustar descanso" aoConcluir={() => setAjusteAte(Date.now())} />
+        <Arrastar rotulo="Ajustar ou desfazer" aoConcluir={() => setAjusteAte(Date.now())} />
       )}
     </div>
   )

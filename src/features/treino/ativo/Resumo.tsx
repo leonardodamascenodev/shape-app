@@ -10,9 +10,11 @@ import { Balanco } from './Balanco'
 const ESFORCO = ['', 'Muito leve', 'Muito leve', 'Leve', 'Leve', 'Moderado', 'Moderado', 'Puxado', 'Puxado', 'Muito puxado', 'No limite']
 
 export function Resumo({ sessao, feitos }: { sessao: Sessao; feitos: TreinoFeito[] }) {
-  const [esforco, setEsforco] = useState<number | null>(null)
-  const [nota, setNota] = useState('')
+  const [esforco, setEsforco] = useState(sessao.esforco ?? null)
+  const [nota, setNota] = useState(sessao.nota ?? '')
   const { executar, erro, ocupado } = useAcao()
+  // Guarda na hora, para não se perder se o app fechar. Se falhar, "Salvar treino" grava de novo e avisa.
+  const anotar = (mudanca: Pick<Sessao, 'esforco' | 'nota'>) => void mudarSessao((s) => ({ ...s, ...mudanca })).catch(() => {})
 
   if (!temSeries(sessao)) {
     return (
@@ -46,7 +48,11 @@ export function Resumo({ sessao, feitos }: { sessao: Sessao; feitos: TreinoFeito
             aria-label={`Esforço ${i + 1}`}
             aria-pressed={esforco === i + 1}
             title={nome}
-            onClick={() => setEsforco(esforco === i + 1 ? null : i + 1)}
+            onClick={() => {
+              const novo = esforco === i + 1 ? null : i + 1
+              setEsforco(novo)
+              anotar({ esforco: novo })
+            }}
             className={`min-h-14 rounded-2xl text-[22px] font-bold tabular-nums transition-transform active:scale-95 ${
               esforco === i + 1 ? 'bg-acento text-white' : 'bg-superficie'
             }`}
@@ -62,7 +68,10 @@ export function Resumo({ sessao, feitos }: { sessao: Sessao; feitos: TreinoFeito
           rows={2}
           maxLength={500}
           value={nota}
-          onChange={(e) => setNota(e.target.value)}
+          onChange={(e) => {
+            setNota(e.target.value)
+            anotar({ nota: e.target.value })
+          }}
           placeholder="Sono, dores, o que ajustar"
           className="mt-3 block w-full rounded-2xl bg-superficie p-4 text-[18px] leading-snug font-normal tracking-normal outline-none placeholder:text-texto-2 focus:ring-3 focus:ring-acento"
         />

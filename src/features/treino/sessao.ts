@@ -21,6 +21,9 @@ export type Sessao = {
   /** Quando arrastou "Concluí a série" sem confirmar ainda. */
   concluindo: string | null
   descanso: { inicio: string; fim: string } | null
+  /** Preenchidos no resumo, guardados na hora. */
+  esforco?: number | null
+  nota?: string
 }
 
 const DESCANSO_AQUECIMENTO = 60
@@ -67,7 +70,7 @@ function avancar(s: Sessao): Sessao {
   return { ...s, atual: null, descanso: null, concluindo: null }
 }
 
-export const aquecer = (s: Sessao): Sessao => ({ ...s, aquecendo: true, descanso: null })
+export const aquecer = (s: Sessao): Sessao => ({ ...s, aquecendo: true })
 export const cancelarAquecimento = semAquecer
 
 export const concluir = (s: Sessao, agora: Date): Sessao =>
@@ -120,7 +123,9 @@ export function corrigir(s: Sessao, em: string, nova: { kg: number | null; n: nu
     ...item,
     feitas: item.feitas.flatMap((f) => (f.em !== em ? [f] : nova ? [{ ...f, ...nova }] : [])),
   }))
-  const mudada = { ...s, itens }
+  // Sem a série que abriu o descanso, ele não tem mais razão de ser.
+  const descanso = !nova && s.descanso?.inicio === em ? null : s.descanso
+  const mudada = { ...s, itens, descanso }
   return s.atual === null ? avancar(mudada) : mudada
 }
 
@@ -179,7 +184,9 @@ export function trocar(s: Sessao, para: string): Sessao {
     feitas: [],
   }
   const comecou = item.feitas.length > 0
-  const itens = s.itens.flatMap((i, n) => (n !== indice ? [i] : comecou ? [{ ...i, pulado: true as const }, novo] : [novo]))
+  // O antigo passa a prever só o que foi feito: se reabrir, não cobra de novo as séries que foram para o substituto.
+  const antigo: ItemSessao = { ...item, extras: numero - 1 - item.series }
+  const itens = s.itens.flatMap((i, n) => (n !== indice ? [i] : comecou ? [antigo, novo] : [novo]))
   return { ...semAquecer(s), itens, atual: comecou ? indice + 1 : indice, concluindo: null }
 }
 

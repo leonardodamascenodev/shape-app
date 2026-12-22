@@ -32,7 +32,7 @@ function Andamento({ sessao }: { sessao: S.Sessao }) {
   return (
     <div aria-hidden className="flex gap-1">
       {sessao.itens.map((item, i) => {
-        const feito = Math.min(1, validas(item).length / (item.series + (item.extras ?? 0)))
+        const feito = Math.min(1, validas(item).length / Math.max(1, item.series + (item.extras ?? 0)))
         return (
           <span key={i} className={`h-1.5 flex-1 overflow-hidden rounded-full bg-controle ${item.pulado ? 'opacity-50' : ''}`}>
             <span className="block h-full rounded-full bg-acento transition-[width] duration-300" style={{ width: `${feito * 100}%` }} />

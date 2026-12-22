@@ -14,7 +14,7 @@ export type Serie = {
 
 export type ItemSessao = ItemFicha & {
   feitas: Serie[]
-  /** Séries acrescentadas na hora, além das previstas. */
+  /** Séries além das previstas; negativo quando parte delas foi para um substituto. */
   extras?: number
   pulado?: true
 }
@@ -49,14 +49,25 @@ function cargaDeTrabalho(item: ItemSessao): number {
   return [...vezes].sort(([a, x], [b, y]) => y - x || b - a)[0]?.[0] ?? 0
 }
 
+/**
+ * As vezes que servem de base para esta ficha. O mesmo exercício pode ter faixas diferentes em
+ * dois dias, e cada dia segue a própria progressão: 8 repetições são topo em 6–8 e mínimo em 8–10.
+ */
+export function daMesmaFaixa(item: ItemFicha, anteriores: ItemSessao[]): ItemSessao[] {
+  const iguais = anteriores.filter((a) => a.reps === item.reps)
+  return iguais.length ? iguais : anteriores
+}
+
 /** Dupla progressão: primeiro sobe as repetições dentro da faixa, depois a carga. */
-export function sugerir(item: ItemFicha, anteriores: ItemSessao[]): Sugestao {
+export function sugerir(item: ItemFicha, historico: ItemSessao[]): Sugestao {
+  const anteriores = daMesmaFaixa(item, historico)
   const ultima = anteriores[0]
   if (!ultima) return { kg: null, motivo: 'primeira' }
   if (!usaCarga(item.exercicio)) return { kg: null, motivo: 'manter' }
 
   const { min, max } = faixa(item.reps)
   const kg = cargaDeTrabalho(ultima)
+  if (ultima.reps !== item.reps) return { kg, motivo: 'manter' }
   const previstas = validas(ultima).slice(0, ultima.series)
   if (previstas.length === ultima.series && previstas.every((s) => s.kg === kg && s.n >= max)) {
     return { kg: kg + AUMENTO[info(item.exercicio).carga], motivo: 'subir' }
@@ -72,7 +83,8 @@ export function sugerir(item: ItemFicha, anteriores: ItemSessao[]): Sugestao {
 }
 
 /** Carga e repetições mais prováveis da próxima série, para a pessoa só confirmar. */
-export function preencher(item: ItemSessao, anteriores: ItemSessao[]): { kg: number | null; n: number } {
+export function preencher(item: ItemSessao, historico: ItemSessao[]): { kg: number | null; n: number } {
+  const anteriores = daMesmaFaixa(item, historico)
   const sugestao = sugerir(item, anteriores)
   const feitas = validas(item)
   const naUltimaVez = anteriores[0] && validas(anteriores[0])[feitas.length]
