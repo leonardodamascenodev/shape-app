@@ -4,7 +4,7 @@ import { useAcao } from '../../lib/acao'
 import type { Preferencia } from '../treino/plano'
 
 /** Para quem fez o onboarding antes de a pergunta existir. Some depois da escolha. */
-export function CartaoPreferencia({ emTreino, aoMudar }: { emTreino: boolean; aoMudar: () => void }) {
+export function CartaoPreferencia({ emTreino, editadas, aoMudar }: { emTreino: boolean; /** Alguma ficha foi editada. */ editadas: boolean; aoMudar: () => void }) {
   const { executar, erro, ocupado } = useAcao()
   const escolher = (p: Preferencia) =>
     void executar(async () => {
@@ -17,6 +17,7 @@ export function CartaoPreferencia({ emTreino, aoMudar }: { emTreino: boolean; ao
       <p className="mt-1 text-[16px] leading-snug text-texto-2">
         Posso trocar barra e halteres por máquina ou polia, com as mesmas séries e repetições. Para ganhar músculo, os dois dão
         resultado parecido. Seu histórico fica guardado.
+        {editadas && ' As fichas que você editou ficam como estão.'}
         {emTreino && ' O treino de agora não muda.'}
       </p>
       <div className="mt-4 flex gap-2">

@@ -1,6 +1,7 @@
 import { dataLocal, type DataLocal } from '../../lib/datas'
 import { faixa, validas, type ItemSessao, type Resposta, type Serie } from './series'
 import { info } from './exercicios'
+import { alvoDaTroca, semMarcas } from './edicao'
 import type { Treino, TreinoId } from './plano'
 
 /** O treino em andamento. Tudo que muda nele passa pelas funções abaixo, que nunca alteram o objeto recebido. */
@@ -41,14 +42,19 @@ export const pendente = (item: ItemSessao): boolean => !item.pulado && validas(i
 /** Há o que guardar: séries, ou testes de carga que continuam no próximo treino. */
 export const temSeries = (s: Sessao): boolean => s.itens.some((i) => i.feitas.some((f) => !f.aquecimento || f.teste))
 
-export function criar(ficha: Treino, agora: Date): Sessao {
+/** `inicioDoTeste` diz a carga em que começa o teste marcado na ficha, ou null se não há o que refazer. */
+export function criar(ficha: Treino, agora: Date, inicioDoTeste: (item: ItemSessao) => number | null = () => null): Sessao {
   return {
     id: 'eu',
     data: dataLocal(agora),
     inicio: agora.toISOString(),
     treinoId: ficha.id,
-    ficha,
-    itens: ficha.itens.map((i) => ({ ...i, feitas: [] })),
+    ficha: semMarcas(ficha),
+    itens: ficha.itens.map((i) => {
+      const item: ItemSessao = { ...i, feitas: [] }
+      const kg = i.testar ? inicioDoTeste(item) : null
+      return kg === null ? item : { ...item, refazer: { kg, desde: agora.toISOString() } }
+    }),
     atual: 0,
     concluindo: null,
     descanso: null,
@@ -260,16 +266,8 @@ export function maisUmaSerie(s: Sessao, indice: number): Sessao {
   return irPara(s, indice, { ...item, extras: (item.extras ?? 0) + 1 })
 }
 
-/** Repetições e descanso continuam iguais, a não ser que mude o tipo de exercício. */
-function alvoDaTroca(de: ItemSessao, para: string): { reps: string; descanso: number } {
-  if (para === 'prancha') return { reps: '40–60 s', descanso: 45 }
-  if (faixa(de.reps).segundos) return { reps: '10–15', descanso: 60 }
-  if (info(de.exercicio).composto && !info(para).composto) return { reps: '12–15', descanso: 60 }
-  return { reps: de.reps, descanso: de.descanso }
-}
-
-/** As séries feitas ficam no exercício antigo; o novo recebe as que faltam. */
-export function trocar(s: Sessao, para: string): Sessao {
+/** As séries feitas ficam no exercício antigo; o novo recebe as que faltam. `sempre`: a ficha também mudou. */
+export function trocar(s: Sessao, para: string, sempre = false): Sessao {
   const onde = posicao(s)
   if (!onde || s.itens.some((i) => i.exercicio === para)) return s
   const { item, indice, numero, total } = onde
@@ -280,6 +278,7 @@ export function trocar(s: Sessao, para: string): Sessao {
     series: total - numero + 1,
     ...alvoDaTroca(item, para),
     ...(porLado && { porLado }),
+    noLugarDe: sempre ? para : (item.noLugarDe ?? item.exercicio),
     feitas: [],
   }
   const comecou = item.feitas.length > 0

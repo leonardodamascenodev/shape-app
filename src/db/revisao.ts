@@ -2,7 +2,7 @@ import { revisarFicha } from '../features/treino/plano'
 import { banco } from './banco'
 
 /**
- * Acerta as fichas salvas por uma versão anterior, uma vez só. As fichas e a marca mudam na mesma
+ * Acerta as fichas salvas por uma versão anterior, uma vez só, menos as que a pessoa editou. As fichas e a marca mudam na mesma
  * transação: se algo falhar, tudo fica como estava. Não faz parte da troca de versão do banco
  * porque ali uma falha impediria o app de abrir.
  */

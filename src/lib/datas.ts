@@ -48,6 +48,9 @@ export function dataPorExtenso(data: DataLocal): string {
     .replace('-feira', '')
 }
 
+/** "06/01" */
+export const dataCurta = (data: DataLocal): string => `${data.slice(8)}/${data.slice(5, 7)}`
+
 /** 150 → "2:30", 3903 → "1:05:03" */
 export function cronometro(segundos: number): string {
   const total = Math.max(0, Math.floor(segundos))

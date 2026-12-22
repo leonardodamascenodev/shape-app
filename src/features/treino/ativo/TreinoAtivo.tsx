@@ -5,6 +5,7 @@ import { Aviso } from '../../../components/controles'
 import { Painel } from '../../../components/Painel'
 import { banco } from '../../../db/banco'
 import { marcarExplicado, marcarVisto } from '../../../db/acoes'
+import { trocarNoTreino } from '../../../db/ficha'
 import { mudarSessao } from '../../../db/sessao'
 import type { Config, Guiado, Perfil, TreinoFeito } from '../../../db/tipos'
 import { useAcao } from '../../../lib/acao'
@@ -12,18 +13,20 @@ import { cronometro } from '../../../lib/datas'
 import { useAgora } from '../../../lib/relogio'
 import { prepararSom } from '../../../lib/som'
 import { meta, serieDeAquecimento, validas, vezesAnteriores, type ItemSessao, type Regras } from '../cargas'
-import { cargaInicial } from '../degraus'
+import { regrasDe } from '../degraus'
 import { info } from '../exercicios'
-import { GUIA } from '../guia'
+import { GUIA, sugestaoDeTroca } from '../guia'
 import { PREPARO } from '../preparo'
 import * as S from '../sessao'
 import { estadoTeste, revalidar } from '../teste'
+import { avisoDeLimitacao } from '../textos'
 import { ComoFazer, type Passo as PassoDoGuia } from './ComoFazer'
 import { PainelFizDiferente } from './FizDiferente'
 import { FormSerie } from './FormSerie'
+import { destinosDaTroca } from '../edicao'
 import { Opcoes } from './Opcoes'
 import { PassoDescanso } from './PassoDescanso'
-import { PassoSerie } from './PassoSerie'
+import { PassoSerie, type PropsPassoSerie } from './PassoSerie'
 import { PainelRegulagem } from './Regulagem'
 import { Resumo } from './Resumo'
 
@@ -70,11 +73,13 @@ type PropsPasso = {
   aoAnotar: (exercicio: string) => void
   aoCorrigir: (em: string) => void
   aoTrocar: () => void
+  /** A troca para um exercício que a limitação não permite. */
+  limitado?: PropsPassoSerie['limitado']
 }
 
 /** Vence sozinho: quando o descanso acaba, a tela passa para a próxima série. Só a pergunta do teste a segura. */
 function Passo(props: PropsPasso) {
-  const { sessao, feitos, guias, config, regras, conferir, ocupado, coberto, mudar, aoEstrear, aoComecar, aoVerComo, aoAnotar, aoCorrigir, aoTrocar } = props
+  const { sessao, feitos, guias, config, regras, conferir, ocupado, coberto, mudar, aoEstrear, aoComecar, aoVerComo, aoAnotar, aoCorrigir, aoTrocar, limitado } = props
   const agora = useAgora()
   const onde = S.posicao(sessao)!
   const anteriores = (id: string) => vezesAnteriores(feitos, id)
@@ -118,6 +123,7 @@ function Passo(props: PropsPasso) {
       aoVerComo={aoVerComo}
       aoCorrigir={aoCorrigir}
       aoTrocar={aoTrocar}
+      limitado={limitado}
       aoCancelarAquecimento={() => mudar(S.cancelarAquecimento)}
       aoConcluir={(valores, teste) => {
         aoComecar(exercicio)
@@ -142,14 +148,15 @@ export function TreinoAtivo({ perfil, sessao, comBipe }: { perfil: Perfil; sessa
   const passo = useAcao()
   const confirmacao = useAcao()
   const dados = useLiveQuery(async () => {
-    const [feitos, guias, peso, config] = await Promise.all([
+    const [feitos, guias, peso, config, ficha] = await Promise.all([
       banco.treinosFeitos.toArray(),
       banco.guias.toArray(),
       banco.pesos.orderBy('data').last(),
       banco.config.get('eu'),
+      banco.plano.get(sessao.treinoId),
     ])
-    return { feitos, guias, peso, config }
-  })
+    return { feitos, guias, peso, config, ficha }
+  }, [sessao.treinoId])
   const estrear = useCallback((exercicio: string) => {
     if (estreados.current.has(exercicio)) return
     estreados.current.add(exercicio)
@@ -158,13 +165,10 @@ export function TreinoAtivo({ perfil, sessao, comBipe }: { perfil: Perfil; sessa
   const onde = S.posicao(sessao)
   if (!dados) return null
 
-  const { feitos, guias, config } = dados
+  const { feitos, guias, config, ficha } = dados
   const guiado = (id: string) => guias.find((g) => g.exercicio === id)
   const pesoKg = dados.peso?.kg ?? perfil.metas.pesoBase
-  const regras = (id: string): Regras => {
-    const degrau = guiado(id)?.degrau
-    return { degrau, pesoCorpo: pesoKg, rir: sessao.ficha.rir, inicial: cargaInicial(id, { ...perfil, pesoKg }, degrau) }
-  }
+  const regras = (id: string): Regras => regrasDe(id, { ...perfil, pesoKg }, sessao.ficha.rir, guiado(id)?.degrau)
   const conferir = (item: ItemSessao) => revalidar(item, vezesAnteriores(feitos, item.exercicio), regras(item.exercicio))
   const verComo = () => {
     if (!onde) return
@@ -180,6 +184,20 @@ export function TreinoAtivo({ perfil, sessao, comBipe }: { perfil: Perfil; sessa
   }
   const mudar = (f: (s: S.Sessao) => S.Sessao) => void passo.executar(() => mudarSessao(f))
   const anteriores = onde ? vezesAnteriores(feitos, onde.item.exercicio) : []
+  const aviso = onde && !onde.item.feitas.length ? avisoDeLimitacao(onde.item.exercicio, perfil.limitacoes) : ''
+  const sugerido = aviso
+    ? sugestaoDeTroca(onde!.item.exercicio, [...sessao.itens, ...(ficha?.itens ?? [])].map((i) => i.exercicio), perfil.limitacoes, perfil.preferencia)
+    : undefined
+  const limitado = aviso
+    ? {
+        aviso,
+        troca: sugerido ? {
+          ...destinosDaTroca(sessao, ficha, sugerido)!,
+          nome: info(sugerido).nome,
+          aoTrocar: (sempre: boolean) => void passo.executar(() => trocarNoTreino(onde!.item.exercicio, sugerido, sempre)),
+        } : undefined,
+      }
+    : undefined
   // Série aberta na versão antiga, sem histórico: a estimativa do teste não entra como se fosse a carga da pessoa.
   const testando = !!onde && estadoTeste(onde.item, anteriores, regras(onde.item.exercicio))?.fase === 'testar'
 
@@ -227,6 +245,7 @@ export function TreinoAtivo({ perfil, sessao, comBipe }: { perfil: Perfil; sessa
           aoAnotar={setAnotando}
           aoCorrigir={setCorrigindo}
           aoTrocar={() => setOpcoes('trocar')}
+          limitado={limitado}
         />
       ) : <Resumo sessao={sessao} feitos={feitos} aoCorrigir={setCorrigindo} />}
       {passo.erro && (
@@ -286,6 +305,7 @@ export function TreinoAtivo({ perfil, sessao, comBipe }: { perfil: Perfil; sessa
           perfil={perfil}
           comBipe={comBipe}
           comecaEm={opcoes}
+          ficha={ficha}
           anteriores={anteriores}
           regras={regras}
           conferir={conferir}

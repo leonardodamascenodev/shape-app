@@ -7,7 +7,7 @@ import { banco } from './banco'
 import { revisarFichas } from './revisao'
 import { SINAIS, type Config, type Perfil } from './tipos'
 
-const FORMATO = 5
+const FORMATO = 6
 
 type Linha = Record<string, unknown>
 export type Backup = {
@@ -74,6 +74,7 @@ const ITEM = {
   reps: texto,
   descanso: numero,
   porLado: um(true, undefined),
+  testar: um(true, undefined),
 }
 // O histórico pode citar exercício que saiu do catálogo; o que ainda vai ser treinado, não.
 const conhecido = um(...Object.keys(EXERCICIOS))
@@ -95,6 +96,7 @@ const itemSessao = {
     }),
   ),
   refazer: ou(forma({ kg: numero, desde: instante }), undefined),
+  noLugarDe: ou(texto, undefined),
   extras: ou(Number.isInteger, undefined),
   pulado: um(true, undefined),
 }
@@ -105,6 +107,7 @@ const treino = forma({
   nome: texto,
   rir: texto,
   minutos: numero,
+  editada: um(true, undefined),
   itens: lista(
     forma(ITEM),
     1,
@@ -215,8 +218,9 @@ export function lerBackup(conteudo: string): Backup {
   // O formato 1 não tinha treino em andamento. O 2 não tinha preferência nem técnica, que são opcionais.
   // Antes do 4 não havia regulagens: a tabela fica de fora, e a importação mantém as do aparelho.
   // Antes do 5 não havia degrau nem teste de carga. Os degraus do aparelho também ficam.
+  // Antes do 6 não havia ficha editada: as do arquivo entram sem marca.
   const dados = formato === 1 && objeto(b.dados) ? { ...b.dados, emAndamento: [] } : b.dados
-  if (!um(1, 2, 3, 4, FORMATO)(formato) || !instante(b.exportadoEm) || !objeto(dados)) throw danificado
+  if (!um(1, 2, 3, 4, 5, FORMATO)(formato) || !instante(b.exportadoEm) || !objeto(dados)) throw danificado
   for (const [nome, { chave, linha }] of Object.entries(TABELAS)) {
     if (nome === 'guias' && (formato as number) < 4) continue
     const linhas = dados[nome]

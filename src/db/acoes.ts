@@ -1,5 +1,6 @@
 import { diasParaLancar } from '../features/treino/fila'
-import { gerarPlano, type Preferencia, type TreinoId } from '../features/treino/plano'
+import { semMarcas } from '../features/treino/edicao'
+import { gerarPlano, type Preferencia, type Treino, type TreinoId } from '../features/treino/plano'
 import { dataLocal, idadeEm, somarDias, type DataLocal } from '../lib/datas'
 import { calcularMetas, podeDefinir, type Metas } from '../lib/metas'
 import { banco } from './banco'
@@ -42,23 +43,32 @@ async function ultimoPeso(perfil: Perfil): Promise<number> {
 const mudou = (a: DadosPerfil, b: DadosPerfil, campos: (keyof DadosPerfil)[]) =>
   campos.some((c) => JSON.stringify(a[c]) !== JSON.stringify(b[c]))
 
-export async function salvarPerfil(dados: DadosPerfil): Promise<void> {
-  await banco.transaction('rw', banco.perfil, banco.plano, banco.pesos, async () => {
+/** Refaz as fichas, menos as que a pessoa editou. Devolve as que ficaram como estavam. */
+async function refazerFichas(perfil: DadosPerfil): Promise<Treino[]> {
+  const ficam = (await banco.plano.toArray()).filter((t) => t.editada).sort((a, b) => a.ordem - b.ordem)
+  await banco.plano.bulkPut(gerarPlano(perfil).filter((t) => !ficam.some((f) => f.id === t.id)))
+  return ficam
+}
+
+/** Devolve as fichas editadas que não seguiram o perfil novo. */
+export async function salvarPerfil(dados: DadosPerfil): Promise<Treino[]> {
+  return banco.transaction('rw', banco.perfil, banco.plano, banco.pesos, async () => {
     const atual = await perfilAtual()
     const metas = mudou(atual, dados, ['sexo', 'nascimento', 'alturaCm', 'objetivo', 'dias'])
       ? metasDe(dados, await ultimoPeso(atual))
       : atual.metas
     await banco.perfil.put({ ...dados, id: 'eu', metas, criadoEm: atual.criadoEm })
-    if (mudou(atual, dados, ['experiencia', 'minutos', 'limitacoes', 'preferencia'])) await banco.plano.bulkPut(gerarPlano(dados))
+    if (mudou(atual, dados, ['experiencia', 'minutos', 'limitacoes', 'preferencia'])) return refazerFichas(dados)
+    return []
   })
 }
 
-/** Refaz as fichas. Treinos feitos e o treino em andamento têm cópia própria e não mudam. */
+/** Refaz as fichas não editadas. Treinos feitos e o treino em andamento têm cópia própria e não mudam. */
 export async function escolherPreferencia(preferencia: Preferencia): Promise<void> {
   await banco.transaction('rw', banco.perfil, banco.plano, async () => {
     const perfil = { ...(await perfilAtual()), preferencia }
     await banco.perfil.put(perfil)
-    await banco.plano.bulkPut(gerarPlano(perfil))
+    await refazerFichas(perfil)
   })
 }
 
@@ -89,7 +99,7 @@ async function gravarTreino(treinoId: TreinoId, data: DataLocal, feitoEm: string
       }
       const ficha = await banco.plano.get(treinoId)
       if (!ficha) throw new ErroRegistro('Não encontrei essa ficha no seu plano.')
-      await banco.treinosFeitos.add({ data, feitoEm, treinoId, ficha })
+      await banco.treinosFeitos.add({ data, feitoEm, treinoId, ficha: semMarcas(ficha) })
     }),
   )
 }

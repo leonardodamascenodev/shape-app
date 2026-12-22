@@ -82,8 +82,10 @@ export function subida(id: string, kg: number, { degrau, pesoCorpo }: Regras): {
 /** Em máquina, 10% do corpo fica leve demais neles e gasta testes à toa. */
 const ISOLADORES_DE_PERNA = ['cadeira-extensora', 'mesa-flexora', 'cadeira-flexora', 'cadeira-abdutora', 'panturrilha-em-pe', 'panturrilha-sentado']
 
+type Pessoa = { pesoKg: number; sexo: Sexo; experiencia: Experiencia }
+
 /** Estimativa leve para começar o teste. Percentuais nossos, de propósito baixos: não há tabela confiável para máquinas. */
-export function cargaInicial(id: string, pessoa: { pesoKg: number; sexo: Sexo; experiencia: Experiencia }, degrau?: number): number {
+export function cargaInicial(id: string, pessoa: Pessoa, degrau?: number): number {
   const { composto, vezes = tipo(id) === 'halter' ? 2 : 1 } = info(id)
   const minima = cargaMinima(id, degrau)
   if (aceitaZero(id)) return 0
@@ -95,3 +97,11 @@ export function cargaInicial(id: string, pessoa: { pesoKg: number; sexo: Sexo; e
   for (let k = acima(id, kg, degrau); k <= alvo; k = acima(id, k, degrau)) kg = k
   return kg
 }
+
+/** O que vale para esta pessoa, neste aparelho, com esta ficha. */
+export const regrasDe = (id: string, pessoa: Pessoa, rir: string, degrau?: number): Regras => ({
+  degrau,
+  pesoCorpo: pessoa.pesoKg,
+  rir,
+  inicial: cargaInicial(id, pessoa, degrau),
+})

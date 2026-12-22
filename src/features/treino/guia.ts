@@ -872,3 +872,27 @@ export function alternativas(id: string, naFicha: string[], limitacoes: Limitaca
     )
     .sort((a, b) => solto(a) + natureza(a) - solto(b) - natureza(b))
 }
+
+/** A troca para um exercício que a limitação não permite: mesmo músculo antes, e as indicadas no catálogo na frente. */
+export function sugestaoDeTroca(id: string, naFicha: string[], limitacoes: Limitacao[], preferencia?: Preferencia): string | undefined {
+  const { trocas = [], maquinas = [] } = info(id)
+  const indicadas = [...trocas, ...maquinas].filter((t) => !naFicha.includes(t) && !proibido(t, limitacoes))
+  const solto = (t: string) => (preferencia === 'maquinas' && livre(t) ? 2 : 0)
+  const peso = (t: string) => solto(t) + (indicadas.includes(t) ? 0 : 1)
+  const mesmo = alternativas(id, naFicha, limitacoes, preferencia).sort((a, b) => peso(a) - peso(b))
+  return mesmo[0] ?? indicadas.sort((a, b) => solto(a) - solto(b))[0]
+}
+
+/** O catálogo que cabe na ficha, separado por músculo. Os músculos que a ficha já treina vêm antes. */
+export function catalogo(naFicha: string[], limitacoes: Limitacao[], preferencia?: Preferencia): { musculo: Musculo; ids: string[] }[] {
+  const solto = (id: string) => (preferencia === 'maquinas' && livre(id) ? 1 : 0)
+  const grupos = new Map<Musculo, string[]>()
+  for (const id of Object.keys(EXERCICIOS)) {
+    if (naFicha.includes(id) || proibido(id, limitacoes) || !GUIA[id]) continue
+    grupos.set(GUIA[id].primario, [...(grupos.get(GUIA[id].primario) ?? []), id])
+  }
+  const daFicha = new Set(naFicha.map((id) => GUIA[id]?.primario))
+  return [...grupos]
+    .map(([musculo, ids]) => ({ musculo, ids: ids.sort((a, b) => solto(a) - solto(b)) }))
+    .sort((a, b) => Number(daFicha.has(b.musculo)) - Number(daFicha.has(a.musculo)))
+}

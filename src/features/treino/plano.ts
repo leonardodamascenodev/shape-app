@@ -14,6 +14,8 @@ export type ItemFicha = {
   /** Segundos. */
   descanso: number
   porLado?: true
+  /** "Refazer teste no próximo treino". Some quando a primeira série do teste é feita. */
+  testar?: true
 }
 
 export type Treino = {
@@ -24,6 +26,8 @@ export type Treino = {
   rir: string
   minutos: number
   itens: ItemFicha[]
+  /** A pessoa mexeu nela: só um pedido direto volta a mudar esta ficha. */
+  editada?: true
 }
 
 type Linha = [exercicio: string, series: number, reps: string, descanso: number]
@@ -154,6 +158,8 @@ function caberNoTempo(linhas: Linha[], minutos: Minutos): Linha[] {
 
 const minutosDe = (linhas: Linha[]): number => Math.round(segundos(linhas) / 300) * 5
 
+export const minutosDaFicha = (itens: ItemFicha[]): number => minutosDe(itens.map((i) => [i.exercicio, i.series, i.reps, i.descanso]))
+
 export const rirDe = (experiencia: Experiencia): string => (experiencia === 'iniciante' ? '3' : '1–2')
 
 type Escolhas = { experiencia: Experiencia; minutos: Minutos; limitacoes: Limitacao[]; preferencia?: Preferencia }
@@ -185,9 +191,10 @@ export function gerarPlano(e: Escolhas): Treino[] {
 
 /**
  * Acerta uma ficha salva antes de a elevação lateral mudar. Mexe só nela: o que a pessoa trocou
- * e o resto da ficha ficam como estão. Sem nada a acertar, devolve a mesma ficha.
+ * e o resto da ficha ficam como estão. Sem nada a acertar, ou editada no app, devolve a mesma ficha.
  */
 export function revisarFicha(ficha: Treino, limitacoes: Limitacao[]): Treino {
+  if (ficha.editada) return ficha
   const polia = ficha.itens.find((i) => i.exercicio === NA_POLIA)
   if (!polia) return ficha
   const halteres = limitacoes.includes('ombro') ? ficha.itens.find((i) => i.exercicio === COM_HALTERES) : undefined
@@ -195,5 +202,5 @@ export function revisarFicha(ficha: Treino, limitacoes: Limitacao[]): Treino {
   const itens = ficha.itens
     .filter((i) => i !== halteres)
     .map((i) => (i === polia ? { ...i, series: Math.max(i.series, halteres?.series ?? 0), porLado: true as const } : i))
-  return { ...ficha, itens, minutos: minutosDe(itens.map((i) => [i.exercicio, i.series, i.reps, i.descanso])) }
+  return { ...ficha, itens, minutos: minutosDaFicha(itens) }
 }

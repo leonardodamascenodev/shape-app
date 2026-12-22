@@ -128,7 +128,7 @@ export function serieDeAquecimento(item: ItemSessao, anteriores: ItemSessao[], r
 }
 
 /** Epley. Acima de 12 repetições a estimativa perde a validade. */
-const umRm = ({ kg, n }: Serie): number => (n > 12 ? 0 : (kg ?? 0) * (n === 1 ? 1 : 1 + n / 30))
+export const umRm = ({ kg, n }: Serie): number => (n > 12 ? 0 : (kg ?? 0) * (n === 1 ? 1 : 1 + n / 30))
 
 export function recorde(id: string, serie: Serie, anteriores: Serie[]): Recorde | null {
   if (serie.aquecimento || !anteriores.length) return null

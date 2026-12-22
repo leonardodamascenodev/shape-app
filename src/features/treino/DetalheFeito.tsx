@@ -1,3 +1,4 @@
+import { ChevronRight } from 'lucide-react'
 import { Tela } from '../../components/Tela'
 import type { TreinoFeito } from '../../db/tipos'
 import { dataPorExtenso, hora } from '../../lib/datas'
@@ -31,7 +32,12 @@ export function DetalheFeito({ data, feitos }: { data: string; feitos: TreinoFei
           <div className="mt-6 divide-y divide-linha rounded-[20px] bg-superficie px-5">
             {sessao.itens.map((item) => (
               <section key={item.exercicio} className="py-4">
-                <h2 className="text-[19px] leading-snug font-bold">{item.nome}</h2>
+                <h2 className="text-[19px] leading-snug font-bold">
+                  <a href={`#/treino/exercicio/${item.exercicio}/feito/${data}`} className="-my-2 flex min-h-12 items-center justify-between gap-2 active:opacity-60">
+                    {item.nome}
+                    <ChevronRight aria-hidden size={20} className="shrink-0 text-texto-2" />
+                  </a>
+                </h2>
                 <ul className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1.5 text-[17px] tabular-nums">
                   {item.feitas.map((f) => (
                     <li key={f.em} className={f.aquecimento && 'text-texto-2'}>
@@ -48,7 +54,7 @@ export function DetalheFeito({ data, feitos }: { data: string; feitos: TreinoFei
         <>
           <p className="mt-5 text-[17px] leading-snug">Marcado como feito, sem registrar as séries. Esta era a ficha:</p>
           <div className="mt-3 rounded-[20px] bg-superficie px-5">
-            <Ficha treino={treino.ficha} />
+            <Ficha treino={treino.ficha} origem={`feito/${data}`} />
           </div>
         </>
       )}

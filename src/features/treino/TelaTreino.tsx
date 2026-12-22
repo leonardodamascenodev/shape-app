@@ -5,16 +5,18 @@ import { Aviso, BotaoSecundario, BotaoTexto } from '../../components/controles'
 import { Tela } from '../../components/Tela'
 import { apagarTreino } from '../../db/acoes'
 import { banco } from '../../db/banco'
-import type { TreinoFeito } from '../../db/tipos'
+import type { Perfil, TreinoFeito } from '../../db/tipos'
 import { useAcao } from '../../lib/acao'
 import { dataPorExtenso, hora } from '../../lib/datas'
 import { DetalheFeito } from './DetalheFeito'
+import { EditarFicha } from './EditarFicha'
 import { Ficha, OrientacaoCarga } from './Ficha'
+import { TelaExercicio } from './TelaExercicio'
 import { proximoTreino } from './fila'
 import { OutroDia } from './OutroDia'
 import type { Treino } from './plano'
 
-function Fila({ plano, feitos }: { plano: Treino[]; feitos: TreinoFeito[] }) {
+function Fila({ perfil, plano, feitos }: { perfil: Perfil; plano: Treino[]; feitos: TreinoFeito[] }) {
   const proximo = proximoTreino(plano, feitos)
   return (
     <div className="mt-3 overflow-hidden rounded-[20px] bg-superficie">
@@ -22,7 +24,10 @@ function Fila({ plano, feitos }: { plano: Treino[]; feitos: TreinoFeito[] }) {
         // A chave muda com o próximo: a ficha da vez abre sozinha.
         <details key={`${t.id}-${t.id === proximo.id}`} open={t.id === proximo.id} className="group border-linha not-last:border-b">
           <summary className="flex min-h-16 cursor-pointer list-none items-center gap-3 px-5 py-3 [&::-webkit-details-marker]:hidden">
-            <span className="flex-1 text-[19px] leading-snug font-semibold">{t.nome}</span>
+            <span className="flex-1 text-[19px] leading-snug font-semibold">
+              {t.nome}
+              {t.editada && <span className="block text-[15px] font-normal text-texto-2">Editada por você</span>}
+            </span>
             {t.id === proximo.id ? (
               <span className="text-[16px] font-semibold text-acento-texto">Próximo</span>
             ) : (
@@ -32,7 +37,13 @@ function Fila({ plano, feitos }: { plano: Treino[]; feitos: TreinoFeito[] }) {
           </summary>
           <div className="px-5 pb-3">
             <OrientacaoCarga treino={t} primeiraVolta={feitos.length < plano.length} />
-            <Ficha treino={t} />
+            <Ficha treino={t} perfil={perfil} />
+            <a
+              href={`#/treino/ficha/${t.id}`}
+              className="mt-1 mb-2 flex min-h-12 items-center justify-center rounded-xl bg-controle text-[17px] font-semibold transition-transform active:scale-[0.98]"
+            >
+              Editar ficha
+            </a>
           </div>
         </details>
       ))}
@@ -83,7 +94,7 @@ function Feito({ treino }: { treino: TreinoFeito }) {
   )
 }
 
-export function TelaTreino({ sub }: { sub: string | null }) {
+export function TelaTreino({ perfil, sub }: { perfil: Perfil; sub: string | null }) {
   const dados = useLiveQuery(async () => {
     const [plano, feitos] = await Promise.all([banco.plano.toArray(), banco.treinosFeitos.orderBy('data').reverse().toArray()])
     return { plano: plano.sort((a, b) => a.ordem - b.ordem), feitos }
@@ -91,6 +102,14 @@ export function TelaTreino({ sub }: { sub: string | null }) {
 
   if (sub?.startsWith('feito/')) {
     return dados ? <DetalheFeito data={sub.slice('feito/'.length)} feitos={dados.feitos} /> : null
+  }
+  if (sub?.startsWith('exercicio/')) {
+    const [, id = '', ...origem] = sub.split('/')
+    return dados ? <TelaExercicio key={id} id={id} origem={origem.join('/')} perfil={perfil} feitos={dados.feitos} /> : null
+  }
+  if (sub?.startsWith('ficha/')) {
+    const id = sub.slice('ficha/'.length)
+    return dados ? <EditarFicha key={id} id={id} perfil={perfil} plano={dados.plano} feitos={dados.feitos} /> : null
   }
   if (sub === 'outro-dia') {
     return (
@@ -104,7 +123,7 @@ export function TelaTreino({ sub }: { sub: string | null }) {
       {dados && (
         <>
           <h2 className="mt-6 text-[22px] font-bold tracking-tight">Sua fila</h2>
-          <Fila {...dados} />
+          <Fila perfil={perfil} {...dados} />
           <h2 className="mt-9 text-[22px] font-bold tracking-tight">Treinos feitos</h2>
           <a
             href="#/treino/outro-dia"

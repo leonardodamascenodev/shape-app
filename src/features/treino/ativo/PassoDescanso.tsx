@@ -184,7 +184,7 @@ export function PassoDescanso({ sessao, onde, anteriores, regras, conferir, ocup
           </button>
         </div>
       ) : (
-        <Arrastar rotulo="Ajustar ou desfazer" aoConcluir={() => setAjusteAte(Date.now())} />
+        <Arrastar rotulo="Pular ou ajustar" aoConcluir={() => setAjusteAte(Date.now())} />
       )}
     </div>
   )

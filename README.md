@@ -4,7 +4,7 @@ App de treino, dieta e progresso para iPhone. É um PWA: um site que se instala 
 
 **Abrir:** https://leonardodamascenodev.github.io/shape-app/
 
-> Etapa 3 de 7, em andamento: o app conduz o treino série por série, com cargas, descanso, recordes e sugestão da próxima carga. Dá para treinar só em máquinas, e cada exercício tem um guia em 4 passos: ajuste, posição, movimento e onde sentir. A edição do plano e o volume por músculo vêm a seguir. Dieta, gráficos e Coach entram nas próximas etapas.
+> Etapa 3 de 7, em andamento: o app conduz o treino série por série, com cargas, descanso, recordes e sugestão da próxima carga. Dá para treinar só em máquinas, e cada exercício tem um guia em 4 passos: ajuste, posição, movimento e onde sentir. Dá para editar as fichas e ver a evolução de cada exercício. O volume por músculo vem a seguir. Dieta e Coach entram nas próximas etapas.
 
 ## Instalar no iPhone
 
@@ -19,7 +19,22 @@ Quando houver versão nova, o app mostra um aviso. Ele só troca de versão quan
 
 Em Ajustes → **Equipamento**, "Prefiro máquinas" troca barra e halteres por máquina ou polia, com as mesmas séries e repetições. As limitações continuam valendo, e o histórico não muda. No Smith, a carga é a soma das anilhas, sem a barra.
 
+## Editar a ficha
+
+Em Treino, abra a ficha e toque em **Editar ficha** para trocar, adicionar, remover, reordenar e mudar séries, faixa e descanso.
+
+- Editar não muda histórico, recordes, cargas nem regulagens. Com treino em andamento, vale a partir do próximo.
+- Se a faixa nova deixar a carga pesada ou leve demais, o app avisa e oferece **Refazer teste no próximo treino**.
+- Uma ficha editada não segue mudanças no perfil. **Voltar à ficha original** monta de novo a do app e diz o que você perde.
+- Um exercício que não combina com uma limitação aparece marcado, com uma troca sugerida. Ele não sai sozinho.
+
+## Evolução
+
+Toque num exercício, na ficha ou num treino feito. A partir de 3 treinos na mesma faixa aparece o gráfico de carga e de repetições, além de recordes, últimas sessões, regulagem e degrau. Aquecimento e testes de carga ficam fora; o teste que acertou a carga conta como série.
+
 ## Durante o treino
+
+- **Trocar exercício:** em **⋯**, escolha se vale **Só hoje** ou **Sempre**.
 
 - **Como fazer:** são 4 passos: ajustar o aparelho, segurar e se posicionar, mover e onde sentir. Abre sozinho na primeira vez de cada exercício; depois, toque na foto.
 - **Minha regulagem:** anote como você deixa cada aparelho ("banco no 4"). Aparece sozinho na próxima vez.
@@ -28,7 +43,7 @@ Em Ajustes → **Equipamento**, "Prefiro máquinas" troca barra e halteres por m
 - **Degrau:** em **⋯ → Regulagem e degrau da carga**, anote de quanto em quanto o aparelho sobe.
 - **Deu pra fazer assim?** Pergunta opcional, uma vez por exercício, depois da última série. Com um "Não deu", o app mostra o que acertar e só sugere mais carga quando a técnica sair.
 - **Registrar:** arraste **Concluí a série** até o fim. A meta é gravada e o descanso começa. Saiu diferente? Toque em **Fiz diferente**, no descanso, na série seguinte ou no resumo.
-- **Mexer no descanso:** arraste **Ajustar ou desfazer** para ver −15 s, +15 s, Pular e Desfazer série. Tudo que muda o treino pede arraste, para o bolso não apertar nada.
+- **Mexer no descanso:** arraste **Pular ou ajustar** para ver −15 s, +15 s, Pular e Desfazer série. Tudo que muda o treino pede arraste, para o bolso não apertar nada.
 - **Aviso:** com o app aberto, a tela pisca em laranja e toca um bipe baixo, por cima da música. O modo silencioso cala o bipe, e dá para desligar em **⋯**.
 - **Tela bloqueada:** o iPhone congela o app, então não há aviso. Ao voltar, o tempo está certo.
 - **Tela acesa:** precisa do iOS 18.4 ou mais novo.
@@ -43,7 +58,7 @@ Seis cards curtos sobre carga, repetições sobrando, respiração, regras da ac
 Os dados existem só no aparelho. Se você apagar o app, eles somem junto.
 
 - **Guardar:** em Hoje, toque na engrenagem → **Backup** → **Salvar backup** → **Salvar em Arquivos**. O Shape lembra você a cada 30 dias.
-- **Restaurar:** na mesma tela, ou em **Já tenho um backup** ao abrir o app pela primeira vez. O arquivo substitui tudo o que estiver no aparelho. Um backup antigo, de antes das regulagens, mantém as que você já anotou.
+- **Restaurar:** na mesma tela, ou em **Já tenho um backup** ao abrir o app pela primeira vez. O arquivo substitui tudo o que estiver no aparelho. Um backup antigo, de antes das regulagens, mantém as que você já anotou. As fichas editadas também são substituídas, e a tela avisa antes.
 
 O arquivo não tem senha e contém dados de saúde. Guarde num lugar só seu.
 

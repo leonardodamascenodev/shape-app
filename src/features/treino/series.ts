@@ -26,6 +26,8 @@ export type ItemSessao = ItemFicha & {
   /** Séries além das previstas; negativo quando parte delas foi para um substituto. */
   extras?: number
   pulado?: true
+  /** O exercício da ficha que ocupa este lugar, quando houve troca durante o treino. */
+  noLugarDe?: string
   /** "Refazer teste de carga": a carga em que ele começa e desde quando vale. */
   refazer?: { kg: number; desde: string }
 }

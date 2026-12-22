@@ -1,8 +1,10 @@
 import { daMesmaFaixa, faixa, meta, sugerir, topoPara, validas, type ItemSessao, type Meta, type Recorde, type Regras, type Serie } from './cargas'
 import { subida } from './degraus'
-import { info } from './exercicios'
-import { cargaDeTrabalho } from './series'
-import { estadoTeste, type Origem } from './teste'
+import { info, type Limitacao } from './exercicios'
+import { avisoDeFaixa } from './edicao'
+import type { ItemFicha } from './plano'
+import { cargaDeTrabalho, deTrabalho } from './series'
+import { estadoTeste, inicioDoNovoTeste, type Origem } from './teste'
 
 export const quilos = (kg: number) => `${kg.toLocaleString('pt-BR', { maximumFractionDigits: 2, useGrouping: 'always' })} kg`
 
@@ -106,4 +108,38 @@ export function motivoDaCarga(item: ItemSessao, anteriores: ItemSessao[], regras
   const antes = igual && igual.kg === kg ? `Última vez, nesta série: ${textoSerie(ultima, igual)}. ` : ''
   if (validas(ultima).some((s) => s.tecnica === 'nao')) return `${antes}Repita e acerte a posição.`
   return `${antes}${alvo.n > (igual?.n ?? alvo.n) ? (segundos ? 'Agora, 5 segundos a mais.' : 'Agora, mais uma.') : `Meta: ${max} ${unidades} em todas as séries.`}`
+}
+
+const ONDE_LIMITA: Record<Limitacao, string> = { ombro: 'no ombro', joelho: 'no joelho', lombar: 'na lombar', punho: 'no punho ou cotovelo' }
+
+/** Vazio quando o exercício é permitido. */
+export function avisoDeLimitacao(id: string, limitacoes: Limitacao[]): string {
+  const quais = info(id).evitar?.filter((l) => limitacoes.includes(l)) ?? []
+  return quais.length ? `Não combina com sua limitação ${quais.map((l) => ONDE_LIMITA[l]).join(' e ')}.` : ''
+}
+
+/** O que o próximo treino vai pedir com esta ficha. */
+export function proximaMeta(ficha: ItemFicha, anteriores: ItemSessao[], regras: Regras): string {
+  const item: ItemSessao = { ...ficha, feitas: [] }
+  const teste = estadoTeste(item, anteriores, regras)
+  const alvo = meta(item, anteriores, regras)
+  if (teste?.fase === 'testar') return `teste de carga, a partir de ${textoCarga(item.exercicio, teste.kg)}`
+  if (ficha.testar && !teste && alvo.kg !== null) {
+    return `teste de carga, a partir de ${textoCarga(item.exercicio, inicioDoNovoTeste(item.exercicio, alvo.kg, regras.degrau))}`
+  }
+  return textoSerie(item, alvo)
+}
+
+/** Vazio quando a carga de sempre serve na faixa nova. */
+export function textoDaFaixa(novo: ItemFicha, anteriores: ItemSessao[]): string {
+  const aviso = avisoDeFaixa(novo, anteriores)
+  const ultima = daMesmaFaixa(novo, anteriores)[0]
+  if (!aviso || !ultima) return ''
+  const kg = cargaDeTrabalho(ultima)
+  const feitas = deTrabalho(ultima).filter((s) => (s.kg ?? 0) === kg).map((s) => s.n)
+  const { min, max } = faixa(novo.reps)
+  const carga = textoCarga(novo.exercicio, kg)
+  return aviso === 'pesada'
+    ? `Pode ficar pesado: com ${carga}, você fez até ${Math.max(...feitas)}. A nova faixa começa em ${min}.`
+    : `Pode ficar leve: com ${carga}, você fez ${Math.min(...feitas)} ou mais. A nova faixa vai só até ${max}.`
 }

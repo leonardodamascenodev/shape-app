@@ -1,8 +1,11 @@
+import { useLiveQuery } from 'dexie-react-hooks'
 import { useId, useState, type ChangeEvent } from 'react'
 import { Aviso, BotaoPrincipal, BotaoTexto } from '../../components/controles'
 import { ErroBackup, lerBackup, restaurarBackup, type Backup } from '../../db/backup'
+import { banco } from '../../db/banco'
 import type { Perfil } from '../../db/tipos'
 import { useAcao } from '../../lib/acao'
+import { SalvarBackup } from './SalvarBackup'
 
 const quantos = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`
 
@@ -17,6 +20,8 @@ export function ImportarBackup({ rotulo, substitui, aoTerminar }: Props) {
   const id = useId()
   const [backup, setBackup] = useState<Backup | null>(null)
   const { executar, erro, ocupado } = useAcao()
+
+  const editadas = useLiveQuery(async () => (await banco.plano.toArray()).filter((t) => t.editada).sort((a, b) => a.ordem - b.ordem))
 
   function escolher(e: ChangeEvent<HTMLInputElement>) {
     const arquivo = e.target.files?.[0]
@@ -45,6 +50,14 @@ export function ImportarBackup({ rotulo, substitui, aoTerminar }: Props) {
           {quantos(treinosFeitos!.length, 'treino', 'treinos')} e {quantos(pesos!.length, 'pesagem', 'pesagens')}.
           {substitui && ' Ele substitui tudo o que está neste aparelho, e não dá para desfazer.'}
         </p>
+        {substitui && !!editadas?.length && (
+          <div className="mt-4 mb-1 rounded-2xl ring-1 ring-linha p-4">
+            <p className="mb-3 text-[17px] leading-snug font-semibold">
+              Você editou {editadas.map((t) => t.nome).join('; ')}. Essas edições também serão substituídas. Salve antes o que está no aparelho.
+            </p>
+            <SalvarBackup rotulo="Salvar o backup atual" secundario />
+          </div>
+        )}
         {erro && (
           <div className="mt-3">
             <Aviso>{erro}</Aviso>

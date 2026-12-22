@@ -9,7 +9,9 @@ import { pessoa } from '../../../db/teste'
 import * as som from '../../../lib/som'
 import { abrirApp, escrever, prepararApp, tocar } from '../../../testes'
 import { EXERCICIOS } from '../exercicios'
-import { aquecer, concluir, encerrar, fazerAgora, registrar } from '../sessao'
+import { aquecer, concluir, encerrar, fazerAgora, pularDescanso, registrar } from '../sessao'
+import { trocarNaFicha } from '../edicao'
+import { mudarFicha } from '../../../db/ficha'
 
 prepararApp()
 beforeEach(async () => {
@@ -208,8 +210,8 @@ test('mexer no descanso só depois do arraste', async () => {
   await serie()
   abrirApp()
   await screen.findByRole('timer')
-  expect(screen.queryByRole('button', { name: /15 segundos|Pular/ })).toBeNull()
-  await tocar('Ajustar ou desfazer')
+  expect(screen.queryByRole('button', { name: /15 segundos|^Pular$/ })).toBeNull()
+  await tocar('Pular ou ajustar')
   await tocar('Mais 15 segundos')
   await waitFor(() => expect(screen.getByRole('timer').textContent).toBe('2:45'))
   await tocar('Menos 15 segundos')
@@ -225,7 +227,7 @@ test('desfazer no descanso só aparece depois do arraste, e volta à série', as
   abrirApp()
   await screen.findByRole('timer')
   expect(screen.queryByRole('button', { name: 'Desfazer série' })).toBeNull()
-  await tocar('Ajustar ou desfazer')
+  await tocar('Pular ou ajustar')
   await tocar('Desfazer série')
   await screen.findByText('Série 1 de 4')
 })
@@ -332,8 +334,57 @@ test('trocar exercício', async () => {
   abrirApp()
   await opcao('Trocar exercício')
   await tocar(/^Supino máquina/)
-  await titulo('Supino máquina')
+  await tocar(/^Só hoje/)
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  await titulo('Supino máquina')
+  expect((await banco.plano.get('upper'))!.editada).toBeUndefined()
+})
+
+test('trocar "Sempre" mostra o que muda, com séries já feitas, e muda a ficha no mesmo lugar', async () => {
+  await iniciarTreino('upper')
+  await serie()
+  await mudarSessao(pularDescanso)
+  abrirApp()
+  await opcao('Trocar exercício')
+  await tocar(/^Crucifixo máquina/)
+  await screen.findByRole('button', { name: /Só hoje.*3 × 12–15, descanso de 1 min/ })
+  await tocar(/^Sempre.*4 × 12–15, descanso de 1 min/)
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  await titulo('Crucifixo máquina')
+  expect((await banco.plano.get('upper'))!.itens[0]).toMatchObject({ exercicio: 'crucifixo-maquina', series: 4 })
+})
+
+test('"Sempre" some quando o novo já está na ficha', async () => {
+  await iniciarTreino('upper')
+  await mudarFicha('upper', (t) => trocarNaFicha(t, 'remada-curvada', 'supino-maquina'))
+  abrirApp()
+  await opcao('Trocar exercício')
+  await tocar(/^Supino máquina/)
+  await screen.findByRole('button', { name: /^Só hoje/ })
+  expect(screen.queryByRole('button', { name: /^Sempre/ })).toBeNull()
+})
+
+test.each([['Só hoje', undefined], ['Sempre', true]] as const)('exercício que a limitação não permite: avisa antes da 1ª série e troca em um toque, %s', async (botao, editada) => {
+  await iniciarTreino('upper')
+  await banco.perfil.update('eu', { limitacoes: ['ombro'] })
+  abrirApp()
+  const aviso = within(await screen.findByRole('region', { name: 'Limitação' }))
+  aviso.getByText('Não combina com sua limitação no ombro.')
+  expect((await sessao()).itens[0]!.exercicio).toBe('supino-reto')
+  await userEvent.click(aviso.getByRole('button', { name: botao }))
+  await titulo('Supino máquina')
+  expect(screen.queryByRole('region', { name: 'Limitação' })).toBeNull()
+  expect((await banco.plano.get('upper'))!.editada).toBe(editada)
+})
+
+test('com série feita, o aviso de limitação não aparece', async () => {
+  await iniciarTreino('upper')
+  await serie()
+  await mudarSessao(pularDescanso)
+  await banco.perfil.update('eu', { limitacoes: ['ombro'] })
+  abrirApp()
+  await titulo('Supino reto com barra')
+  expect(screen.queryByRole('region', { name: 'Limitação' })).toBeNull()
 })
 
 test('fazer outro agora', async () => {

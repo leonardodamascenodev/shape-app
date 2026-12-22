@@ -154,7 +154,7 @@ export function CartaoTreino({ perfil, hoje, plano, feitos, sessao, aoMudar }: P
         Iniciar treino
       </BotaoPrincipal>
       {falha}
-      <Ficha treino={proximo} />
+      <Ficha treino={proximo} perfil={perfil} origem="hoje" />
       <BotaoTexto className="mt-2 -mb-2 w-full" disabled={ocupado} onClick={() => mudar(() => marcarFeito(proximo.id))}>
         Marcar como feito
       </BotaoTexto>

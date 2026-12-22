@@ -18,12 +18,15 @@ import { Arrastar } from '../../../components/Arrastar'
 import { Aviso, BotaoTexto } from '../../../components/controles'
 import { Painel } from '../../../components/Painel'
 import { mudarBipe } from '../../../db/acoes'
+import { trocarNoTreino } from '../../../db/ficha'
 import { descartarSessao, mudarSessao } from '../../../db/sessao'
 import type { Perfil } from '../../../db/tipos'
 import { useAcao } from '../../../lib/acao'
 import { meta, usaCarga, type ItemSessao, type Regras, type Serie } from '../cargas'
 import { info } from '../exercicios'
+import { destinosDaTroca } from '../edicao'
 import { alternativas } from '../guia'
+import type { Treino } from '../plano'
 import * as S from '../sessao'
 import { estadoTeste, inicioDoNovoTeste } from '../teste'
 import { textoSerie } from '../textos'
@@ -66,6 +69,8 @@ type Props = {
   perfil: Perfil
   comBipe: boolean
   comecaEm?: 'menu' | 'trocar'
+  /** A ficha salva, que pode ter mudado depois de o treino começar. */
+  ficha: Treino | undefined
   anteriores: ItemSessao[]
   regras: (exercicio: string) => Regras
   conferir: (item: ItemSessao) => ItemSessao
@@ -74,8 +79,10 @@ type Props = {
   aoFechar: () => void
 }
 
-export function Opcoes({ sessao, perfil, comBipe, comecaEm = 'menu', anteriores, regras, conferir, aoVerComo, aoAnotar, aoFechar }: Props) {
+export function Opcoes({ sessao, perfil, comBipe, comecaEm = 'menu', ficha, anteriores, regras, conferir, aoVerComo, aoAnotar, aoFechar }: Props) {
   const [tela, setTela] = useState<Tela>(comecaEm)
+  /** O substituto escolhido, à espera de "Só hoje" ou "Sempre". */
+  const [para, setPara] = useState<string | null>(null)
   const [serie, setSerie] = useState<Serie | null>(null)
   const { executar, erro, ocupado } = useAcao()
   const onde = S.posicao(sessao)
@@ -111,6 +118,30 @@ export function Opcoes({ sessao, perfil, comBipe, comecaEm = 'menu', anteriores,
             </BotaoTexto>
           </FormSerie>
         )}
+      </Painel>
+    )
+  }
+
+  const destinos = para && destinosDaTroca(sessao, ficha, para)
+  if (para && onde && destinos) {
+    const trocar = async (sempre: boolean) => {
+      if (await executar(() => trocarNoTreino(onde.item.exercicio, para, sempre))) aoFechar()
+    }
+    return (
+      <Painel key={para} titulo={info(para).nome} aoFechar={() => setPara(null)}>
+        <p className="mb-3 text-[17px] leading-snug text-texto-2">No lugar de {onde.item.nome}.</p>
+        <Lista>
+          <Linha detalhe={destinos.hoje} aoTocar={() => void trocar(false)}>
+            Só hoje
+          </Linha>
+          {destinos.sempre && (
+            <Linha detalhe={`Na ficha: ${destinos.sempre}`} aoTocar={() => void trocar(true)}>
+              Sempre
+            </Linha>
+          )}
+        </Lista>
+        {!destinos.sempre && <p className="mt-3 text-[16px] leading-snug text-texto-2">Para trocar sempre, edite a ficha na aba Treino.</p>}
+        {falha}
       </Painel>
     )
   }
@@ -222,14 +253,14 @@ export function Opcoes({ sessao, perfil, comBipe, comecaEm = 'menu', anteriores,
       }
       return (
         <>
-          <p className="mb-3 text-[17px] text-texto-2">Mesmo músculo, só neste treino.</p>
+          <p className="mb-3 text-[17px] text-texto-2">Mesmo músculo. Depois você escolhe se vale só hoje ou sempre.</p>
           <div className="space-y-2">
             {opcoes.map((id) => (
               <button
                 key={id}
                 type="button"
                 disabled={ocupado}
-                onClick={() => void mudar((s) => S.trocar(s, id))}
+                onClick={() => setPara(id)}
                 className="flex w-full items-center gap-4 rounded-[20px] bg-superficie p-2 text-left ring-1 ring-linha transition-transform active:scale-[0.98]"
               >
                 <Boneco exercicio={id} className="h-20 w-28 shrink-0 rounded-[14px]" />

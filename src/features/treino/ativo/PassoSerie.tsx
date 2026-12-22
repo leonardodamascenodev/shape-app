@@ -51,7 +51,7 @@ function useSemAlerta(fim: string | undefined): boolean {
   return livre
 }
 
-type Props = {
+export type PropsPassoSerie = {
   sessao: Sessao
   onde: Onde
   anteriores: ItemSessao[]
@@ -69,14 +69,16 @@ type Props = {
   aoConcluir: (meta: Meta, teste: boolean) => void
   aoCorrigir: (em: string) => void
   aoTrocar: () => void
+  /** O exercício não combina com uma limitação: aparece antes da 1ª série, e a pessoa decide. */
+  limitado?: { aviso: string; troca?: { nome: string; hoje: string; sempre: string | null; aoTrocar: (sempre: boolean) => void } }
   aoCancelarAquecimento: () => void
 }
 
 const tamanho = (texto: string) => (texto.length > 14 ? 'text-[36px]' : texto.length > 10 ? 'text-[52px]' : 'text-[64px]')
 const nota = 'mt-1 text-[17px] leading-snug text-texto-2'
 
-export function PassoSerie(props: Props) {
-  const { sessao, onde, anteriores, regras, ocupado, novo, explicar, aoEstrear, regulagem, aoVerComo, aoConcluir, aoCorrigir, aoTrocar, aoCancelarAquecimento } = props
+export function PassoSerie(props: PropsPassoSerie) {
+  const { sessao, onde, anteriores, regras, ocupado, novo, explicar, aoEstrear, regulagem, aoVerComo, aoConcluir, aoCorrigir, aoTrocar, limitado, aoCancelarAquecimento } = props
   const semAlerta = useSemAlerta(sessao.descanso?.fim)
   useEffect(() => {
     if (semAlerta) aoEstrear?.()
@@ -158,13 +160,35 @@ export function PassoSerie(props: Props) {
             {porque && !aquecendo && <p className="-mt-1 mb-1 text-[17px] leading-snug">{motivoDaCarga(item, anteriores, regras)}</p>}
           </>
         )}
+        {limitado && (
+          <section aria-label="Limitação" data-pergunta className="mt-3 rounded-[20px] bg-superficie px-4 py-3">
+            <p className="text-[17px] leading-snug font-semibold text-erro">{limitado.aviso}</p>
+            {limitado.troca && (
+              <>
+                <p className="mt-1 text-[17px] leading-snug">
+                  Trocar por <span className="font-semibold">{limitado.troca.nome}</span>, {limitado.troca.hoje}?
+                </p>
+                <div className="mt-2 flex gap-2">
+                  <BotaoSecundario className="flex-1" disabled={ocupado} onClick={() => limitado.troca!.aoTrocar(false)}>
+                    Só hoje
+                  </BotaoSecundario>
+                  {limitado.troca.sempre && (
+                    <BotaoSecundario className="flex-1" disabled={ocupado} onClick={() => limitado.troca!.aoTrocar(true)}>
+                      Sempre
+                    </BotaoSecundario>
+                  )}
+                </div>
+              </>
+            )}
+          </section>
+        )}
         {trocar && (
           <BotaoSecundario className="mt-1 mb-2" onClick={aoTrocar}>
             Ainda pesado? Trocar exercício
           </BotaoSecundario>
         )}
         {/* O motivo aberto toma o lugar da dica: os dois não cabem. */}
-        {bloco && !porque && <BlocoDaSerie bloco={bloco} />}
+        {bloco && !porque && !limitado && <BlocoDaSerie bloco={bloco} />}
         {aquecendo && (
           <button type="button" onClick={aoCancelarAquecimento} className="min-h-12 self-start text-[17px] font-medium text-acento-texto">
             Ir direto para a série
