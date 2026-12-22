@@ -1,0 +1,68 @@
+import { X } from 'lucide-react'
+import * as m from 'motion/react-m'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+
+/** Quanto o teclado do iPhone cobre da tela: ele não empurra o que está fixo embaixo. */
+function useTeclado(): number {
+  const [altura, setAltura] = useState(0)
+  useEffect(() => {
+    const vv = window.visualViewport
+    if (!vv) return
+    const medir = () => setAltura(Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)))
+    vv.addEventListener('resize', medir)
+    vv.addEventListener('scroll', medir)
+    return () => {
+      vv.removeEventListener('resize', medir)
+      vv.removeEventListener('scroll', medir)
+    }
+  }, [])
+  return altura
+}
+
+/** Folha que sobe do rodapé. */
+export function Painel({ titulo, aoFechar, children }: { titulo: string; aoFechar: () => void; children: ReactNode }) {
+  const id = useId()
+  const folha = useRef<HTMLDivElement>(null)
+  const teclado = useTeclado()
+
+  useEffect(() => {
+    const antes = document.activeElement as HTMLElement | null
+    folha.current?.focus({ preventScroll: true })
+    return () => antes?.focus?.({ preventScroll: true })
+  }, [])
+
+  return (
+    <div
+      className="fixed inset-0 z-40 flex items-end justify-center bg-black/60"
+      style={{ paddingBottom: teclado }}
+      onKeyDown={(e) => e.key === 'Escape' && aoFechar()}
+    >
+      <m.div
+        ref={folha}
+        role="dialog"
+        aria-modal
+        aria-labelledby={id}
+        tabIndex={-1}
+        initial={{ y: 80, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        transition={{ duration: 0.18, ease: 'easeOut' }}
+        className="flex max-h-[calc(100%-env(safe-area-inset-top)-12px)] w-full max-w-xl flex-col rounded-t-[28px] bg-fundo-painel outline-none"
+      >
+        <div className="flex items-center justify-between gap-3 pt-3 pr-3 pl-5">
+          <h2 id={id} className="text-[24px] leading-tight font-bold tracking-tight">
+            {titulo}
+          </h2>
+          <button
+            type="button"
+            aria-label="Fechar"
+            onClick={aoFechar}
+            className="grid size-12 shrink-0 place-items-center rounded-full bg-controle text-texto-2"
+          >
+            <X aria-hidden size={24} strokeWidth={2.5} />
+          </button>
+        </div>
+        <div className="overflow-y-auto overscroll-contain px-5 pt-3 pb-[calc(env(safe-area-inset-bottom)+20px)]">{children}</div>
+      </m.div>
+    </div>
+  )
+}

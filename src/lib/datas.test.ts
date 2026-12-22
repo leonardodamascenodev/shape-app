@@ -1,6 +1,6 @@
 import { act, cleanup, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { dataLocal, dataValida, diaDaSemana, duracao, idadeEm, somarDias, useHoje } from './datas'
+import { cronometro, dataLocal, dataValida, diaDaSemana, duracao, idadeEm, somarDias, useHoje } from './datas'
 
 beforeEach(() => vi.useFakeTimers())
 afterEach(() => {
@@ -59,4 +59,8 @@ test.each([[45, '45 s'], [60, '1 min'], [150, '2min30'], [125, '2min05']])('%i s
 
 test('os testes rodam no fuso do Brasil, onde o erro de usar UTC aparece', () => {
   expect(new Date(2026, 0, 5).getTimezoneOffset()).toBe(180)
+})
+
+test('cronometro', () => {
+  expect(['0:00', '0:09', '2:30', '1:05:03']).toEqual([0, 9, 150, 3903].map(cronometro))
 })

@@ -48,6 +48,15 @@ export function dataPorExtenso(data: DataLocal): string {
     .replace('-feira', '')
 }
 
+/** 150 → "2:30", 3903 → "1:05:03" */
+export function cronometro(segundos: number): string {
+  const total = Math.max(0, Math.floor(segundos))
+  const h = Math.floor(total / 3600)
+  const min = Math.floor((total % 3600) / 60)
+  const fim = `${h ? doisDigitos(min) : min}:${doisDigitos(total % 60)}`
+  return h ? `${h}:${fim}` : fim
+}
+
 /** 150 → "2min30" */
 export function duracao(segundos: number): string {
   const min = Math.floor(segundos / 60)
