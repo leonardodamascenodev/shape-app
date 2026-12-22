@@ -29,7 +29,7 @@ const POLIA = 'polia no 1, pino no 3'
 export const PREPARO: Record<string, Preparo> = {
   // Peito e ombro
   'supino-reto': {
-    ajuste: [{ texto: 'Travas de segurança na altura do peito', em: [385, 325] }, { texto: 'Suporte ao alcance dos braços', em: [245, 75] }, barra([445, 65])],
+    ajuste: [{ texto: 'Travas logo abaixo da altura do peito', em: [385, 325] }, { texto: 'Suporte ao alcance dos braços', em: [245, 75] }, barra([445, 65])],
     pegada: { tipo: 'pronada', palmas: 'Palmas para os pés', largura: 'Um pouco mais aberta que os ombros' },
     posicao: [{ texto: 'Costas e quadril colados no banco', em: [265, 195] }, { texto: 'Pés firmes no chão', em: [215, 382] }],
     regulagem: 'suporte no 8, travas no 4',
@@ -243,7 +243,7 @@ export const PREPARO: Record<string, Preparo> = {
   },
   'mesa-flexora': {
     ajuste: [{ texto: 'Joelho na linha do eixo da máquina', em: [325, 245] }, { texto: 'Rolo logo acima do calcanhar', em: [240, 290] }, pino()],
-    posicao: [{ texto: 'Joelhos logo depois da borda do banco', em: [348, 228] }, { texto: 'Quadril colado no banco', em: [405, 130] }],
+    posicao: [{ texto: 'Joelhos logo depois da borda do banco', em: [348, 228] }, { texto: 'Quadril colado no banco', em: [332, 165] }],
     regulagem: 'rolo no 3',
   },
   'cadeira-flexora': {

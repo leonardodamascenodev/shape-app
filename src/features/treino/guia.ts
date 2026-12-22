@@ -25,6 +25,8 @@ export type Guia = {
   secundarios: Musculo[]
   /** Foto da posição inicial. O padrão é a 0. */
   comeca?: 1
+  /** A outra foto mostra o que não se deve copiar, como a mão acima do ombro: fica só a seta. */
+  soInicio?: true
   /** Parte da foto que interessa: x, y, largura e altura. */
   recorte: [x: number, y: number, largura: number, altura: number]
   /** Trajeto da posição inicial até a final, na foto inicial. A volta é o mesmo caminho ao contrário. */
@@ -48,7 +50,7 @@ export const GUIA: Record<string, Guia> = {
     ida: { nome: 'Desça', frase: 'Leve a barra até o meio do peito.' },
     volta: { nome: 'Suba', frase: 'Empurre o banco para longe da barra.', forca: true },
     confere: [
-      { texto: 'Travas de segurança no lugar', dica: 'Ajuste as travas na altura do peito.', em: [440, 215] },
+      { texto: 'Travas de segurança no lugar', dica: 'Ajuste as travas logo abaixo da altura do peito.', em: [440, 215] },
       { texto: 'Pés firmes no chão', dica: 'Pressione o chão com os dois pés.', em: [215, 382] },
     ],
     dicas: ['Empurre a barra em direção ao teto.', 'Afunde as costas no banco.', 'Desça como se a barra fosse de vidro.'],
@@ -201,6 +203,7 @@ export const GUIA: Record<string, Guia> = {
   'elevacao-lateral-halteres': {
     primario: 'Ombros',
     secundarios: [],
+    soInicio: true,
     recorte: [130, 50, 350, 310],
     setas: [[[235, 215], [190, 110], [190, 170]], [[365, 215], [415, 110], [412, 170]]],
     ida: { nome: 'Suba', frase: 'Afaste os halteres até a altura do ombro.', forca: true },
@@ -219,9 +222,10 @@ export const GUIA: Record<string, Guia> = {
     primario: 'Ombros',
     secundarios: [],
     comeca: 1,
+    soInicio: true,
     recorte: [170, 30, 360, 380],
-    setas: [[[350, 240], [222, 95], [225, 215]]],
-    ida: { nome: 'Suba', frase: 'Leve a mão para a parede do lado.', forca: true },
+    setas: [[[350, 240], [205, 126], [218, 222]]],
+    ida: { nome: 'Suba', frase: 'Suba a mão até a altura do ombro.', forca: true },
     volta: { nome: 'Desça', frase: 'Deixe o cabo trazer a mão devagar.' },
     confere: [
       { texto: 'Polia embaixo, do outro lado', dica: 'Pegue o cabo do lado oposto ao braço.', em: [492, 355] },

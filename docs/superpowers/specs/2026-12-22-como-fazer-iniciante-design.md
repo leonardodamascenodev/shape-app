@@ -35,7 +35,7 @@ O título do painel é o nome do exercício. Quatro passos, sempre a um toque:
 
 ### Minha regulagem
 - Um texto de até 80 letras por exercício, salvo no aparelho e no backup.
-- Aparece no Ajuste e na tela da série. Vazia, é oferecida como "Anotar regulagem" depois da primeira série, no descanso e na série seguinte. Nunca bloqueia.
+- Aparece no Ajuste e na tela da série, como etiqueta sobre a foto, para não empurrar o botão de concluir. Vazia, é oferecida como "Anotar regulagem" depois da primeira série, no descanso e na série seguinte. Nunca bloqueia.
 - Só em exercício que tem o que regular.
 
 ## Limitação no ombro

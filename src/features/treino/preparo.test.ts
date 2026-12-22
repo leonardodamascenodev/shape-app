@@ -32,3 +32,20 @@ test('a regra do eixo só aparece onde a máquina gira com a articulação', () 
   const comEixo = ids.filter((id) => JSON.stringify(PREPARO[id]).includes('eixo')).sort()
   expect(comEixo).toEqual(['cadeira-extensora', 'cadeira-flexora', 'mesa-flexora', 'rosca-scott-maquina'])
 })
+
+test('no supino, as travas ficam abaixo do peito: na altura dele, a barra bateria antes', () => {
+  for (const id of ['supino-reto', 'supino-smith']) {
+    expect(PREPARO[id]!.ajuste[0]!.texto).toBe('Travas logo abaixo da altura do peito')
+    expect(GUIA[id]!.confere[0].dica).toBe('Ajuste as travas logo abaixo da altura do peito.')
+  }
+})
+
+test('a seta da elevação na polia termina na altura do ombro', () => {
+  const guia = GUIA['elevacao-lateral-polia']!
+  expect(guia.setas[0]![1][1]).toBeGreaterThanOrEqual(121) // altura do ombro na foto
+  expect(guia.ida.frase).toMatch(/altura do ombro/)
+})
+
+test('na mesa flexora, "quadril" aponta para o quadril', () => {
+  expect(PREPARO['mesa-flexora']!.posicao[1]).toEqual({ texto: 'Quadril colado no banco', em: [332, 165] })
+})

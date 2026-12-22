@@ -30,6 +30,21 @@ export function LinhaRegulagem({ texto, aoTocar, className = '' }: { texto?: str
   )
 }
 
+/** A mesma informação no canto da foto da série. Texto longo termina em reticências; o toque mostra tudo. */
+export function EtiquetaRegulagem({ texto, aoTocar }: { texto?: string; aoTocar: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-label={texto ? `Minha regulagem: ${texto}` : 'Anotar regulagem'}
+      onClick={aoTocar}
+      className="absolute bottom-3 left-3 flex min-h-12 max-w-[calc(100%-162px)] items-center gap-2 rounded-2xl bg-black/75 px-3 py-1 text-left text-[16px] leading-tight font-semibold text-white active:opacity-60"
+    >
+      {texto ? <SlidersHorizontal aria-hidden size={18} className="shrink-0" /> : <PenLine aria-hidden size={18} className="shrink-0" />}
+      <span className="line-clamp-2">{texto ?? 'Anotar regulagem'}</span>
+    </button>
+  )
+}
+
 /** Um texto livre por exercício, para deixar o aparelho igual na próxima vez. */
 export function PainelRegulagem({ exercicio, nome, texto = '', aoFechar }: { exercicio: string; nome: string; texto?: string; aoFechar: () => void }) {
   const id = useId()

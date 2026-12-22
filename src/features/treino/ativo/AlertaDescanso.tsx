@@ -7,7 +7,7 @@ export const DURACAO_MS = 6000
 /** Mais atrasado que isso, a tela estava apagada: quem conta é o "acabou há". */
 const ATRASO_MAXIMO_MS = 1500
 
-/** Tela laranja e bipe quando o descanso acaba, em qualquer aba. Os toques passam por ele. */
+/** Tela laranja e bipe quando o descanso acaba, em qualquer aba. Os toques passam por ele, a não ser que haja um painel aberto por baixo. */
 export function AlertaDescanso({ sessao, comBipe }: { sessao: Sessao; comBipe: boolean }) {
   const agora = useAgora()
   const antes = useRef(agora)
@@ -24,17 +24,22 @@ export function AlertaDescanso({ sessao, comBipe }: { sessao: Sessao; comBipe: b
   }, [agora, fim, comBipe])
 
   const visivel = desde !== null && desde === fim && agora - desde < DURACAO_MS
+  const sobrePainel = visivel && !!document.querySelector('[role=dialog]')
   useEffect(() => {
-    if (!visivel) return
+    if (!visivel || sobrePainel) return
     const dispensar = () => setDesde(null)
     window.addEventListener('pointerdown', dispensar)
     return () => window.removeEventListener('pointerdown', dispensar)
-  }, [visivel])
+  }, [visivel, sobrePainel])
 
   const onde = posicao(sessao)
   if (!visivel || !onde) return null
   return (
-    <div role="alert" className="piscar pointer-events-none fixed inset-0 z-50 grid place-items-center bg-acento px-6 text-center text-white">
+    <div
+      role="alert"
+      onClick={() => setDesde(null)}
+      className={`piscar ${sobrePainel ? '' : 'pointer-events-none'} fixed inset-0 z-50 grid place-items-center bg-acento px-6 text-center text-white`}
+    >
       <div>
         <p className="text-[88px] leading-none font-black tracking-tighter">Bora!</p>
         <p className="mt-4 text-[34px] leading-tight font-bold">{onde.item.nome}</p>

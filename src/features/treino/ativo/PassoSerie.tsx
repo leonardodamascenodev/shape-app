@@ -9,7 +9,7 @@ import { motivoDaCarga, textoCarga } from '../textos'
 import { DURACAO_MS } from './AlertaDescanso'
 import { Boneco } from './Boneco'
 import { BlocoDaSerie } from './Conferencia'
-import { LinhaRegulagem } from './Regulagem'
+import { EtiquetaRegulagem } from './Regulagem'
 
 type Onde = NonNullable<ReturnType<typeof posicao>>
 
@@ -27,12 +27,30 @@ function useSemAlerta(fim: string | undefined): boolean {
   const [livre, setLivre] = useState(() => !fim || Date.now() - Date.parse(fim) >= DURACAO_MS)
   useEffect(() => {
     if (livre || !fim) return
+    let tocando = false
+    let venceu = false
     const liberar = () => setLivre(true)
-    const timer = setTimeout(liberar, Math.max(0, Date.parse(fim) + DURACAO_MS - Date.now()))
+    const vencer = () => {
+      venceu = true
+      if (!tocando) liberar()
+    }
+    const descer = () => void (tocando = true)
+    // Quem está arrastando "Concluí a série" não é interrompido: espera soltar.
+    const subir = () => {
+      tocando = false
+      if (venceu) liberar()
+    }
+    const timer = setTimeout(vencer, Math.max(0, Date.parse(fim) + DURACAO_MS - Date.now()))
     window.addEventListener('click', liberar)
+    window.addEventListener('pointerdown', descer)
+    window.addEventListener('pointerup', subir)
+    window.addEventListener('pointercancel', subir)
     return () => {
       clearTimeout(timer)
       window.removeEventListener('click', liberar)
+      window.removeEventListener('pointerdown', descer)
+      window.removeEventListener('pointerup', subir)
+      window.removeEventListener('pointercancel', subir)
     }
   }, [livre, fim])
   return livre
@@ -70,17 +88,21 @@ export function PassoSerie({ sessao, onde, anteriores, ocupado, novo, aoEstrear,
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <button
-        type="button"
-        aria-label={`Como fazer: ${item.nome}`}
-        onClick={aoVerComo}
-        className="relative flex max-h-[250px] min-h-[110px] flex-[1_1_250px] overflow-hidden rounded-[24px]"
-      >
-        <Boneco exercicio={item.exercicio} className="flex-1" />
-        <span aria-hidden className={`absolute right-3 bottom-3 rounded-full px-4 py-2 text-[16px] font-semibold text-white ${novo ? 'bg-[#c23a00] ring-2 ring-white' : 'bg-black/75'}`}>
-          Como fazer
-        </span>
-      </button>
+      <div className="relative flex max-h-[250px] min-h-[88px] flex-[1_1_250px]">
+        <button
+          type="button"
+          aria-label={`Como fazer: ${item.nome}`}
+          onClick={aoVerComo}
+          className="relative flex flex-1 overflow-hidden rounded-[24px]"
+        >
+          <Boneco exercicio={item.exercicio} className="flex-1" />
+          <span aria-hidden className={`absolute right-3 bottom-3 rounded-full px-4 py-2 text-[16px] font-semibold text-white ${novo ? 'bg-[#c23a00] ring-2 ring-white' : 'bg-black/75'}`}>
+            Como fazer
+          </span>
+        </button>
+        {/* Sobre a foto: não empurra o botão de concluir, seja qual for o tamanho do texto. */}
+        {regulagem && (regulagem.texto || numero > 1) && <EtiquetaRegulagem texto={regulagem.texto} aoTocar={regulagem.aoAnotar} />}
+      </div>
       <div className="my-auto flex shrink-0 flex-col py-3">
         {sessao.descanso && <DescansoAcabou fim={sessao.descanso.fim} />}
         <h1 className="text-[30px] leading-[1.1] font-bold tracking-tight">{item.nome}</h1>
@@ -101,7 +123,6 @@ export function PassoSerie({ sessao, onde, anteriores, ocupado, novo, aoEstrear,
           <p className="mt-1 text-[17px] leading-snug text-texto-2">Pare quando ainda sobrarem {sessao.ficha.rir} repetições.</p>
         )}
         {bloco && <BlocoDaSerie bloco={bloco} />}
-        {regulagem && (regulagem.texto || numero > 1) && <LinhaRegulagem texto={regulagem.texto} aoTocar={regulagem.aoAnotar} className="mt-2" />}
         {aquecendo && (
           <button type="button" onClick={aoCancelarAquecimento} className="min-h-12 self-start text-[17px] font-medium text-acento-texto">
             Ir direto para a série

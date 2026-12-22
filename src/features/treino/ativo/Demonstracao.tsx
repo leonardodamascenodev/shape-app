@@ -45,8 +45,8 @@ export function Demonstracao({ exercicio, passo, marcas, className = '' }: Props
   const inicial = guia.comeca ?? 0
   const outra = inicial ? 0 : 1
   const fase = passo === 1 ? guia.ida : passo === 2 ? guia.volta : undefined
-  const parada = !guia.setas.length
-  const [de, para] = passo === 2 ? [outra, inicial] : [inicial, parada ? inicial : outra]
+  const parada = !guia.setas.length || !!guia.soInicio
+  const [de, para] = passo === 2 && !parada ? [outra, inicial] : [inicial, parada ? inicial : outra]
   const setas = passo === 0 ? [] : passo === 1 ? guia.setas : guia.setas.map(inverter)
   const imagem = (i: number) => ({ href: foto(exercicio, i), width: largura, height: altura })
 

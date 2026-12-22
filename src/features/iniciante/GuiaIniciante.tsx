@@ -5,7 +5,7 @@ import { verGuiaIniciante } from '../../db/acoes'
 import type { Perfil } from '../../db/tipos'
 import { rirDe } from '../treino/plano'
 
-const quadro = 'grid h-[164px] place-items-center rounded-[24px] bg-superficie px-4'
+const quadro = 'grid h-[156px] place-items-center rounded-[24px] bg-superficie px-4'
 
 /** Uma série de 12: as feitas cheias, as que sobram vazias. */
 function EscalaDeReps({ sobram }: { sobram: number }) {

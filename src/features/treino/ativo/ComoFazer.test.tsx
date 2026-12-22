@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within, render } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { concluirOnboarding, escolherPreferencia, marcarVisto, salvarRegulagem } from '../../../db/acoes'
@@ -6,6 +6,9 @@ import { banco } from '../../../db/banco'
 import { iniciarTreino, mudarSessao, salvarSessao } from '../../../db/sessao'
 import { pessoa } from '../../../db/teste'
 import { abrirApp, escrever, prepararApp, tocar } from '../../../testes'
+import { GUIA } from '../guia'
+import { Boneco } from './Boneco'
+import { Demonstracao } from './Demonstracao'
 import { concluir, encerrar, fazerAgora, registrar } from '../sessao'
 
 prepararApp()
@@ -216,4 +219,54 @@ test('peso livre sem ajuste não oferece regulagem', async () => {
   abrirApp()
   await screen.findByRole('timer')
   expect(screen.queryByRole('button', { name: 'Anotar regulagem' })).toBeNull()
+})
+
+// ---- Achados da revisão ----
+
+test('com o dedo na tela, o guia espera: não abre no meio do arraste', async () => {
+  await maquinas()
+  await marcarVisto('supino-maquina')
+  for (let i = 0; i < 4; i++) {
+    passar(200)
+    await serie()
+  }
+  passar(150 + 5.7)
+  abrirApp()
+  await screen.findByRole('heading', { name: 'Remada máquina' })
+  fireEvent.pointerDown(document.body)
+  await esperar(700)
+  expect(screen.queryByRole('dialog')).toBeNull()
+  fireEvent.pointerUp(document.body)
+  await painel('Remada máquina')
+})
+
+test('o toque que dispensa o "Bora!" não acerta o guia aberto por baixo', async () => {
+  await maquinas()
+  await marcarVisto('supino-maquina')
+  await serie()
+  abrirApp()
+  await screen.findByRole('timer')
+  await tocar('Opções')
+  await tocar('Como fazer')
+  await painel('Supino máquina')
+  passar(150.2)
+  const alerta = (await screen.findByText('Bora!', {}, { timeout: 2000 })).closest('[role=alert]')!
+  expect(alerta.className).not.toMatch(/pointer-events-none/)
+  await userEvent.click(alerta)
+  await waitFor(() => expect(screen.queryByText('Bora!')).toBeNull())
+  expect(ativo(await painel('Supino máquina'), 'Movimento')).toBe('true')
+})
+
+test('a elevação lateral não mostra a foto em que a mão passa do ombro', async () => {
+  for (const id of ['elevacao-lateral-polia', 'elevacao-lateral-halteres']) {
+    for (const passo of [1, 2] as const) {
+      const { container, unmount } = render(<Demonstracao exercicio={id} passo={passo} marcas={[]} />)
+      const fotos = [...container.querySelectorAll('image')].map((i) => i.getAttribute('href'))
+      expect(fotos).toEqual([expect.stringContaining(`${id}-${GUIA[id]!.comeca ?? 0}.webp`)])
+      unmount()
+    }
+    const { container, unmount } = render(<Boneco exercicio={id} />)
+    expect(container.querySelectorAll('img')).toHaveLength(1)
+    unmount()
+  }
 })

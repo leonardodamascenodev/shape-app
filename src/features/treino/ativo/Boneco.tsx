@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { GUIA } from '../guia'
 
 export const foto = (id: string, i: number) => `${import.meta.env.BASE_URL}exercicios/${id}-${i}.webp`
 
@@ -7,7 +8,8 @@ export function Boneco({ exercicio, className = '' }: { exercicio: string; class
   const [falhou, setFalhou] = useState(false)
   if (falhou) return null
   // A primeira foto da prancha é a pessoa ainda ajoelhada.
-  const posicoes = exercicio === 'prancha' ? ([1] as const) : ([0, 1] as const)
+  const guia = GUIA[exercicio]
+  const posicoes = exercicio === 'prancha' ? [1] : guia?.soInicio ? [guia.comeca ?? 0] : [0, 1]
   return (
     <div aria-hidden className={`boneco relative flex overflow-hidden bg-[#141416] ${className}`}>
       {posicoes.map((i) => (
