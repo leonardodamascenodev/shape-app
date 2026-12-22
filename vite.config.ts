@@ -5,6 +5,9 @@ import { defineConfig } from 'vitest/config'
 
 const base = '/shape-app/'
 
+// O CI roda em UTC, onde confundir data local com UTC passaria despercebido.
+if (process.env.VITEST) process.env.TZ = 'America/Sao_Paulo'
+
 export default defineConfig({
   base,
   plugins: [

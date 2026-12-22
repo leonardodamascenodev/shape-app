@@ -53,7 +53,7 @@ calcularMetas(e: { sexo; objetivo; idade; alturaCm; pesoKg; diasPorSemana }): Me
 podeDefinir(e: { idade; alturaCm; pesoKg }): boolean
 ```
 
-- [ ] **Step 1: Testes que falham**
+- [x] **Step 1: Testes que falham**
   - `dataLocal(new Date(2026, 0, 5, 22, 30))` → `'2026-01-05'`; `somarDias('2026-03-01', -1)` → `'2026-02-28'`; `idadeEm('2000-06-10', '2026-06-09')` → 25 e no dia 10 → 26.
   - `useHoje` muda à meia-noite (relógio falso) e em `visibilitychange`.
   - `lerNumero('72,5')` e `('72.5')` → 72.5; `''`, `'abc'`, `'7,2,5'` → `null`.
@@ -61,9 +61,9 @@ podeDefinir(e: { idade; alturaCm; pesoKg }): boolean
   - O mesmo com 3 dias e definir: gasto 2448, 2100 kcal. Mulher: TMB 1614.
   - `kcal` nunca fica abaixo da TMB; IMC muito alto nunca dá carbo negativo.
   - `podeDefinir` é falso aos 17 anos e com IMC 18,4.
-- [ ] **Step 2:** `npm test` → falha por módulos ausentes.
-- [ ] **Step 3:** Implementar. Fatores e percentuais da spec. Acima de IMC 30, proteína, gordura e água usam o peso equivalente ao IMC 30 (g/kg do peso total daria metas absurdas); a TMB usa o peso real.
-- [ ] **Step 4:** `npm test` → passa. Commit `feat: datas locais e cálculo das metas`.
+- [x] **Step 2:** `npm test` → falha por módulos ausentes.
+- [x] **Step 3:** Implementar. Fatores e percentuais da spec. Acima de IMC 30, proteína, gordura e água usam o peso equivalente ao IMC 30 (g/kg do peso total daria metas absurdas); a TMB usa o peso real.
+- [x] **Step 4:** `npm test` → passa. Commit `feat: datas locais e cálculo das metas`.
 
 ### Task 2: Plano e fila
 
@@ -99,13 +99,13 @@ Se nada servir, o exercício sai. Composto trocado por isolador passa a 12–15 
 
 Ordem: trocas → iniciante (4 séries viram 3, RIR 3; intermediário "1–2") → tempo. Duração em segundos: 300 + por exercício 60 + séries × (40 + descanso), com 80 de execução se for por perna. Acima do limite, sai o último isolador da ficha até caber ou só restarem compostos; 75 não tem limite. `minutos` arredonda para 5.
 
-- [ ] **Step 1: Testes que falham**
+- [x] **Step 1: Testes que falham**
   - Intermediário, 60 min, sem limitação: 5 fichas iguais às do prompt, na ordem, nenhuma acima de 60 min.
   - 45 min: Upper perde tríceps testa e rosca e mantém os 4 compostos.
   - As 16 combinações de limitações, com cada experiência e tempo: nenhuma ficha vazia, nenhum exercício repetido na ficha, nenhum exercício proibido.
   - Fila: sem histórico → `upper`; após `legs` → `upper`; histórico fora de ordem usa a data mais nova; lançar data antiga com um treino mais novo não muda o próximo; lançar a mais nova muda; `antesDe` ignora o que veio depois.
   - `diasParaLancar` devolve de ontem até 7 dias atrás e marca os ocupados.
-- [ ] **Step 2:** `npm test` → falha. **Step 3:** Implementar. **Step 4:** Testes passam. Commit `feat: plano adaptado e fila de treinos`.
+- [x] **Step 2:** `npm test` → falha. **Step 3:** Implementar. **Step 4:** Testes passam. Commit `feat: plano adaptado e fila de treinos`.
 
 ### Task 3: Banco e gravações
 
@@ -131,13 +131,13 @@ class ErroRegistro extends Error
 
 `treinosFeitos` tem a data como chave e grava com `add`: o próprio banco impede dois treinos no dia. `agua` guarda `{ data, goles: number[] }`, para desfazer mesmo depois de reabrir.
 
-- [ ] **Step 1: Testes que falham** (`fake-indexeddb`)
+- [x] **Step 1: Testes que falham** (`fake-indexeddb`)
   - `concluirOnboarding` grava perfil, plano, peso, cintura e config juntos; se uma tabela falhar, nenhuma muda; chamar duas vezes seguidas deixa um perfil só.
   - `marcarFeito` guarda data local, hora e cópia da ficha; duas chamadas simultâneas deixam um registro e a segunda rejeita com `ErroRegistro`.
   - `lancarTreino` aceita ontem e 7 dias atrás, com `feitoEm: null`; rejeita hoje, amanhã, 8 dias atrás e dia ocupado.
   - Mudar limitações refaz o plano e não altera fichas já feitas. Mudar só o nome não muda o plano nem as metas.
   - Dois `beberAgua(250)` simultâneos somam 500; `desfazerAgua` volta a 250.
-- [ ] **Step 2:** `npm test` → falha. **Step 3:** Implementar, com transação em toda ação que lê e grava. **Step 4:** Passa. Commit `feat: banco local e registros`.
+- [x] **Step 2:** `npm test` → falha. **Step 3:** Implementar, com transação em toda ação que lê e grava. **Step 4:** Passa. Commit `feat: banco local e registros`.
 
 ### Task 4: Backup
 
@@ -153,13 +153,13 @@ precisaLembrar(hoje: DataLocal, perfil: Perfil, config: Config): boolean
 class ErroBackup extends Error
 ```
 
-- [ ] **Step 1: Testes que falham**
+- [x] **Step 1: Testes que falham**
   - Ida e volta: exportar, apagar tudo, restaurar → tabelas idênticas; `ultimoBackup` passa a ser a data da exportação.
   - `lerBackup` recusa: JSON quebrado, outro app, tabela ausente, data impossível (`2026-02-30`), peso em texto, chave repetida, sem perfil ou plano. `formato: 2` → mensagem pedindo para atualizar o Shape.
   - Falha no meio de `restaurarBackup` → dados anteriores intactos.
   - `enviarBackup`: `AbortError` → `'cancelado'`; sem `canShare` ou com outro erro → baixa.
   - `precisaLembrar`: 29 dias não, 30 sim; sem backup conta de `criadoEm`; respeita `adiadoAte`.
-- [ ] **Step 2:** `npm test` → falha. **Step 3:** Implementar; validação à mão, campo a campo, sem biblioteca. **Step 4:** Passa. Commit `feat: exportar e importar backup`.
+- [x] **Step 2:** `npm test` → falha. **Step 3:** Implementar; validação à mão, campo a campo, sem biblioteca. **Step 4:** Passa. Commit `feat: exportar e importar backup`.
 
 ### Task 5: Rotas, porta de entrada e onboarding
 
@@ -168,56 +168,56 @@ Usar a skill `frontend-design` antes de começar; vale para as tarefas 5 a 8.
 **Interfaces — Consumes:** `concluirOnboarding`, `calcularMetas`, `gerarPlano`, `podeDefinir`, `lerBackup`, `restaurarBackup`.
 **Produces:** `useRota(): { tela: Aba | 'ajustes'; sub: string | null }`; `<ImportarBackup />`; `<Resultado respostas />`; campos dos passos com `{ valor, aoMudar }`.
 
-- [ ] **Step 1: Testes que falham**
+- [x] **Step 1: Testes que falham**
   - `#/ajustes/backup` → `{ tela: 'ajustes', sub: 'backup' }`; os casos da etapa 1 continuam valendo.
   - Sem perfil, o app abre o onboarding, com campos vazios; com perfil, abre Hoje; banco que não abre → tela de erro.
   - Fluxo completo com pessoa fictícia grava o perfil e cai em Hoje. Antes da confirmação, o banco está vazio. Voltar preserva as respostas.
   - 15 anos, 1 dia ou 7 dias não avançam e explicam por quê. Aos 17, "Definir" não aparece; se a pessoa voltar e mudar a idade ou o peso, um "Definir" já escolhido é descartado.
   - Um "sim" na prontidão mostra a recomendação e deixa continuar.
-- [ ] **Step 2:** `npm test` → falha.
-- [ ] **Step 3:** Implementar. Pedir `navigator.storage.persist()` na abertura, com falha silenciosa. O aviso de versão nova só aparece na primeira tela do onboarding, para não cobrir o botão nem apagar respostas.
-- [ ] **Step 4:** Testes e build passam; capturas em 390×844 nos dois temas. Commit `feat: onboarding`.
+- [x] **Step 2:** `npm test` → falha.
+- [x] **Step 3:** Implementar. Pedir `navigator.storage.persist()` na abertura, com falha silenciosa. O aviso de versão nova só aparece na primeira tela do onboarding, para não cobrir o botão nem apagar respostas.
+- [x] **Step 4:** Testes e build passam; capturas em 390×844 nos dois temas. Commit `feat: onboarding`.
 
 ### Task 6: Aba Hoje
 
 **Interfaces — Consumes:** `proximoTreino`, `useHoje`, ações da tarefa 3. **Produces:** `<Ficha treino />`, `useAcao(): { executar(f: () => Promise<void>): Promise<boolean>; erro: string | null; ocupado: boolean }`.
 
-- [ ] **Step 1: Testes que falham**
+- [x] **Step 1: Testes que falham**
   - Dia de treino: mostra a próxima ficha; "Marcar como feito" → "Feito hoje às"; "Desfazer" traz a mesma ficha de volta.
   - Dia de descanso: recuperação; "Treinar hoje mesmo assim" abre a ficha.
   - Virada do dia com o app aberto: o card volta a mostrar treino ou descanso, e a água, zero.
   - Gravação recusada: aparece o erro, e o card não diz "Feito".
   - Peso com vírgula é salvo; corrigir no mesmo dia substitui. Água soma e desfaz.
-- [ ] **Step 2:** `npm test` → falha. **Step 3:** Implementar; orientação de carga leve enquanto houver menos treinos feitos que fichas no plano.
-- [ ] **Step 4:** Passa; capturas nos dois temas. Commit `feat: aba Hoje`.
+- [x] **Step 2:** `npm test` → falha. **Step 3:** Implementar; orientação de carga leve enquanto houver menos treinos feitos que fichas no plano.
+- [x] **Step 4:** Passa; capturas nos dois temas. Commit `feat: aba Hoje`.
 
 ### Task 7: Aba Treino e treino de outro dia
 
 **Interfaces — Consumes:** `diasParaLancar`, `proximoTreino` com `antesDe`, `lancarTreino`, `apagarTreino`, `<Ficha />`.
 
-- [ ] **Step 1: Testes que falham**
+- [x] **Step 1: Testes que falham**
   - Mostra as 5 fichas com a próxima destacada e o histórico do mais novo ao mais antigo; lançado depois aparece sem hora.
   - "Marcar treino de outro dia": 7 dias, ocupados desativados; escolher a data sugere o treino da fila naquela data, e a pessoa pode trocar. Salvar volta para Treino com o histórico e a próxima ficha atualizados.
   - Com os 7 dias ocupados, explica que não há dia livre.
   - Apagar pede confirmação e recalcula a próxima ficha.
-- [ ] **Step 2:** `npm test` → falha. **Step 3:** Implementar em `#/treino/outro-dia`. **Step 4:** Passa; capturas. Commit `feat: aba Treino com treino de outro dia`.
+- [x] **Step 2:** `npm test` → falha. **Step 3:** Implementar em `#/treino/outro-dia`. **Step 4:** Passa; capturas. Commit `feat: aba Treino com treino de outro dia`.
 
 ### Task 8: Ajustes e backup na tela
 
-- [ ] **Step 1: Testes que falham**
+- [x] **Step 1: Testes que falham**
   - Editar perfil usa os mesmos passos já preenchidos. "Recalcular com o peso atual" mostra a meta nova.
   - Exportar com sucesso atualiza "Último backup"; cancelar não atualiza e o lembrete continua.
   - Importar mostra data e quantidades, avisa que substitui tudo e só troca após confirmar; arquivo ruim mostra a mensagem e não muda nada.
   - O lembrete aparece em Hoje aos 30 dias; "Agora não" some por 7.
-- [ ] **Step 2:** `npm test` → falha.
-- [ ] **Step 3:** Implementar. O arquivo é montado ao abrir a tela, e o toque chama `share` direto: o Safari recusa se houver espera entre os dois.
-- [ ] **Step 4:** Passa; capturas. Commit `feat: ajustes e backup`.
+- [x] **Step 2:** `npm test` → falha.
+- [x] **Step 3:** Implementar. O arquivo é montado ao abrir a tela, e o toque chama `share` direto: o Safari recusa se houver espera entre os dois.
+- [x] **Step 4:** Passa; capturas. Commit `feat: ajustes e backup`.
 
 ### Task 9: Conferência, revisão e deploy
 
-- [ ] **Step 1:** README: etapa 2 de 7, backup e privacidade. `npm test && npm run build` → passa.
-- [ ] **Step 2:** No Chrome em 390×844 com o build: onboarding → marcar → outro dia → exportar → importar; desligar o servidor e recarregar → abre com os dados. Atualizar da versão da `main` para esta → aviso → onboarding.
-- [ ] **Step 3:** Conferir que nenhum arquivo rastreado traz dados pessoais.
-- [ ] **Step 4:** Revisão independente (superpowers:requesting-code-review) do diff `main..etapa-2`, com spec e plano. Corrigir os problemas reais, com teste para cada um.
+- [x] **Step 1:** README: etapa 2 de 7, backup e privacidade. `npm test && npm run build` → passa.
+- [x] **Step 2:** No Chrome em 390×844 com o build: onboarding → marcar → outro dia → exportar → importar; desligar o servidor e recarregar → abre com os dados. Atualizar da versão da `main` para esta → aviso → onboarding.
+- [x] **Step 3:** Conferir que nenhum arquivo rastreado traz dados pessoais.
+- [x] **Step 4:** Revisão independente (superpowers:requesting-code-review) do diff `main..etapa-2`, com spec e plano. Corrigir os problemas reais, com teste para cada um.
 - [ ] **Step 5:** Merge na `main`, push, `gh run watch --exit-status` → verde; página e `sw.js` respondem 200.
 - [ ] **Step 6:** O usuário testa no iPhone: atualizar, onboarding, registrar, modo avião, exportar para Arquivos e importar.

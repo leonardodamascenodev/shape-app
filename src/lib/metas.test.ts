@@ -22,16 +22,16 @@ test('mulher usa a constante feminina', () => {
 })
 
 test('as calorias ficam entre a TMB e 500 acima do gasto, e o carbo nunca é negativo', () => {
+  const ruins: unknown[] = []
   for (const sexo of ['masculino', 'feminino'] as const)
     for (const objetivo of ['ganhar', 'manter', 'definir'] as const)
-      for (const pesoKg of [35, 72, 130, 250])
-        for (const alturaCm of [130, 178, 220])
-          for (const idade of [16, 45, 100]) {
+      for (let pesoKg = 35; pesoKg <= 250; pesoKg += 7)
+        for (let alturaCm = 130; alturaCm <= 220; alturaCm += 10)
+          for (let idade = 16; idade <= 100; idade += 4) {
             const m = calcularMetas({ sexo, objetivo, pesoKg, alturaCm, idade, diasPorSemana: 2 })
-            expect(m.kcal).toBeGreaterThanOrEqual(m.tmb)
-            expect(m.kcal).toBeLessThanOrEqual(m.gasto + 500)
-            expect(m.carbo).toBeGreaterThan(0)
+            if (m.kcal < m.tmb || m.kcal > m.gasto + 500 || m.carbo <= 0) ruins.push({ sexo, objetivo, pesoKg, alturaCm, idade, ...m })
           }
+  expect(ruins).toEqual([])
 })
 
 test('acima do IMC 30, a proteína segue o peso ajustado', () => {

@@ -62,7 +62,7 @@ export function ImportarBackup({ rotulo, substitui, aoTerminar }: Props) {
         >
           {substitui ? 'Substituir meus dados' : 'Restaurar backup'}
         </BotaoPrincipal>
-        <BotaoTexto className="mt-1 w-full" onClick={() => setBackup(null)}>
+        <BotaoTexto className="mt-1 w-full" disabled={ocupado} onClick={() => setBackup(null)}>
           Cancelar
         </BotaoTexto>
       </div>

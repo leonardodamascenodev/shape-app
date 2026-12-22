@@ -73,3 +73,27 @@ test('importar avisa, só troca após confirmar, e recusa arquivo ruim', async (
   await screen.findByText(/Dados restaurados/)
   expect((await banco.perfil.get('eu'))!.nome).toBe('Bia Teste')
 })
+
+test('mudar o nome não mexe em altura nem metas', async () => {
+  await concluirOnboarding({ ...pessoa, alturaCm: 165.25 })
+  await registrarPeso(70)
+  const antes = await banco.perfil.get('eu')
+  abrirApp('#/ajustes/perfil/nome')
+  await escrever('Nome', 'Bia Teste')
+  await tocar('Salvar')
+  await screen.findByRole('link', { name: /^Nome.*Bia/ })
+  expect(await banco.perfil.get('eu')).toEqual({ ...antes, nome: 'Bia Teste' })
+})
+
+test('arquivo baixado só conta como backup depois de confirmado', async () => {
+  await concluirOnboarding(pessoa)
+  Object.assign(navigator, { canShare: undefined })
+  Object.assign(URL, { createObjectURL: () => 'blob:x', revokeObjectURL() {} })
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  await abrirBackup()
+  await tocar('Salvar backup')
+  await screen.findByText(/foi para os downloads/)
+  expect((await banco.config.get('eu'))!.ultimoBackup).toBeNull()
+  await tocar('O arquivo está lá')
+  await screen.findByText(/Último backup: quinta, 8 de janeiro/)
+})

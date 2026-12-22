@@ -10,13 +10,18 @@ import { Ficha, OrientacaoCarga } from '../treino/Ficha'
 import { proximoTreino } from '../treino/fila'
 import type { Treino } from '../treino/plano'
 
-type Props = { perfil: Perfil; hoje: DataLocal; plano: Treino[]; feitos: TreinoFeito[] }
+type Props = { perfil: Perfil; hoje: DataLocal; plano: Treino[]; feitos: TreinoFeito[]; aoMudar: () => void }
 
-export function CartaoTreino({ perfil, hoje, plano, feitos }: Props) {
+export function CartaoTreino({ perfil, hoje, plano, feitos, aoMudar }: Props) {
   const [mesmoAssim, setMesmoAssim] = useState(false)
   const { executar, erro, ocupado } = useAcao()
   const feito = feitos.find((f) => f.data === hoje)
   const proximo = proximoTreino(plano, feitos)
+  const mudar = (acao: () => Promise<void>) =>
+    void executar(async () => {
+      await acao()
+      aoMudar()
+    })
   const falha = erro && (
     <div className="mt-4">
       <Aviso>{erro}</Aviso>
@@ -41,7 +46,7 @@ export function CartaoTreino({ perfil, hoje, plano, feitos }: Props) {
           aria-label="Desfazer treino"
           className="mt-2 -mb-2 w-full"
           disabled={ocupado}
-          onClick={() => void executar(() => apagarTreino(hoje))}
+          onClick={() => mudar(() => apagarTreino(hoje))}
         >
           Desfazer
         </BotaoTexto>
@@ -75,7 +80,7 @@ export function CartaoTreino({ perfil, hoje, plano, feitos }: Props) {
       </div>
       <Ficha treino={proximo} />
       {falha}
-      <BotaoPrincipal className="mt-4" disabled={ocupado} onClick={() => void executar(() => marcarFeito(proximo.id))}>
+      <BotaoPrincipal className="mt-4" disabled={ocupado} onClick={() => mudar(() => marcarFeito(proximo.id))}>
         Marcar como feito
       </BotaoPrincipal>
     </Cartao>

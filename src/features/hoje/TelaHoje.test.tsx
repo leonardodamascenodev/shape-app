@@ -11,6 +11,8 @@ const comPerfil = async (mudanca = {}) => {
   await concluirOnboarding({ ...pessoa, ...mudanca })
   abrirApp()
 }
+/** Passa da pausa que protege contra toque duplo. */
+const esperar = () => vi.setSystemTime(Date.now() + 1000)
 const mudarPara = (d: Date) => {
   vi.setSystemTime(d)
   act(() => void document.dispatchEvent(new Event('visibilitychange')))
@@ -25,6 +27,7 @@ test('dia de treino: mostra a ficha, marca como feito e desfaz', async () => {
   await screen.findByText('Feito hoje às 18h42')
   screen.getByText(/Inferiores/) // o próximo
   expect(screen.queryByRole('button', { name: 'Marcar como feito' })).toBeNull()
+  esperar()
   await tocar('Desfazer treino')
   await screen.findByRole('heading', { name: 'Superiores' })
   expect(await banco.treinosFeitos.count()).toBe(0)
@@ -42,6 +45,8 @@ test('dia de descanso: foca na recuperação, mas deixa treinar', async () => {
 test('voltar ao app no dia seguinte zera a água e mostra o treino novo', async () => {
   await comPerfil()
   await tocar('Marcar como feito')
+  await screen.findByText(/Feito hoje/)
+  esperar()
   await tocar('Beber 250 ml')
   await screen.findByText(/^250 ml/)
   mudarPara(new Date(2026, 0, 9, 7))
@@ -97,4 +102,16 @@ test('lembra do backup aos 30 dias, e "Agora não" adia', async () => {
   await waitFor(() => expect(screen.queryByRole('region', { name: 'Backup' })).toBeNull())
   mudarPara(new Date(2026, 1, 14, 9))
   await screen.findByRole('region', { name: 'Backup' })
+})
+
+test('o segundo toque de um toque duplo não desfaz o treino nem soma água', async () => {
+  await comPerfil()
+  await tocar('Marcar como feito')
+  await screen.findByText(/Feito hoje/)
+  vi.setSystemTime(Date.now() + 350)
+  await tocar('Desfazer treino')
+  await tocar('Beber 250 ml')
+  await new Promise((r) => setTimeout(r, 50))
+  expect(await banco.treinosFeitos.count()).toBe(1)
+  expect(await banco.agua.count()).toBe(0)
 })

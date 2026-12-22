@@ -56,3 +56,7 @@ test('ao voltar do segundo plano em outro dia, hoje se atualiza', () => {
 test.each([[45, '45 s'], [60, '1 min'], [150, '2min30'], [125, '2min05']])('%i segundos vira "%s"', (s, texto) => {
   expect(duracao(s)).toBe(texto)
 })
+
+test('os testes rodam no fuso do Brasil, onde o erro de usar UTC aparece', () => {
+  expect(new Date(2026, 0, 5).getTimezoneOffset()).toBe(180)
+})

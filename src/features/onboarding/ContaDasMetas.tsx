@@ -9,9 +9,9 @@ const MOTIVO = {
 }
 
 /** Cada meta com a conta que levou a ela. */
-export function ContaDasMetas({ perfil, metas }: { perfil: Pick<DadosPerfil, 'objetivo' | 'dias' | 'alturaCm'>; metas: Metas }) {
-  const ajustado = metas.pesoBase > 30 * (perfil.alturaCm / 100) ** 2
-  const porKg = ajustado ? 'por kg de um peso ajustado à sua altura' : 'por kg do seu peso'
+export function ContaDasMetas({ perfil, metas }: { perfil: Pick<DadosPerfil, 'objetivo' | 'dias'>; metas: Metas }) {
+  const ajustado = metas.proteina < Math.round(2 * metas.pesoBase)
+  const porKg = ajustado ? 'por kg de um peso ajustado à sua altura e às calorias' : 'por kg do seu peso'
   const linhas = [
     { valor: formatar(metas.proteina), unidade: 'g', nome: 'Proteína', motivo: `2 g ${porKg}, para construir e manter músculo. Divida em 4 ou 5 refeições.` },
     { valor: formatar(metas.carbo), unidade: 'g', nome: 'Carboidrato', motivo: 'O que falta para fechar as calorias. É o combustível do treino.' },
@@ -31,14 +31,12 @@ export function ContaDasMetas({ perfil, metas }: { perfil: Pick<DadosPerfil, 'ob
       <dl className="mt-5 divide-y divide-linha border-y border-linha">
         {linhas.map((l) => (
           <div key={l.nome} className="grid grid-cols-[96px_1fr] gap-x-3 py-3">
-            <dd className="text-[28px] leading-tight font-bold tracking-tight tabular-nums">
+            <dt className="col-start-2 text-[17px] font-semibold">{l.nome}</dt>
+            <dd className="col-start-1 row-span-2 row-start-1 text-[28px] leading-tight font-bold tracking-tight tabular-nums">
               {l.valor}
               <span className="ml-1 text-[17px] font-semibold text-texto-2">{l.unidade}</span>
             </dd>
-            <div>
-              <dt className="text-[17px] font-semibold">{l.nome}</dt>
-              <dd className="mt-0.5 text-[15px] leading-snug text-texto-2">{l.motivo}</dd>
-            </div>
+            <dd className="col-start-2 mt-0.5 text-[15px] leading-snug text-texto-2">{l.motivo}</dd>
           </div>
         ))}
       </dl>

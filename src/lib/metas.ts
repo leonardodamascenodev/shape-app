@@ -32,8 +32,10 @@ export function calcularMetas({ sexo, objetivo, idade, alturaCm, pesoKg, diasPor
 
   // Com IMC acima de 30, gramas por quilo do peso total dariam metas absurdas.
   const pesoAjustado = Math.min(pesoKg, 30 * metros2(alturaCm))
-  const proteina = Math.round(2 * pesoAjustado)
-  const gordura = Math.round(0.95 * pesoAjustado)
+  // Com poucas calorias, proteína e gordura encolhem juntas para sobrar carboidrato.
+  const fator = Math.min(1, (0.9 * kcal) / (pesoAjustado * (2 * 4 + 0.95 * 9)))
+  const proteina = Math.round(2 * pesoAjustado * fator)
+  const gordura = Math.round(0.95 * pesoAjustado * fator)
 
   return {
     pesoBase: pesoKg,
