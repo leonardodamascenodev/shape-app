@@ -1,11 +1,11 @@
 import type { TreinoFeito } from '../../db/tipos'
-import { aceitaZero, cargaMinima, subida, type Regras } from './degraus'
+import { abaixo, andar, subida, type Regras } from './degraus'
 import { info } from './exercicios'
 import type { ItemFicha } from './plano'
 import { cargaDeTrabalho, deTrabalho, faixa, validas, type ItemSessao, type Serie } from './series'
 import { estadoTeste } from './teste'
 
-export { aceitaZero, cargaMinima, type Regras } from './degraus'
+export { aceitaZero, type Regras } from './degraus'
 export { faixa, validas, type ItemSessao, type Resposta, type Serie } from './series'
 
 export type Sugestao = { kg: number | null; motivo: 'primeira' | 'teste' | 'subir' | 'esticar' | 'tecnica' | 'descer' | 'manter' }
@@ -17,11 +17,11 @@ const PASSO = { barra: 2.5, halter: 1, maquina: 2.5, smith: 2.5, corpo: 2.5, nen
 export const passo = (id: string, degrau?: number): number => degrau ?? PASSO[info(id).carga]
 export const usaCarga = (id: string): boolean => info(id).carga !== 'nenhuma'
 
-/** O que a pessoa já fez nesse exercício, da vez mais nova para a mais antiga. */
+/** O que a pessoa já fez nesse exercício, da vez mais nova para a mais antiga. Inclui a vez em que só testou a carga. */
 export function vezesAnteriores(feitos: TreinoFeito[], id: string): ItemSessao[] {
   return [...feitos]
     .sort((a, b) => (a.data < b.data ? 1 : -1))
-    .flatMap((f) => f.sessao?.itens.filter((i) => i.exercicio === id && validas(i).length > 0) ?? [])
+    .flatMap((f) => f.sessao?.itens.filter((i) => i.exercicio === id && i.feitas.some((s) => !s.aquecimento || s.teste)) ?? [])
 }
 
 /**
@@ -29,8 +29,9 @@ export function vezesAnteriores(feitos: TreinoFeito[], id: string): ItemSessao[]
  * dois dias, e cada dia segue a própria progressão: 8 repetições são topo em 6–8 e mínimo em 8–10.
  */
 export function daMesmaFaixa(item: ItemFicha, anteriores: ItemSessao[]): ItemSessao[] {
-  const iguais = anteriores.filter((a) => a.reps === item.reps)
-  return iguais.length ? iguais : anteriores
+  const comSeries = anteriores.filter((a) => validas(a).length)
+  const iguais = comSeries.filter((a) => a.reps === item.reps)
+  return iguais.length ? iguais : comSeries
 }
 
 const previstasDe = (item: ItemSessao): Serie[] => deTrabalho(item).slice(0, item.series)
@@ -72,10 +73,8 @@ export function sugerir(item: ItemSessao, historico: ItemSessao[], regras: Regra
   const tres = anteriores.slice(0, 3)
   const emQueda =
     tres.length === 3 && tres.every((i) => cargaDeTrabalho(i) === kg && deTrabalho(i).some((s) => s.kg === kg && s.n < min))
-  const p = passo(id, regras.degrau)
-  const menor = Math.min(Math.round((kg * 0.9) / p) * p, kg - p)
-  const minima = info(id).carga === 'barra' ? cargaMinima(id) : aceitaZero(id) ? 0 : Number.EPSILON
-  if (emQueda && menor >= minima) return { kg: menor, motivo: 'descer' }
+  const menor = emQueda ? andar(id, kg, 0.9, regras.degrau) : null
+  if (menor !== null) return { kg: menor, motivo: 'descer' }
   return { kg, motivo: 'manter' }
 }
 
@@ -116,13 +115,16 @@ export function pedeTroca(item: ItemSessao, historico: ItemSessao[], regras: Reg
   return teste?.fase === 'fim' && !!teste.pesada
 }
 
-/** Metade da carga, arredondada para baixo no passo do aparelho. Onde zero vale, uma carga pequena aquece sem peso. */
+/** A maior carga do aparelho que não passe da metade; se não houver, a menor que existe. */
 export function serieDeAquecimento(item: ItemSessao, anteriores: ItemSessao[], regras: Regras = {}): Meta {
   const { kg } = meta(item, anteriores, regras)
-  const p = passo(item.exercicio, regras.degrau)
-  const { carga } = info(item.exercicio)
-  const minimo = aceitaZero(item.exercicio) ? 0 : carga === 'barra' ? Math.min(kg ?? 0, cargaMinima(item.exercicio)) : p
-  return { kg: kg ? Math.max(minimo, Math.floor(kg / 2 / p) * p) : kg, n: faixa(item.reps).min }
+  let leve = kg
+  while (leve !== null && kg && leve > kg / 2) {
+    const menor = abaixo(item.exercicio, leve, regras.degrau)
+    if (menor === null) break
+    leve = menor
+  }
+  return { kg: leve, n: faixa(item.reps).min }
 }
 
 /** Epley. Acima de 12 repetições a estimativa perde a validade. */

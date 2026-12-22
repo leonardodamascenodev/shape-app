@@ -13,10 +13,14 @@ export type Regras = {
   inicial?: number
 }
 
+/** Abaixo disso não é degrau de aparelho nenhum, e a conta de carga em carga não terminaria. */
+export const DEGRAU_MINIMO = 0.5
+
 const LIMITE = 0.1
 const MINIMO = 0.02
 
 const redondo = (kg: number) => Math.round(kg * 100) / 100
+const valido = (degrau?: number) => (degrau && degrau >= DEGRAU_MINIMO ? degrau : undefined)
 const tipo = (id: string) => info(id).carga
 
 /** Aceita zero: só o peso do corpo na barra fixa, só a barra no Smith. */
@@ -32,25 +36,28 @@ export function degrauPadrao(id: string, kg = 0): number {
 export function cargaMinima(id: string, degrau?: number): number {
   if (aceitaZero(id)) return 0
   if (tipo(id) === 'barra') return info(id).composto ? 20 : 10
-  return degrau ?? degrauPadrao(id)
+  return valido(degrau) ?? degrauPadrao(id)
 }
 
-export function acima(id: string, kg: number, degrau?: number): number {
+export function acima(id: string, kg: number, anotado?: number): number {
+  const degrau = valido(anotado)
   if (!degrau && tipo(id) === 'halter' && kg >= 10) return Math.floor(kg / 2) * 2 + 2
   return redondo(kg + (degrau ?? degrauPadrao(id, kg)))
 }
 
 /** null quando já não há carga menor. */
-export function abaixo(id: string, kg: number, degrau?: number): number | null {
+export function abaixo(id: string, kg: number, anotado?: number): number | null {
+  const degrau = valido(anotado)
   const minima = cargaMinima(id, degrau)
   if (kg <= minima) return null
   const menor = !degrau && tipo(id) === 'halter' && kg > 10 ? Math.ceil(kg / 2) * 2 - 2 : redondo(kg - (degrau ?? degrauPadrao(id, kg - 1)))
   return Math.max(minima, menor)
 }
 
-/** Anda de degrau em degrau, pelo menos um, até o mais próximo do alvo. */
-export function andar(id: string, kg: number, alvo: number, degrau?: number): number | null {
-  const passo = (k: number) => (alvo > kg ? acima(id, k, degrau) : abaixo(id, k, degrau))
+/** Multiplica a carga e anda até a mais próxima que existe, pelo menos um degrau. null se já não há menor. */
+export function andar(id: string, kg: number, fator: number, degrau?: number): number | null {
+  const alvo = kg * fator
+  const passo = (k: number) => (fator > 1 ? acima(id, k, degrau) : abaixo(id, k, degrau))
   let atual = passo(kg)
   while (atual !== null) {
     const outro = passo(atual)

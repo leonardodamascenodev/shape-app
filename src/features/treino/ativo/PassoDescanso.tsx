@@ -88,6 +88,8 @@ export function PassoDescanso({ sessao, onde, anteriores, regras, conferir, ocup
   // Uma vez por exercício, quando ele termina.
   const perguntar = !!feito && !testada && !ultima.serie.aquecimento && !pendente(feito)
   const respondido = !!ultima?.serie.teste && ultima.serie.teste !== 'esperando'
+  // Trocado o exercício, a pergunta não teria onde aparecer.
+  const mudaResposta = respondido && (feito?.extras ?? 0) >= 0
   const ajustar = (segundos: number) => {
     setAjusteAte(Date.now())
     mudar((s) => ajustarDescanso(s, segundos, new Date()))
@@ -123,12 +125,13 @@ export function PassoDescanso({ sessao, onde, anteriores, regras, conferir, ocup
           {ultima && (
             <div className="mt-2 flex flex-wrap items-center justify-center gap-x-5">
               <BotaoFizDiferente aoTocar={() => aoCorrigir(ultima.serie.em)} />
-              {respondido ? (
+              {mudaResposta ? (
                 <BotaoTexto disabled={ocupado} onClick={() => responder(ultima.serie.em, 'esperando')}>
                   Mudar resposta
                 </BotaoTexto>
               ) : (
                 !testada &&
+                !respondido &&
                 !perguntar &&
                 validas(feito!).length === 1 &&
                 !ultima.serie.aquecimento &&

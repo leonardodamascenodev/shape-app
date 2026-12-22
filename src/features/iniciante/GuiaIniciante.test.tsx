@@ -23,7 +23,7 @@ test('quem já usava vê o cartão em Hoje; abrir o guia conta como visto', asyn
   await userEvent.click(screen.getAllByRole('link', { name: 'Hoje' })[0]!)
   await titulo(`Bora, ${pessoa.nome}`)
   await waitFor(() => expect(cartao()).toBeNull())
-  screen.getByRole('link', { name: 'Guia do iniciante' })
+  await screen.findByRole('link', { name: 'Guia do iniciante' })
 })
 
 test('"Agora não" dispensa o cartão, e o atalho fica', async () => {
@@ -31,7 +31,7 @@ test('"Agora não" dispensa o cartão, e o atalho fica', async () => {
   const c = within(await screen.findByRole('region', { name: 'Guia do iniciante' }))
   await userEvent.click(c.getByRole('button', { name: 'Agora não' }))
   await waitFor(() => expect(cartao()).toBeNull())
-  screen.getByRole('link', { name: 'Guia do iniciante' })
+  await screen.findByRole('link', { name: 'Guia do iniciante' })
 })
 
 test('são 6 cards curtos, um por vez, e o último volta para onde a pessoa estava', async () => {

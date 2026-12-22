@@ -24,7 +24,7 @@ export function AlertaDescanso({ sessao, comBipe }: { sessao: Sessao; comBipe: b
   }, [agora, fim, comBipe])
 
   const visivel = desde !== null && desde === fim && agora - desde < DURACAO_MS
-  const sobrePainel = visivel && !!document.querySelector('[role=dialog], [data-pergunta]')
+  const sobrePainel = visivel && (emTeste(sessao) !== null || !!document.querySelector('[role=dialog], [data-pergunta]'))
   useEffect(() => {
     if (!visivel || sobrePainel) return
     const dispensar = () => setDesde(null)
@@ -34,6 +34,7 @@ export function AlertaDescanso({ sessao, comBipe }: { sessao: Sessao; comBipe: b
 
   const onde = posicao(sessao)
   if (!visivel || !onde) return null
+  const teste = emTeste(sessao)
   return (
     <div
       role="alert"
@@ -43,9 +44,10 @@ export function AlertaDescanso({ sessao, comBipe }: { sessao: Sessao; comBipe: b
       <div>
         <p className="text-[88px] leading-none font-black tracking-tighter">Bora!</p>
         <p className="mt-4 text-[34px] leading-tight font-bold">{onde.item.nome}</p>
-        <p className="text-[34px] leading-tight font-bold">
-          {emTeste(sessao) ? 'teste de carga' : `série ${onde.numero} de ${onde.total}`}
-        </p>
+        {/* O histórico diz se vem outro teste ou a 1ª série; aqui, só o que é certo. */}
+        {teste !== 'testando' && (
+          <p className="text-[34px] leading-tight font-bold">{teste ? 'falta responder ao teste' : `série ${onde.numero} de ${onde.total}`}</p>
+        )}
       </div>
     </div>
   )

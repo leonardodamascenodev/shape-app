@@ -181,3 +181,11 @@ test.each<[string, string, number, number]>([
 ])('aquecimento: %s', (_nome, id, kg, esperado) => {
   expect(serieDeAquecimento(item(id, 1, '8–10'), [item(id, 1, '8–10', serie(kg, 8))]).kg).toBe(esperado)
 })
+
+test('reduzir e aquecer usam cargas que existem no aparelho', () => {
+  const flexora = (kg: number) => item('mesa-flexora', 1, '10–12', serie(kg, 8))
+  expect(sugerir(flexora(0), Array(3).fill(flexora(25)))).toEqual({ kg: 20, motivo: 'descer' })
+  expect(sugerir(flexora(0), Array(3).fill(flexora(5)))).toEqual({ kg: 5, motivo: 'manter' })
+  expect(serieDeAquecimento(item('mesa-flexora', 1, '10–12'), [flexora(25)]).kg).toBe(10)
+  expect(serieDeAquecimento(item('supino-reto', 1, '6–8'), [item('supino-reto', 1, '6–8', serie(25, 6))]).kg).toBe(20)
+})

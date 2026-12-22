@@ -19,13 +19,16 @@ test.each<[string, string, number, number | undefined, number, number | null]>([
 })
 
 test('anda até o degrau mais próximo, com no mínimo um', () => {
-  expect(andar('mesa-flexora', 20, 25)).toBe(25)
-  expect(andar('mesa-flexora', 5, 6.25)).toBe(10)
-  expect(andar('mesa-flexora', 60, 75)).toBe(75)
-  expect(andar('mesa-flexora', 50, 62.5)).toBe(60)
-  expect(andar('mesa-flexora', 50, 40)).toBe(40)
-  expect(andar('mesa-flexora', 5, 4)).toBeNull()
-  expect(andar('rosca-martelo', 8, 10)).toBe(10)
+  expect(andar('mesa-flexora', 20, 1.25)).toBe(25)
+  expect(andar('mesa-flexora', 5, 1.25)).toBe(10)
+  expect(andar('mesa-flexora', 60, 1.25)).toBe(75)
+  expect(andar('mesa-flexora', 50, 1.25)).toBe(60)
+  expect(andar('mesa-flexora', 50, 0.8)).toBe(40)
+  expect(andar('mesa-flexora', 5, 0.8)).toBeNull()
+  expect(andar('rosca-martelo', 8, 1.25)).toBe(10)
+  // Só a barra no Smith: 25% de zero ainda é um degrau para cima.
+  expect(andar('stiff-smith', 0, 1.25)).toBe(2.5)
+  expect(andar('stiff-smith', 0, 0.8)).toBeNull()
 })
 
 test('aumento: de 2% a 10%, e o que passa disso é grande', () => {
@@ -57,4 +60,9 @@ test('carga inicial: sexo, experiência e degrau', () => {
   expect(cargaInicial('supino-maquina', { ...homem, experiencia: 'intermediario' })).toBe(20)
   expect(cargaInicial('supino-maquina', homem, 7)).toBe(14)
   for (const id of Object.keys(EXERCICIOS)) expect(cargaInicial(id, { ...homem, pesoKg: 250 })).toBeLessThanOrEqual(100)
+})
+
+test('degrau minúsculo, salvo ou importado, é ignorado em vez de travar', () => {
+  expect(cargaInicial('mesa-flexora', homem, 0.001)).toBe(5)
+  expect(acima('mesa-flexora', 20, 0.004)).toBe(25)
 })

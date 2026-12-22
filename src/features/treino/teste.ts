@@ -16,11 +16,14 @@ export type EstadoTeste =
   /** A carga de hoje. "fechou" falso: o teste continua no próximo treino. "pesada": é a menor que existe, e pesou. */
   | { fase: 'fim'; kg: number; fechou: boolean; pesada?: true }
 
+/** O mínimo é o da faixa em que o teste foi feito, que pode não ser a de hoje. */
+type Teste = Serie & { min: number }
+
 type Veredito = 'pesada' | 'certa' | 'leve' | 'repetir'
 
 /** Quantas repetições a ficha manda sobrar decide se 4–5 já está bom. */
-function veredito(s: Serie, min: number, rir: string): Veredito {
-  if (s.n < min) return 'pesada'
+function veredito(s: Teste, rir: string): Veredito {
+  if (s.n < s.min) return 'pesada'
   switch (s.teste) {
     case 'nao-cheguei':
     case '0-1':
@@ -37,14 +40,12 @@ function veredito(s: Serie, min: number, rir: string): Veredito {
 }
 
 /** O que os testes dizem até aqui. `hoje` é quantos foram neste treino: o limite é por treino. */
-function avaliar(testes: Serie[], hoje: number, item: ItemSessao, { rir = '3', degrau }: Regras): Exclude<EstadoTeste, { fase: 'perguntar' }> {
-  const id = item.exercicio
-  const { min } = faixa(item.reps)
+function avaliar(testes: Teste[], hoje: number, id: string, { rir = '3', degrau }: Regras): Exclude<EstadoTeste, { fase: 'perguntar' }> {
   const ultimo = testes.at(-1)!
   const kg = ultimo.kg ?? 0
-  const v = veredito(ultimo, min, rir)
-  const resposta = ultimo.n < min || ultimo.teste === 'esperando' ? (ultimo.n < min ? 'nao-cheguei' : 'nao-sei') : ultimo.teste!
-  const cargas = (tipo: Veredito[]) => testes.filter((s) => tipo.includes(veredito(s, min, rir))).map((s) => s.kg ?? 0)
+  const v = veredito(ultimo, rir)
+  const resposta = ultimo.n < ultimo.min ? 'nao-cheguei' : ultimo.teste === 'esperando' ? 'nao-sei' : ultimo.teste!
+  const cargas = (tipo: Veredito[]) => testes.filter((s) => tipo.includes(veredito(s, rir))).map((s) => s.kg ?? 0)
   /** A menor carga que já pesou: dali para cima, nada mais é sugerido. */
   const teto = Math.min(Infinity, ...cargas(['pesada']))
   /** A maior que já ficou leve. */
@@ -52,8 +53,8 @@ function avaliar(testes: Serie[], hoje: number, item: ItemSessao, { rir = '3', d
   if (v === 'certa' && kg < teto) return { fase: 'fim', kg, fechou: true }
 
   let alvo: number | null = kg
-  if (v === 'leve') alvo = resposta === '6+' ? andar(id, kg, kg * 1.25, degrau) : acima(id, kg, degrau)
-  if (v === 'pesada') alvo = resposta === '0-1' ? abaixo(id, kg, degrau) : andar(id, kg, kg * 0.8, degrau)
+  if (v === 'leve') alvo = resposta === '6+' ? andar(id, kg, 1.25, degrau) : acima(id, kg, degrau)
+  if (v === 'pesada') alvo = resposta === '0-1' ? abaixo(id, kg, degrau) : andar(id, kg, 0.8, degrau)
   if (alvo === null) return { fase: 'fim', kg, fechou: true, pesada: true }
 
   if (alvo >= teto || (v === 'pesada' && alvo <= piso)) {
@@ -77,14 +78,21 @@ function avaliar(testes: Serie[], hoje: number, item: ItemSessao, { rir = '3', d
   return { fase: 'fim', kg: melhor, fechou: false }
 }
 
-const testesDe = (item: ItemSessao): Serie[] => item.feitas.filter((s) => s.teste && (!item.refazer || s.em >= item.refazer.desde))
+const valeNoTeste = (item: ItemSessao, s: Serie): boolean => !item.refazer || s.em >= item.refazer.desde
+
+function testesDe(item: ItemSessao): Teste[] {
+  const { min } = faixa(item.reps)
+  return item.feitas.filter((s) => s.teste && valeNoTeste(item, s)).map((s) => ({ ...s, min }))
+}
 
 /** Os testes que ficaram abertos nos treinos anteriores. Se a pessoa treinou com outra carga, vale a dela. */
-function herdados([ultima, ...antes]: ItemSessao[], regras: Regras): Serie[] {
+function herdados([ultima, ...antes]: ItemSessao[], regras: Regras): Teste[] {
   const proprios = ultima ? testesDe(ultima) : []
   if (!ultima || !proprios.length) return []
   const testes = [...(ultima.refazer ? [] : herdados(antes, regras)), ...proprios]
-  const r = avaliar(testes, proprios.length, ultima, regras)
+  // Parou no meio, sem fazer nenhuma série: continua dali.
+  if (!validas(ultima).some((s) => valeNoTeste(ultima, s))) return testes
+  const r = avaliar(testes, proprios.length, ultima.exercicio, regras)
   return r.fase === 'fim' && !r.fechou && r.kg === cargaDeTrabalho(ultima) ? testes : []
 }
 
@@ -95,20 +103,20 @@ export function estadoTeste(item: ItemSessao, anteriores: ItemSessao[], regras: 
   const proprios = testesDe(item)
   const antes = item.refazer ? [] : herdados(anteriores, regras)
   // Quem já tem carga não testa, a não ser que o teste tenha ficado aberto ou que peça para refazer.
-  if (!proprios.length && !item.refazer && (validas(item).length || (anteriores.length && !antes.length))) return null
+  if (!proprios.length && !item.refazer && (validas(item).length || (!antes.length && anteriores.some((a) => validas(a).length)))) return null
 
   const ultimo = proprios.at(-1)
   const desde = ultimo?.em ?? item.refazer?.desde ?? ''
   const depois = validas(item).find((s) => !s.teste && s.em > desde)
   const testes = [...antes, ...proprios]
   if (depois) {
-    const r = ultimo && avaliar(testes, proprios.length, item, regras)
+    const r = ultimo && avaliar(testes, proprios.length, item.exercicio, regras)
     return r?.fase === 'fim' ? r : { fase: 'fim', kg: depois.kg ?? 0, fechou: true }
   }
-  if (ultimo?.teste === 'esperando') return { fase: 'perguntar', serie: ultimo }
-  if (ultimo) return avaliar(testes, proprios.length, item, regras)
+  if (ultimo?.teste === 'esperando') return { fase: 'perguntar', serie: item.feitas.find((s) => s.em === ultimo.em)! }
+  if (ultimo) return avaliar(testes, proprios.length, item.exercicio, regras)
   if (!antes.length) return { fase: 'testar', kg: item.refazer?.kg ?? inicial, numero: 1, origem: item.refazer ? 'refazer' : 'inicio' }
-  const r = avaliar(antes, 0, item, regras)
+  const r = avaliar(antes, 0, item.exercicio, regras)
   return r.fase === 'testar' ? { ...r, origem: 'continua' } : r
 }
 
@@ -121,15 +129,15 @@ export function revalidar(item: ItemSessao, anteriores: ItemSessao[], regras: Re
   const ultimo = proprios.at(-1)
   if (!ultimo) return item
   const antes = item.refazer ? [] : herdados(anteriores, regras)
-  const r = avaliar([...antes, ...proprios], proprios.length, item, regras)
+  const r = avaliar([...antes, ...proprios], proprios.length, item.exercicio, regras)
   const acertou = ultimo.teste !== 'esperando' && r.fase === 'fim' && r.fechou && !r.pesada && r.kg === ultimo.kg
   const feitas = item.feitas.map((s) => {
-    if (!proprios.includes(s)) return s
+    if (!proprios.some((p) => p.em === s.em)) return s
     const { aquecimento: _, ...serie } = s
-    return s === ultimo && acertou ? serie : { ...serie, aquecimento: true as const }
+    return s.em === ultimo.em && acertou ? serie : { ...serie, aquecimento: true as const }
   })
   return { ...item, feitas }
 }
 
 /** Refazer começa cerca de 10% abaixo da última carga. */
-export const inicioDoNovoTeste = (id: string, kg: number, degrau?: number): number => andar(id, kg, kg * 0.9, degrau) ?? kg
+export const inicioDoNovoTeste = (id: string, kg: number, degrau?: number): number => andar(id, kg, 0.9, degrau) ?? kg

@@ -41,7 +41,7 @@ export function TrocarCarga({ exercicio, kg, degrau, texto, aoMudar }: { exercic
   const menor = abaixo(exercicio, kg, degrau)
   const lado = 'grid size-14 shrink-0 place-items-center rounded-2xl bg-controle transition-transform active:scale-95 disabled:opacity-40'
   return (
-    <div className="mt-3 flex items-center justify-between gap-2">
+    <div data-pergunta className="mt-3 flex items-center justify-between gap-2">
       <button type="button" aria-label="Menos carga" disabled={menor === null} onClick={() => menor !== null && aoMudar(menor)} className={lado}>
         <Minus aria-hidden size={28} strokeWidth={3} />
       </button>

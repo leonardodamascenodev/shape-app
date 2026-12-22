@@ -1,3 +1,4 @@
+import { DEGRAU_MINIMO } from '../features/treino/degraus'
 import { EXERCICIOS } from '../features/treino/exercicios'
 import { TREINO_IDS } from '../features/treino/plano'
 import { RESPOSTAS } from '../features/treino/series'
@@ -194,7 +195,7 @@ const TABELAS: Record<string, { chave: string; linha: Regra }> = {
     }),
   },
   emAndamento: { chave: 'id', linha: sessao },
-  guias: { chave: 'exercicio', linha: forma({ exercicio: texto, visto: um(true, undefined), regulagem: ou(texto, undefined), degrau: ou(positivo, undefined) }) },
+  guias: { chave: 'exercicio', linha: forma({ exercicio: texto, visto: um(true, undefined), regulagem: ou(texto, undefined), degrau: ou((v) => numero(v) && (v as number) >= DEGRAU_MINIMO, undefined) }) },
 }
 
 export function lerBackup(conteudo: string): Backup {

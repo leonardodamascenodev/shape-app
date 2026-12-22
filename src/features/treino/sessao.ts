@@ -38,7 +38,8 @@ const iso = (ms: number) => new Date(ms).toISOString()
 const totalDe = (item: ItemSessao) => item.series + (item.extras ?? 0)
 
 export const pendente = (item: ItemSessao): boolean => !item.pulado && validas(item).length < totalDe(item)
-export const temSeries = (s: Sessao): boolean => s.itens.some((i) => validas(i).length > 0)
+/** Há o que guardar: séries, ou testes de carga que continuam no próximo treino. */
+export const temSeries = (s: Sessao): boolean => s.itens.some((i) => i.feitas.some((f) => !f.aquecimento || f.teste))
 
 export function criar(ficha: Treino, agora: Date): Sessao {
   return {
@@ -134,19 +135,22 @@ export function responderTeste(s: Sessao, em: string, teste: Resposta, revalidar
   const indice = s.itens.findIndex((i) => i.feitas.some((f) => f.em === em && f.teste))
   const item = s.itens[indice]
   if (!item) return s
+  const eraLeve = item.feitas.some((f) => f.em === em && f.teste === '6+')
   const feitas = item.feitas.map((f) => (f.em === em ? { ...f, teste } : f))
   const respondida = mudarItem(s, indice, revalidar({ ...item, feitas }))
   if (respondida.descanso?.inicio !== em) return respondida
   const { inicio, fim } = respondida.descanso
-  if (teste !== '6+') return respondida
-  const curto = iso(Math.min(Date.parse(fim), Date.parse(inicio) + DESCANSO_TESTE_LEVE * 1000))
-  return { ...respondida, descanso: { inicio, fim: curto } }
+  const depoisDe = (segundos: number) => Date.parse(inicio) + segundos * 1000
+  if (teste === '6+') return { ...respondida, descanso: { inicio, fim: iso(Math.min(Date.parse(fim), depoisDe(DESCANSO_TESTE_LEVE))) } }
+  // Mudou de ideia: volta ao descanso do exercício.
+  return eraLeve ? { ...respondida, descanso: { inicio, fim: iso(depoisDe(item.descanso)) } } : respondida
 }
 
-/** A última coisa feita no exercício da vez foi um teste que ainda não acertou a carga. */
-export function emTeste(s: Sessao): boolean {
+/** O exercício da vez está nos testes de carga: ainda não dá para dizer qual é a série. */
+export function emTeste(s: Sessao): 'responder' | 'testando' | null {
   const ultima = posicao(s)?.item.feitas.at(-1)
-  return !!ultima?.teste && !!ultima.aquecimento
+  if (!ultima?.teste || !ultima.aquecimento) return null
+  return ultima.teste === 'esperando' ? 'responder' : 'testando'
 }
 
 /** "Deu pra fazer assim?" Só mexe na resposta da série. */
@@ -181,11 +185,19 @@ export function desfazer(s: Sessao): Sessao {
   const ultima = ultimaSerie(s)
   if (!ultima) return s
   const { serie, indice } = ultima
-  const item = semPulo(s.itens[indice]!)
+  const antigo = semPulo(s.itens[indice]!)
+  const item = { ...antigo, feitas: antigo.feitas.filter((f) => f.em !== serie.em) }
+  const itens = trocarItem(s.itens, indice, item)
+  const substituto = s.itens[indice + 1]
+  if ((item.extras ?? 0) < 0 && !pendente(item) && substituto && !substituto.feitas.length) {
+    // Trocado só com testes feitos: as séries foram todas para o substituto, e voltam.
+    const { extras: _, ...inteiro } = item
+    itens.splice(indice, 2, inteiro)
+  }
   return {
     ...semAquecer(s),
     ...(serie.aquecimento && !serie.teste && { aquecendo: true as const }),
-    itens: trocarItem(s.itens, indice, { ...item, feitas: item.feitas.filter((f) => f.em !== serie.em) }),
+    itens,
     atual: indice,
     concluindo: null,
     descanso: null,

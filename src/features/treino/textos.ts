@@ -70,14 +70,14 @@ export function motivoDaCarga(item: ItemSessao, anteriores: ItemSessao[], regras
   const id = item.exercicio
   const { max, segundos } = faixa(item.reps)
   const ultima = daMesmaFaixa(item, anteriores)[0]
-  const feitas = validas(item)
+  const feitas = validas(item).filter((s) => !item.refazer || s.em >= item.refazer.desde)
   const alvo = meta(item, anteriores, regras)
   const { kg, motivo } = sugerir(item, anteriores, regras)
   const unidades = segundos ? 'segundos' : 'repetições'
 
   const anterior = feitas.at(-1)
-  if (anterior && anterior.kg !== kg && !item.refazer) return 'Você mudou a carga neste treino. A meta repete o que você fez.'
-  const semCorrecao = meta({ ...item, feitas: feitas.map((s) => ({ ...s, n: Infinity })) }, anteriores, regras)
+  if (anterior && anterior.kg !== kg) return 'Você mudou a carga neste treino. A meta repete o que você fez.'
+  const semCorrecao = meta({ ...item, feitas: item.feitas.map((s) => (s.aquecimento ? s : { ...s, n: Infinity })) }, anteriores, regras)
   if (anterior && alvo.n < semCorrecao.n) return 'Você fez menos que a meta neste treino. Esta série não pede mais do que isso.'
 
   if (motivo === 'teste') {

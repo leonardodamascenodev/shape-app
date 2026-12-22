@@ -220,3 +220,16 @@ test('responder da técnica não mexe em mais nada', () => {
   expect(nao.itens[0]!.feitas[0]).toEqual({ ...meta, em, tecnica: 'nao', faltou: 1 })
   expect(S.responderTecnica(nao, em, {})).toEqual(s)
 })
+
+test('mudar a resposta "6 ou mais" devolve o descanso do exercício', () => {
+  const em = aos(60).toISOString()
+  const leve = S.responderTeste(S.fazer(nova(), meta, aos(60), supino(0, true)), em, '6+', conferir)
+  expect(S.responderTeste(leve, em, 'esperando', conferir).descanso!.fim).toBe(aos(210).toISOString())
+})
+
+test('trocar depois de um teste e desfazer devolve as séries ao exercício', () => {
+  const testado = S.responderTeste(S.fazer(nova(), meta, aos(60), supino(0, true)), aos(60).toISOString(), '6+', conferir)
+  const s = S.desfazer(S.trocar(testado, 'supino-maquina'))
+  expect(s.itens.map((i) => i.exercicio)).toEqual(['supino-reto', 'remada-curvada'])
+  expect(S.posicao(s)).toMatchObject({ numero: 1, total: 2, item: { exercicio: 'supino-reto' } })
+})

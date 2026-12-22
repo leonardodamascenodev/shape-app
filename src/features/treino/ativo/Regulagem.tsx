@@ -4,9 +4,9 @@ import { Aviso, BotaoPrincipal } from '../../../components/controles'
 import { Painel } from '../../../components/Painel'
 import { salvarRegulagem } from '../../../db/acoes'
 import { useAcao } from '../../../lib/acao'
-import { lerNumero } from '../../../lib/numeros'
+import { formatar, lerNumero } from '../../../lib/numeros'
 import { usaCarga } from '../cargas'
-import { degrauPadrao } from '../degraus'
+import { DEGRAU_MINIMO, degrauPadrao } from '../degraus'
 import { PREPARO } from '../preparo'
 import { quilos } from '../textos'
 
@@ -64,7 +64,7 @@ export function PainelRegulagem({ exercicio, nome, texto = '', degrau, aoFechar 
   const comCarga = usaCarga(exercicio)
   const salvar = async () => {
     const novo = passo.trim() ? lerNumero(passo) : null
-    if (passo.trim() && (!novo || novo > DEGRAU_MAXIMO)) return setFalta(true)
+    if (passo.trim() && (!novo || novo < DEGRAU_MINIMO || novo > DEGRAU_MAXIMO)) return setFalta(true)
     setFalta(false)
     if (await executar(() => salvarRegulagem(exercicio, valor, novo))) aoFechar()
   }
@@ -117,7 +117,7 @@ export function PainelRegulagem({ exercicio, nome, texto = '', degrau, aoFechar 
             />
           </>
         )}
-        {(falta || erro) && <Aviso>{falta ? `Digite o degrau em kg, até ${DEGRAU_MAXIMO}, ou deixe vazio.` : erro}</Aviso>}
+        {(falta || erro) && <Aviso>{falta ? `Digite o degrau em kg, de ${formatar(DEGRAU_MINIMO)} a ${DEGRAU_MAXIMO}, ou deixe vazio.` : erro}</Aviso>}
         <BotaoPrincipal type="submit" disabled={ocupado}>
           {exemplo ? 'Salvar regulagem' : 'Salvar degrau'}
         </BotaoPrincipal>

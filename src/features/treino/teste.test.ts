@@ -143,3 +143,42 @@ test('a menor carga pesada oferece a troca, e não conta como série', () => {
   expect(validas(item)).toEqual([])
   expect(meta(item, [], r)).toEqual({ kg: 5, n: 10 })
 })
+
+// ---- Achados da revisão independente ----
+
+test('Smith só com a barra: "6 ou mais" sobe, e só um teste pesado pede troca', () => {
+  const smith = { ...tres, inicial: 0 }
+  const r = testar(['6+', '6+', '2-3'], smith, vazio({ exercicio: 'stiff-smith' }))
+  expect(r.cargas).toEqual([0, 2.5, 5])
+  expect(r.estado).toMatchObject({ fase: 'fim', kg: 5, fechou: true })
+  expect(testar(['0-1'], smith, vazio({ exercicio: 'stiff-smith' })).estado).toMatchObject({ kg: 0, pesada: true })
+})
+
+test('teste herdado de outra faixa é julgado pela faixa em que foi feito', () => {
+  const seis = { reps: '6–8' }
+  const { item } = testar(['6+', '6+', '6+', '6+', '6+'], tres, vazio(seis))
+  const treino = com(item, { kg: 45, n: 6 }, { kg: 45, n: 6 }, { kg: 45, n: 6 })
+  expect(estadoTeste(vazio(), [treino], tres)).toMatchObject({ fase: 'testar', kg: 55 })
+})
+
+test('teste interrompido, sem nenhuma série, continua no próximo treino', () => {
+  const { item } = testar(['6+', '6+'])
+  expect(estadoTeste(vazio(), [item], tres)).toMatchObject({ fase: 'testar', kg: 30, numero: 1, origem: 'continua' })
+  const leve = testar(['6+', '0-1']).item
+  expect(estadoTeste(vazio(), [leve], tres)).toMatchObject({ fase: 'fim', kg: 20 })
+  expect(meta(vazio(), [leve], tres)).toEqual({ kg: 20, n: 10 })
+  // Refazer interrompido também continua, mesmo com séries de antes dele.
+  const antes = com(vazio(), { kg: 60 }, { kg: 60 })
+  const refeito = testar(['0-1'], tres, { ...antes, refazer: { kg: 55, desde: em() } }).item
+  expect(estadoTeste(vazio(), [refeito], tres)).toMatchObject({ fase: 'testar', kg: 50 })
+})
+
+test('"Por que essa carga?" não diz que faltou repetição quando a meta foi batida', () => {
+  const semFechar = com(testar(['6+', '6+', '6+', '6+', '6+']).item, { kg: 45 })
+  expect(motivoDaCarga(semFechar, [], tres)).toMatch(/continua no próximo treino/)
+  expect(motivoDaCarga(com(testar(['6+', '0-1']).item, { kg: 20 }), [], tres)).toMatch(/seu teste/)
+  expect(motivoDaCarga(com(testar(['6+', '0-1']).item, { kg: 20, n: 8 }), [], tres)).toMatch(/fez menos/)
+  const refeito = testar(['2-3'], tres, { ...com(vazio(), { kg: 60 }), refazer: { kg: 55, desde: em() } }).item
+  expect(motivoDaCarga(refeito, [], tres)).toMatch(/seu teste/)
+  expect(motivoDaCarga(com(refeito, { kg: 50 }), [], tres)).toMatch(/mudou a carga/)
+})

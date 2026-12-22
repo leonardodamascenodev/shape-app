@@ -182,6 +182,7 @@ test.each<[string, (b: Solto) => void]>([
   ['resposta de teste desconhecida', (b) => (b.dados.treinosFeitos[0].sessao.itens[0].feitas[0].teste = 'talvez')],
   ['teste refeito sem carga', (b) => (b.dados.emAndamento[0].itens[0].refazer = { desde: b.exportadoEm })],
   ['degrau zero', (b) => (b.dados.guias = [{ exercicio: 'leg-press', degrau: 0 }])],
+  ['degrau minúsculo', (b) => (b.dados.guias = [{ exercicio: 'leg-press', degrau: 0.001 }])],
   ['exercício desconhecido em andamento', (b) => (b.dados.emAndamento[0].itens[0].exercicio = 'voar')],
   ['descanso sem fim', (b) => (b.dados.emAndamento[0].descanso = { inicio: b.exportadoEm })],
   ['em andamento sem ficha', (b) => delete b.dados.emAndamento[0].ficha],

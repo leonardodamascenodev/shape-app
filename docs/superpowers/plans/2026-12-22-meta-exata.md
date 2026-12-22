@@ -1,6 +1,6 @@
 # Meta exata: plano
 
-> **Para agentes:** SUB-SKILL OBRIGATÓRIA: superpowers:executing-plans (execução nativa). Os passos usam `- [ ]`.
+> **Para agentes:** SUB-SKILL OBRIGATÓRIA: superpowers:executing-plans (execução nativa). Os passos usam `- [x]`.
 
 **Goal:** o app diz carga e repetições de cada série; a pessoa arrasta e só corrige o que saiu diferente.
 **Architecture:** regras em funções puras calculadas do histórico (`degraus.ts`, `teste.ts`, `cargas.ts`), transições em `sessao.ts`, telas só mostram. Nada de tabela nova.
@@ -25,17 +25,17 @@
 - `acima(id, kg, degrau?)`, `abaixo(id, kg, degrau?): number | null`, `subida(id, kg, regras): { kg; grande }`, `cargaInicial(id, pessoa, degrau?)`
 - `Resposta`, `estadoTeste(item, anteriores, regras): EstadoTeste | null`, `revalidar(item, anteriores, regras)`
 - `sugerir(item, historico, regras?)`, `meta(item, historico, regras?)` no lugar de `preencher`, `pedeTroca(...)`
-- [ ] Testes que falham: tabelas do documento, uma linha por regra. Implementar. `npm test`. Commit.
+- [x] Testes que falham: tabelas do documento, uma linha por regra. Implementar. `npm test`. Commit.
 
 ### Tarefa 2: sessão e dados
 **Files:** `sessao.ts`, `db/{tipos,acoes,backup}.ts` e testes.
 **Produces:** `fazer(s, valores, agora, { vistas, teste? })`, `responderTeste(s, em, resposta)`, `responderTecnica(s, em, tecnica)`, `refazerTeste(s, kg, agora)`, `conferirTeste(s, em, revalidar)`, `salvarRegulagem(id, texto, degrau?)`, `avisar(chave)`.
-- [ ] Testes que falham: arraste duplo; descanso de 60 s; mudar resposta; formatos 1 a 5. Implementar. `npm test`. Commit.
+- [x] Testes que falham: arraste duplo; descanso de 60 s; mudar resposta; formatos 1 a 5. Implementar. `npm test`. Commit.
 
 ### Tarefa 3: telas
 **Files:** `ativo/{TreinoAtivo,PassoSerie,PassoDescanso,Resumo,Opcoes,Regulagem,AlertaDescanso,FaixaAtivo}.tsx`; criar `ativo/{TesteDeCarga,FizDiferente}.tsx`; `DetalheFeito.tsx`, `GuiaIniciante.tsx`, `Ficha.tsx`, README.
-- [ ] Testes que falham: os 8 casos pedidos e o Review Focus, pelo app inteiro. Implementar. `npm test`. Commit.
+- [x] Testes que falham: os 8 casos pedidos e o Review Focus, pelo app inteiro. Implementar. `npm test`. Commit.
 
 ### Tarefa 4: entrega
-- [ ] Chrome em 390 × 844, claro e escuro; atualização da versão publicada com treino em andamento.
-- [ ] Simulação de 6 treinos. Revisão independente. Corrigir com teste. Merge, push, conferir a página.
+- [x] Chrome em 390 × 844, claro e escuro; atualização da versão publicada com treino em andamento.
+- [x] Simulação de 6 treinos. Revisão independente. Corrigir com teste. Merge, push, conferir a página.

@@ -18,7 +18,7 @@ Ritmo: **+1 em cada série abaixo do topo (escolhido)**, em vez de +1 só na pri
 - **Mesma carga:** repete a última vez, com +1 em cada série abaixo do topo. Prancha: +5 s.
 - **Subiu, reduziu ou veio de outra faixa:** mínimo da faixa.
 - **"Não deu" na última vez:** repete, sem +1. No topo, a carga não sobe.
-- **Reduzir 10%** depois de 3 treinos abaixo do mínimo: igual. Barra livre nunca desce abaixo da barra.
+- **Reduzir 10%** depois de 3 treinos abaixo do mínimo: igual, até uma carga que exista no aparelho. Barra livre nunca desce abaixo da barra.
 - **Correção no treino:** com menos repetições, as próximas não pedem mais do que isso; com outra carga, repetem a carga e as repetições corrigidas.
 
 ## Aumento
@@ -29,7 +29,7 @@ Ritmo: **+1 em cada série abaixo do topo (escolhido)**, em vez de +1 só na pri
 | Máquina de pino | 5 kg |
 | Peso extra | 2,5 kg, com o % sobre corpo + extra |
 
-- Outro degrau pode ser salvo junto com a regulagem. Também em ⋯, para exercício sem o que regular.
+- Outro degrau pode ser salvo junto com a regulagem. De 0,5 a 50 kg. Também em ⋯, para exercício sem o que regular.
 - Degrau de menos de 2%: sobe quantos forem precisos para chegar a 2%.
 - Degrau de mais de 10%: com todas as séries no topo, busca mais 2 repetições em todas (+1 por treino), depois sobe.
 - Smith só com a barra sobe direto: o peso dela é desconhecido.
@@ -67,7 +67,7 @@ Exercício com carga e sem histórico. Ordem: guia → teste → séries. Barra 
 - **Limite:** 3 testes por treino; até 5 enquanto a resposta for "6 ou mais".
 - Nunca sugere carga igual ou maior que uma que já ficou pesada no mesmo teste. Entre dois degraus, fica a menor.
 - **Descanso:** o do exercício; 60 s depois de "6 ou mais".
-- **Sem fechar:** usa a melhor carga hoje e continua no próximo treino. Se a pessoa treinou com outra carga, vale a dela, e o teste termina.
+- **Sem fechar:** usa a melhor carga hoje e continua no próximo treino. Se a pessoa treinou com outra carga, vale a dela, e o teste termina. Vale também para o teste interrompido antes da 1ª série: encerrar o treino o guarda.
 - **Carga mínima pesada:** oferece trocar o exercício. O mesmo vale para a barra fixa sem peso extra abaixo do mínimo.
 - **Sem resposta:** a pergunta continua na tela depois do descanso, e a próxima carga só aparece depois dela. Dá para mudar a resposta.
 - A série que acerta a carga conta como a 1ª. As outras são teste: fora de volume, recordes e contagem.

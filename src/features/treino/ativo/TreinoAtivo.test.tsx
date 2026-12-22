@@ -747,7 +747,7 @@ test('o toque que dispensa o "Bora!" não responde à pergunta', async () => {
   passar(120.2)
   const alerta = (await screen.findByText('Bora!', {}, { timeout: 2000 })).closest('[role=alert]')!
   expect(alerta.className).not.toMatch(/pointer-events-none/)
-  within(alerta as HTMLElement).getByText('teste de carga')
+  within(alerta as HTMLElement).getByText('falta responder ao teste')
 })
 
 test('exercício com histórico não testa; "Refazer teste" começa abaixo da última carga', async () => {
@@ -776,4 +776,43 @@ test('o degrau anotado muda a próxima carga', async () => {
   await screen.findByText('65 kg × 6')
   await salvarRegulagem('supino-reto', 'suporte no 8')
   expect(await banco.guias.get('supino-reto')).toMatchObject({ regulagem: 'suporte no 8', degrau: 5 })
+})
+
+test('encerrar só com testes feitos guarda o treino, e o teste continua no próximo', async () => {
+  await iniciarTreino('push')
+  abrirApp()
+  await tocar('Concluí a série')
+  await tocar('6 ou mais')
+  await screen.findByText(/Teste de carga 2: 6 kg/)
+  await opcao('Encerrar treino')
+  await tocar('Encerrar treino')
+  await titulo('Resumo do treino')
+  await tocar('Salvar treino')
+  await screen.findByText(/Feito hoje/)
+  passar(86400)
+  await act(() => iniciarTreino('push'))
+  await screen.findByText('6 kg × 8')
+  screen.getByText(/continua de onde parou/)
+})
+
+test('o toque que dispensa o "Bora!" não troca a carga do teste', async () => {
+  await iniciarTreino('push')
+  abrirApp()
+  await tocar('Concluí a série')
+  await tocar('6 ou mais')
+  await screen.findByText(/Teste de carga 2: 6 kg/)
+  await new Promise((r) => setTimeout(r, 300))
+  passar(60.2)
+  const alerta = (await screen.findByText('Bora!', {}, { timeout: 2000 })).closest('[role=alert]')!
+  await waitFor(() => expect(alerta.className).not.toMatch(/pointer-events-none/))
+})
+
+test('degrau pequeno demais é recusado', async () => {
+  await historico()
+  await iniciarTreino('upper')
+  abrirApp()
+  await opcao('Regulagem e degrau da carga')
+  await escrever(/De quanto em quanto/, '0,1')
+  await tocar('Salvar regulagem')
+  expect((await screen.findByRole('alert')).textContent).toMatch(/0,5/)
 })
