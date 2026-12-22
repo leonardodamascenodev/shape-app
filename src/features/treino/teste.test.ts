@@ -182,3 +182,12 @@ test('"Por que essa carga?" não diz que faltou repetição quando a meta foi ba
   expect(motivoDaCarga(refeito, [], tres)).toMatch(/seu teste/)
   expect(motivoDaCarga(com(refeito, { kg: 50 }), [], tres)).toMatch(/mudou a carga/)
 })
+
+test('mudar a carga inicial só vale para quem ainda não começou o teste', () => {
+  const nova = { ...tres, inicial: 35 }
+  const comecado = testar(['6+']).item
+  expect(estadoTeste(vazio(), [], nova)).toMatchObject({ kg: 35, origem: 'inicio' })
+  expect(estadoTeste(comecado, [], nova)).toEqual(estadoTeste(comecado, [], tres)) // no meio do treino
+  expect(estadoTeste(vazio(), [comecado], nova)).toEqual(estadoTeste(vazio(), [comecado], tres)) // continua no próximo
+  expect(estadoTeste(vazio(), [com(vazio(), {})], nova)).toBeNull() // já tem carga
+})

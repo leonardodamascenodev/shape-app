@@ -79,12 +79,15 @@ export function subida(id: string, kg: number, { degrau, pesoCorpo }: Regras): {
   return { kg: nova, grande: aumento !== null && aumento > LIMITE + 1e-9, aumento }
 }
 
+/** Em máquina, 10% do corpo fica leve demais neles e gasta testes à toa. */
+const ISOLADORES_DE_PERNA = ['cadeira-extensora', 'mesa-flexora', 'cadeira-flexora', 'cadeira-abdutora', 'panturrilha-em-pe', 'panturrilha-sentado']
+
 /** Estimativa leve para começar o teste. Percentuais nossos, de propósito baixos: não há tabela confiável para máquinas. */
 export function cargaInicial(id: string, pessoa: { pesoKg: number; sexo: Sexo; experiencia: Experiencia }, degrau?: number): number {
   const { composto, vezes = tipo(id) === 'halter' ? 2 : 1 } = info(id)
   const minima = cargaMinima(id, degrau)
   if (aceitaZero(id)) return 0
-  const parte = id === 'leg-press' ? 0.4 : composto ? 0.2 : 0.1
+  const parte = id === 'leg-press' ? 0.4 : ISOLADORES_DE_PERNA.includes(id) ? 0.25 : composto ? 0.2 : 0.1
   const total = pessoa.pesoKg * parte * (pessoa.sexo === 'feminino' ? 0.6 : 1) * (pessoa.experiencia === 'intermediario' ? 1.5 : 1)
   // O percentual é da carga total: divide pelos halteres e pelos lados.
   const alvo = total / vezes

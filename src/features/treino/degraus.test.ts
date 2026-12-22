@@ -43,7 +43,16 @@ const homem = { pesoKg: 80, sexo: 'masculino', experiencia: 'iniciante' } as con
 test.each<[string, string, number]>([
   ['leg press, 40%', 'leg-press', 30], // 32 kg, para baixo
   ['composto de pino, 20%', 'supino-maquina', 15],
-  ['isolador, 10%', 'cadeira-extensora', 5],
+  ['isolador de perna, 25%', 'cadeira-extensora', 20],
+  ['mesa flexora', 'mesa-flexora', 20],
+  ['cadeira flexora', 'cadeira-flexora', 20],
+  ['abdutora', 'cadeira-abdutora', 20],
+  ['panturrilha em pé', 'panturrilha-em-pe', 20],
+  ['panturrilha sentado, com anilhas', 'panturrilha-sentado', 20],
+  ['isolador de braço, 10%', 'triceps-corda', 5],
+  ['isolador de peito, 10%', 'crucifixo-maquina', 5],
+  ['abdominal, 10%', 'abdominal-maquina', 5],
+  ['glúteo na polia, 10% e um lado', 'gluteo-polia', 5],
   ['dois halteres: metade em cada', 'supino-halteres', 8],
   ['um halter, um lado: metade', 'remada-unilateral', 8],
   ['dois halteres e um lado só', 'agachamento-bulgaro', 4],
@@ -58,11 +67,13 @@ test.each<[string, string, number]>([
 test('carga inicial: sexo, experiência e degrau', () => {
   expect(cargaInicial('leg-press', { ...homem, sexo: 'feminino' })).toBe(17.5)
   expect(cargaInicial('supino-maquina', { ...homem, experiencia: 'intermediario' })).toBe(20)
+  expect(cargaInicial('cadeira-extensora', { ...homem, sexo: 'feminino' })).toBe(10)
+  expect(cargaInicial('cadeira-extensora', { ...homem, experiencia: 'intermediario' })).toBe(30)
   expect(cargaInicial('supino-maquina', homem, 7)).toBe(14)
   for (const id of Object.keys(EXERCICIOS)) expect(cargaInicial(id, { ...homem, pesoKg: 250 })).toBeLessThanOrEqual(100)
 })
 
 test('degrau minúsculo, salvo ou importado, é ignorado em vez de travar', () => {
-  expect(cargaInicial('mesa-flexora', homem, 0.001)).toBe(5)
+  expect(cargaInicial('mesa-flexora', homem, 0.001)).toBe(20)
   expect(acima('mesa-flexora', 20, 0.004)).toBe(25)
 })

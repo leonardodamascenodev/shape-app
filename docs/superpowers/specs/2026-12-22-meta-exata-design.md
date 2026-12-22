@@ -49,7 +49,7 @@ Uma vez por exercício, opcional, no descanso após a última série. Na última
 ## Teste de carga
 Exercício com carga e sem histórico. Ordem: guia → teste → séries. Barra fixa não tem teste.
 
-**Carga inicial,** "estimativa leve para começar", trocada com um toque em − ou +. Percentual do peso corporal, da carga total: leg press 40%, outros compostos 20%, isoladores 10%. Mulher × 0,6; intermediário × 1,5. **São números nossos, sem fonte.**
+**Carga inicial,** "estimativa leve para começar", trocada com um toque em − ou +. Percentual do peso corporal, da carga total: leg press 40%, outros compostos 20%, isoladores de perna em máquina (extensora, flexoras, abdutora e panturrilhas) 25%, outros isoladores 10%. Mulher × 0,6; intermediário × 1,5. **São números nossos, sem fonte.**
 - Dois halteres: metade em cada. Um lado só: metade.
 - Arredonda para baixo, até uma carga que exista. Barra livre: no mínimo a barra (20 kg; 10 kg nas de rosca e tríceps). Smith: só a barra.
 
