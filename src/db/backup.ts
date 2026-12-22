@@ -1,0 +1,187 @@
+import { TREINO_IDS } from '../features/treino/plano'
+import { dataLocal, dataValida, somarDias, type DataLocal } from '../lib/datas'
+import { banco } from './banco'
+import { SINAIS, type Config, type Perfil } from './tipos'
+
+const FORMATO = 1
+
+type Linha = Record<string, unknown>
+export type Backup = { app: 'shape'; formato: typeof FORMATO; exportadoEm: string; dados: Record<string, Linha[]> }
+
+/** Falha com mensagem pronta para mostrar na tela. */
+export class ErroBackup extends Error {}
+
+export async function montarBackup(): Promise<Backup> {
+  // Uma transação só: o arquivo é um retrato de um único momento.
+  const dados = await banco.transaction('r', banco.tables, async () => {
+    const saida: Record<string, Linha[]> = {}
+    for (const tabela of banco.tables) saida[tabela.name] = await tabela.toArray()
+    return saida
+  })
+  return { app: 'shape', formato: FORMATO, exportadoEm: new Date().toISOString(), dados }
+}
+
+export function arquivoDoBackup(b: Backup): File {
+  const nome = `shape-backup-${dataLocal(new Date(b.exportadoEm))}.json`
+  return new File([JSON.stringify(b)], nome, { type: 'application/json' })
+}
+
+// ---- Validação: o arquivo inteiro é conferido antes de tocar no banco. ----
+
+type Regra = (v: unknown) => boolean
+
+const objeto = (v: unknown): v is Linha => typeof v === 'object' && v !== null && !Array.isArray(v)
+const texto: Regra = (v) => typeof v === 'string' && v.trim() !== ''
+const numero: Regra = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0
+const positivo: Regra = (v) => numero(v) && v !== 0
+const instante: Regra = (v) => typeof v === 'string' && /^\d{4}-\d\d-\d\dT/.test(v) && !Number.isNaN(Date.parse(v))
+const ou =
+  (regra: Regra, valor: unknown): Regra =>
+  (v) =>
+    v === valor || regra(v)
+const um =
+  (...opcoes: readonly unknown[]): Regra =>
+  (v) =>
+    opcoes.includes(v)
+const lista =
+  (regra: Regra, min = 0): Regra =>
+  (v) =>
+    Array.isArray(v) && v.length >= min && v.every(regra)
+const semRepetir =
+  (regra: Regra): Regra =>
+  (v) =>
+    regra(v) && new Set(v as unknown[]).size === (v as unknown[]).length
+const forma =
+  (campos: Record<string, Regra>): Regra =>
+  (v) =>
+    objeto(v) && Object.entries(campos).every(([campo, regra]) => regra(v[campo]))
+
+const treino = forma({
+  id: um(...TREINO_IDS),
+  ordem: numero,
+  nome: texto,
+  rir: texto,
+  minutos: numero,
+  itens: lista(
+    forma({
+      exercicio: texto,
+      nome: texto,
+      series: positivo,
+      reps: texto,
+      descanso: numero,
+      porLado: um(true, undefined),
+    }),
+    1,
+  ),
+})
+
+const TABELAS: Record<string, { chave: string; linha: Regra }> = {
+  perfil: {
+    chave: 'id',
+    linha: forma({
+      id: um('eu'),
+      nome: texto,
+      nascimento: dataValida,
+      sexo: um('masculino', 'feminino'),
+      alturaCm: positivo,
+      objetivo: um('ganhar', 'manter', 'definir'),
+      dias: semRepetir(lista(um(0, 1, 2, 3, 4, 5, 6), 1)),
+      minutos: um(45, 60, 75),
+      experiencia: um('iniciante', 'intermediario'),
+      prontidao: semRepetir(lista(um(...SINAIS))),
+      limitacoes: semRepetir(lista(um('ombro', 'joelho', 'lombar', 'punho'))),
+      metas: forma({
+        pesoBase: positivo,
+        tmb: positivo,
+        gasto: positivo,
+        kcal: positivo,
+        proteina: positivo,
+        gordura: positivo,
+        carbo: numero,
+        aguaMl: positivo,
+      }),
+      criadoEm: dataValida,
+    }),
+  },
+  plano: { chave: 'id', linha: treino },
+  treinosFeitos: {
+    chave: 'data',
+    linha: forma({ data: dataValida, feitoEm: ou(instante, null), treinoId: um(...TREINO_IDS), ficha: treino }),
+  },
+  pesos: { chave: 'data', linha: forma({ data: dataValida, kg: positivo }) },
+  cinturas: { chave: 'data', linha: forma({ data: dataValida, cm: positivo }) },
+  agua: { chave: 'data', linha: forma({ data: dataValida, goles: lista(positivo) }) },
+  config: {
+    chave: 'id',
+    linha: forma({ id: um('eu'), ultimoBackup: ou(dataValida, null), adiadoAte: ou(dataValida, null) }),
+  },
+}
+
+export function lerBackup(conteudo: string): Backup {
+  let b: unknown
+  try {
+    b = JSON.parse(conteudo)
+  } catch {
+    b = null
+  }
+  if (!objeto(b) || b.app !== 'shape') throw new ErroBackup('Esse arquivo não é um backup do Shape.')
+  if (typeof b.formato === 'number' && b.formato > FORMATO) {
+    throw new ErroBackup('Esse backup veio de uma versão mais nova. Atualize o Shape e tente de novo.')
+  }
+
+  const danificado = new ErroBackup('Esse backup está incompleto ou danificado. Seus dados não mudaram.')
+  const { dados } = b
+  if (b.formato !== FORMATO || !instante(b.exportadoEm) || !objeto(dados)) throw danificado
+  for (const [nome, { chave, linha }] of Object.entries(TABELAS)) {
+    const linhas = dados[nome]
+    if (!Array.isArray(linhas) || !linhas.every(linha)) throw danificado
+    if (new Set(linhas.map((l) => l[chave])).size !== linhas.length) throw danificado
+  }
+  const quantas = (nome: string) => (dados[nome] as Linha[]).length
+  if (quantas('perfil') !== 1 || quantas('plano') !== TREINO_IDS.length) throw danificado
+  return b as Backup
+}
+
+/** Troca tudo o que está no aparelho. Se algo falhar, a transação desfaz a troca inteira. */
+export async function restaurarBackup(b: Backup): Promise<void> {
+  const hoje = dataLocal()
+  const exportado = dataLocal(new Date(b.exportadoEm))
+  await banco.transaction('rw', banco.tables, async () => {
+    for (const tabela of banco.tables) {
+      await tabela.clear()
+      await tabela.bulkAdd(b.dados[tabela.name] ?? [])
+    }
+    await banco.config.put({ id: 'eu', ultimoBackup: exportado < hoje ? exportado : hoje, adiadoAte: null })
+  })
+}
+
+function baixar(arquivo: File) {
+  const link = document.createElement('a')
+  const url = URL.createObjectURL(arquivo)
+  link.href = url
+  link.download = arquivo.name
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 60_000)
+}
+
+/** Chamar direto no toque: o Safari recusa `share` se houver espera antes dele. */
+export async function enviarBackup(arquivo: File): Promise<'enviado' | 'baixado' | 'cancelado'> {
+  const dados = { files: [arquivo] }
+  if (navigator.canShare?.(dados)) {
+    try {
+      await navigator.share(dados)
+      return 'enviado'
+    } catch (erro) {
+      if (erro instanceof DOMException && erro.name === 'AbortError') return 'cancelado'
+    }
+  }
+  baixar(arquivo)
+  return 'baixado'
+}
+
+const DIAS_SEM_BACKUP = 30
+
+export function precisaLembrar(hoje: DataLocal, perfil: Perfil, config: Config): boolean {
+  if (config.adiadoAte && hoje < config.adiadoAte) return false
+  return hoje >= somarDias(config.ultimoBackup ?? perfil.criadoEm, DIAS_SEM_BACKUP)
+}
