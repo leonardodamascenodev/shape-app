@@ -10,6 +10,8 @@ Tocar em "Iniciar treino" e ser conduzido até o resumo: exercício, série, car
 1. **Esta:** treino ativo, cargas, descanso, trocas, recordes, sugestão de carga, resumo.
 2. **Depois, com desenho próprio:** edição do plano e dos descansos, volume semanal por músculo, deload, tela do exercício com gráfico e "Por que esse treino?".
 
+   Inclui testar um aviso com o celular bloqueado. O timer do iPhone pelo app Atalhos foi avaliado e descartado: ele pausa a música, troca de app a cada série e não acompanha mudanças no descanso. Falta testar um atalho que mostre uma notificação com vibração.
+
 Fora das duas: feed, streak e conquistas (etapa 7).
 
 ## O que seria um fracasso
