@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "icones": "node scripts/icones.mjs"
+    "icones": "node scripts/icones.mjs",
+    "fotos": "node scripts/exercicios.mjs"
   },
   "dependencies": {
     "dexie": "^4.4.7",

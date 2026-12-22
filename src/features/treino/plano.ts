@@ -1,4 +1,4 @@
-import { EXERCICIOS, type Limitacao } from './exercicios'
+import { info, proibido as naoPode, type Limitacao } from './exercicios'
 
 export type { Limitacao }
 export type TreinoId = 'upper' | 'lower' | 'push' | 'pull' | 'legs'
@@ -94,11 +94,9 @@ const BASE: { id: TreinoId; nome: string; linhas: Linha[] }[] = [
 
 export const TREINO_IDS = BASE.map((t) => t.id)
 
-const info = (id: string) => EXERCICIOS[id]!
-
 /** Troca o que a limitação não permite, sem repetir exercício na ficha. */
 function adaptar(linhas: Linha[], limitacoes: Limitacao[]): Linha[] {
-  const proibido = (id: string) => info(id).evitar?.some((l) => limitacoes.includes(l)) ?? false
+  const proibido = (id: string) => naoPode(id, limitacoes)
   const naFicha = new Set(linhas.map(([id]) => id).filter((id) => !proibido(id)))
   return linhas.flatMap((linha): Linha[] => {
     const [id, series, reps, descanso] = linha

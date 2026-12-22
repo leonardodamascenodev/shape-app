@@ -17,6 +17,8 @@ export default defineConfig({
       // "prompt": a versão nova espera o toque em "Atualizar".
       registerType: 'prompt',
       includeAssets: ['icons/apple-touch-icon.png'],
+      // As fotos dos exercícios entram no pré-cache: na academia o sinal costuma ser ruim.
+      workbox: { globPatterns: ['**/*.{js,css,html,webp}'] },
       manifest: {
         id: base,
         name: 'Shape',
