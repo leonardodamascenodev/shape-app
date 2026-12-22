@@ -27,7 +27,7 @@ test('o onboarding grava tudo junto', async () => {
   expect(await banco.plano.count()).toBe(5)
   expect(await banco.pesos.toArray()).toEqual([{ data: '2026-01-08', kg: 60 }])
   expect(await banco.cinturas.toArray()).toEqual([{ data: '2026-01-08', cm: 70 }])
-  expect(await banco.config.get('eu')).toEqual({ id: 'eu', ultimoBackup: null, adiadoAte: null })
+  expect(await banco.config.get('eu')).toEqual({ id: 'eu', ultimoBackup: null, adiadoAte: null, fichasRevisadas: true })
 })
 
 test('se uma gravação do onboarding falhar, nada fica pela metade', async () => {

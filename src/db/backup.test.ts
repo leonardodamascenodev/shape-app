@@ -29,7 +29,7 @@ test('exportar, apagar tudo e importar devolve os mesmos dados', async () => {
   const texto = await arquivoDoBackup(await montarBackup()).text()
   await Promise.all(banco.tables.map((t) => t.clear()))
   await restaurarBackup(lerBackup(texto))
-  expect(await tudo()).toEqual({ ...antes, config: [{ id: 'eu', ultimoBackup: '2026-01-08', adiadoAte: null }] })
+  expect(await tudo()).toEqual({ ...antes, config: [{ id: 'eu', ultimoBackup: '2026-01-08', adiadoAte: null, fichasRevisadas: true }] })
 })
 
 test('importar substitui, sem misturar com o que havia', async () => {
@@ -74,7 +74,7 @@ test.each(['', '{', 'null', '[]', '42'])('recusa o texto "%s"', (texto) => {
 })
 
 test('arquivo de versão mais nova pede para atualizar', () => {
-  expect(() => lerBackup('{"app":"shape","formato":4}')).toThrow(/Atualize o Shape/)
+  expect(() => lerBackup('{"app":"shape","formato":5}')).toThrow(/Atualize o Shape/)
 })
 
 test('falha no meio da importação mantém os dados anteriores', async () => {
@@ -140,7 +140,7 @@ test('ida e volta com cargas, treino em andamento e preferência do bipe', async
   const backup = lerBackup(JSON.stringify(await montarBackup()))
   await Promise.all(banco.tables.map((t) => t.clear()))
   await restaurarBackup(backup)
-  expect(await tudo()).toEqual({ ...antes, config: [{ id: 'eu', ultimoBackup: '2026-01-09', adiadoAte: null, bipe: false }] })
+  expect(await tudo()).toEqual({ ...antes, config: [{ id: 'eu', ultimoBackup: '2026-01-09', adiadoAte: null, bipe: false, fichasRevisadas: true }] })
 })
 
 test('importa o backup da etapa 2 e troca o treino em andamento', async () => {

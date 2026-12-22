@@ -1,7 +1,7 @@
 import { Arrastar } from '../../../components/Arrastar'
 import { cronometro } from '../../../lib/datas'
 import { useAgora } from '../../../lib/relogio'
-import { faixa, passo, preencher, usaCarga, type ItemSessao } from '../cargas'
+import { faixa, preencher, serieDeAquecimento, usaCarga, type ItemSessao } from '../cargas'
 import type { posicao, Sessao } from '../sessao'
 import { blocoDaSerie } from '../tecnica'
 import { motivoDaCarga, textoCarga } from '../textos'
@@ -9,13 +9,6 @@ import { Boneco } from './Boneco'
 import { BlocoDaSerie } from './Conferencia'
 
 type Onde = NonNullable<ReturnType<typeof posicao>>
-
-/** Metade da carga, arredondada para baixo no passo do aparelho. */
-export function serieDeAquecimento(item: ItemSessao, anteriores: ItemSessao[]): { kg: number | null; n: number } {
-  const { kg } = preencher(item, anteriores)
-  const p = passo(item.exercicio)
-  return { kg: kg ? Math.max(p, Math.floor(kg / 2 / p) * p) : kg, n: faixa(item.reps).min }
-}
 
 function DescansoAcabou({ fim }: { fim: string }) {
   const passou = (useAgora() - Date.parse(fim)) / 1000

@@ -85,7 +85,7 @@ export function sugerir(item: ItemFicha, historico: ItemSessao[]): Sugestao {
     tres.length === 3 && tres.every((i) => cargaDeTrabalho(i) === kg && validas(i).some((s) => s.kg === kg && s.n < min))
   const p = passo(item.exercicio)
   const menor = Math.min(Math.round((kg * 0.9) / p) * p, kg - p)
-  if (emQueda && menor > 0) return { kg: menor, motivo: 'descer' }
+  if (emQueda && (aceitaZero(item.exercicio) ? menor >= 0 : menor > 0)) return { kg: menor, motivo: 'descer' }
   return { kg, motivo: 'manter' }
 }
 
@@ -101,6 +101,14 @@ export function preencher(item: ItemSessao, historico: ItemSessao[]): { kg: numb
   }
   const mesmaCarga = ['manter', 'tecnica'].includes(sugestao.motivo) && (naUltimaVez?.kg ?? null) === sugestao.kg
   return { kg: sugestao.kg, n: mesmaCarga && naUltimaVez ? naUltimaVez.n : faixa(item.reps).min }
+}
+
+/** Metade da carga, arredondada para baixo no passo do aparelho. Onde zero vale, uma carga pequena aquece sem peso. */
+export function serieDeAquecimento(item: ItemSessao, anteriores: ItemSessao[]): { kg: number | null; n: number } {
+  const { kg } = preencher(item, anteriores)
+  const p = passo(item.exercicio)
+  const minimo = aceitaZero(item.exercicio) ? 0 : p
+  return { kg: kg ? Math.max(minimo, Math.floor(kg / 2 / p) * p) : kg, n: faixa(item.reps).min }
 }
 
 /** Epley. Acima de 12 repetições a estimativa perde a validade. */

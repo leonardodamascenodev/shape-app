@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { EXERCICIOS, livre, proibido } from './exercicios'
-import { gerarPlano, type Limitacao } from './plano'
+import { gerarPlano, revisarFicha, type Limitacao, type Treino } from './plano'
 
 const base = { experiencia: 'intermediario', minutos: 60, limitacoes: [] as Limitacao[] } as const
 const resumo = (t: ReturnType<typeof gerarPlano>[number]) => t.itens.map((i) => `${i.nome} | ${i.series} x ${i.reps} | ${i.descanso}`)
@@ -137,4 +137,51 @@ test('todo exercício livre tem equivalente em máquina, e a máquina não é li
     expect(EXERCICIOS[id]!.maquinas?.length, id).toBeGreaterThan(0)
     for (const m of EXERCICIOS[id]!.maquinas!) expect(EXERCICIOS[m] && !livre(m), m).toBe(true)
   }
+})
+
+test('com limitação no ombro, uma elevação lateral só, na polia, com as séries da que saiu', () => {
+  const todas: Limitacao[] = ['joelho', 'lombar', 'punho']
+  for (let mascara = 0; mascara < 8; mascara++)
+    for (const experiencia of ['iniciante', 'intermediario'] as const)
+      for (const preferencia of ['misto', 'maquinas'] as const)
+        for (const minutos of [45, 60, 75] as const) {
+          const limitacoes: Limitacao[] = ['ombro', ...todas.filter((_, i) => mascara & (1 << i))]
+          const push = gerarPlano({ experiencia, minutos, limitacoes, preferencia })[2]!
+          const elevacoes = push.itens.filter((i) => i.exercicio.startsWith('elevacao-lateral'))
+          expect(elevacoes).toMatchObject([{ exercicio: 'elevacao-lateral-polia', series: experiencia === 'iniciante' ? 3 : 4, reps: '12–15', porLado: true }])
+        }
+})
+
+const antiga = (): Treino => {
+  const push = gerarPlano({ ...base, minutos: 75 })[2]!
+  const elevacao = (exercicio: string, nome: string, series: number) => ({ exercicio, nome, series, reps: '12–15', descanso: 60 })
+  return {
+    ...push,
+    itens: [
+      push.itens[0]!,
+      { ...push.itens[1]!, exercicio: 'supino-smith', nome: 'Supino reto no Smith', series: 5 },
+      elevacao('elevacao-lateral-polia', 'Elevação lateral na polia', 3),
+      elevacao('elevacao-lateral-halteres', 'Elevação lateral com halteres', 4),
+      push.itens[5]!,
+    ],
+  }
+}
+
+test('revisar a ficha salva junta as elevações e não toca no resto, nem no que foi trocado', () => {
+  const ficha = antiga()
+  const nova = revisarFicha(ficha, ['ombro'])
+  expect(nova.itens).toEqual([
+    ficha.itens[0],
+    ficha.itens[1],
+    { ...ficha.itens[2], series: 4, porLado: true },
+    ficha.itens[4],
+  ])
+  expect(revisarFicha(nova, ['ombro'])).toEqual(nova)
+})
+
+test('revisar sem limitação no ombro só marca "cada lado"; ficha sem a polia fica idêntica', () => {
+  const ficha = antiga()
+  const nova = revisarFicha(ficha, [])
+  expect(nova.itens).toEqual(ficha.itens.map((i) => (i.exercicio === 'elevacao-lateral-polia' ? { ...i, porLado: true } : i)))
+  for (const t of gerarPlano(base)) expect(revisarFicha(t, ['ombro'])).toBe(t)
 })

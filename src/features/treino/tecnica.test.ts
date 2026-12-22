@@ -60,3 +60,12 @@ test('corrigir a resposta apaga o ponto que faltava', () => {
   expect(nova).toStrictEqual({ kg: 40, n: 8, em: s.em, tecnica: 'deu' })
   expect(corrigir(sessao, s.em, { kg: 40, n: 8 }).itens[0]!.feitas[0]).toStrictEqual({ kg: 40, n: 8, em: s.em })
 })
+
+test('quando a carga sobe, o "Não deu" de um treino antigo não volta como "acertar"', () => {
+  const topo = vez(serie(10), serie(10))
+  const antes = [topo, vez(serie(8, nao))]
+  expect(sugerir(vez(), antes).motivo).toBe('subir')
+  expect(blocoDaSerie(vez(), antes)?.tipo).toBe('conferir')
+  expect(blocoDaSerie(vez(serie(8)), antes)?.tipo).toBe('dica')
+  expect(blocoDaSerie(vez(serie(8, nao)), antes)?.tipo).toBe('acertar') // resposta de hoje vale
+})

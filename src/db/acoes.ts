@@ -3,7 +3,7 @@ import { gerarPlano, type Preferencia, type TreinoId } from '../features/treino/
 import { dataLocal, idadeEm, somarDias, type DataLocal } from '../lib/datas'
 import { calcularMetas, podeDefinir, type Metas } from '../lib/metas'
 import { banco } from './banco'
-import type { Config, DadosPerfil, Perfil, Respostas } from './tipos'
+import type { Config, DadosPerfil, Guiado, Perfil, Respostas } from './tipos'
 
 /** Falha com mensagem pronta para mostrar na tela. */
 export class ErroRegistro extends Error {}
@@ -25,7 +25,7 @@ export async function concluirOnboarding({ pesoKg, cinturaCm, ...dados }: Respos
     await banco.plano.bulkPut(gerarPlano(dados))
     await banco.pesos.put({ data, kg: pesoKg })
     if (cinturaCm !== null) await banco.cinturas.put({ data, cm: cinturaCm })
-    await banco.config.put({ id: 'eu', ultimoBackup: null, adiadoAte: null })
+    await banco.config.put({ id: 'eu', ultimoBackup: null, adiadoAte: null, fichasRevisadas: true })
   })
 }
 
@@ -135,3 +135,16 @@ async function mudarConfig(mudanca: Partial<Config>) {
 export const mudarBipe = (bipe: boolean): Promise<void> => mudarConfig({ bipe })
 export const anotarBackup = (): Promise<void> => mudarConfig({ ultimoBackup: dataLocal(), adiadoAte: null })
 export const adiarLembrete = (): Promise<void> => mudarConfig({ adiadoAte: somarDias(dataLocal(), 7) })
+export const verGuiaIniciante = (): Promise<void> => mudarConfig({ guiaIniciante: true })
+
+async function mudarGuia(exercicio: string, mudar: (g: Guiado) => Guiado) {
+  await banco.transaction('rw', banco.guias, async () => {
+    await banco.guias.put(mudar((await banco.guias.get(exercicio)) ?? { exercicio }))
+  })
+}
+
+export const marcarVisto = (exercicio: string): Promise<void> => mudarGuia(exercicio, (g) => ({ ...g, visto: true }))
+
+/** Texto vazio apaga a regulagem. */
+export const salvarRegulagem = (exercicio: string, texto: string): Promise<void> =>
+  mudarGuia(exercicio, ({ regulagem: _, ...g }) => ({ ...g, ...(texto.trim() && { regulagem: texto.trim() }) }))

@@ -121,6 +121,18 @@ function adaptar(linhas: Linha[], limitacoes: Limitacao[], preferencia: Preferen
   })
 }
 
+const NA_POLIA = 'elevacao-lateral-polia'
+const COM_HALTERES = 'elevacao-lateral-halteres'
+
+/** A troca por limitação no ombro pode trazer a elevação na polia para uma ficha que já tem a de halteres: fica uma só, com mais séries. */
+function umaElevacaoLateral(linhas: Linha[]): Linha[] {
+  const halteres = linhas.find(([id]) => id === COM_HALTERES)
+  if (!halteres || !linhas.some(([id]) => id === NA_POLIA)) return linhas
+  return linhas
+    .filter((l) => l !== halteres)
+    .map(([id, series, reps, descanso]) => [id, id === NA_POLIA ? Math.max(series, halteres[1]) : series, reps, descanso])
+}
+
 /** Aquecimento, montagem dos aparelhos, séries e descansos. */
 function segundos(linhas: Linha[]): number {
   return linhas.reduce((total, [id, series, , descanso]) => {
@@ -140,12 +152,16 @@ function caberNoTempo(linhas: Linha[], minutos: Minutos): Linha[] {
   return restantes
 }
 
+const minutosDe = (linhas: Linha[]): number => Math.round(segundos(linhas) / 300) * 5
+
+export const rirDe = (experiencia: Experiencia): string => (experiencia === 'iniciante' ? '3' : '1–2')
+
 type Escolhas = { experiencia: Experiencia; minutos: Minutos; limitacoes: Limitacao[]; preferencia?: Preferencia }
 
 export function gerarPlano(e: Escolhas): Treino[] {
   const iniciante = e.experiencia === 'iniciante'
   return BASE.map(({ id, nome, linhas }, ordem) => {
-    const ajustadas = adaptar(linhas, e.limitacoes, e.preferencia ?? 'misto').map(
+    const ajustadas = umaElevacaoLateral(adaptar(linhas, e.limitacoes, e.preferencia ?? 'misto')).map(
       ([ex, series, reps, descanso]): Linha => [ex, iniciante ? Math.min(series, 3) : series, reps, descanso],
     )
     const finais = caberNoTempo(ajustadas, e.minutos)
@@ -153,8 +169,8 @@ export function gerarPlano(e: Escolhas): Treino[] {
       id,
       ordem,
       nome,
-      rir: iniciante ? '3' : '1–2',
-      minutos: Math.round(segundos(finais) / 300) * 5,
+      rir: rirDe(e.experiencia),
+      minutos: minutosDe(finais),
       itens: finais.map(([exercicio, series, reps, descanso]) => ({
         exercicio,
         nome: info(exercicio).nome,
@@ -165,4 +181,19 @@ export function gerarPlano(e: Escolhas): Treino[] {
       })),
     }
   })
+}
+
+/**
+ * Acerta uma ficha salva antes de a elevação lateral mudar. Mexe só nela: o que a pessoa trocou
+ * e o resto da ficha ficam como estão. Sem nada a acertar, devolve a mesma ficha.
+ */
+export function revisarFicha(ficha: Treino, limitacoes: Limitacao[]): Treino {
+  const polia = ficha.itens.find((i) => i.exercicio === NA_POLIA)
+  if (!polia) return ficha
+  const halteres = limitacoes.includes('ombro') ? ficha.itens.find((i) => i.exercicio === COM_HALTERES) : undefined
+  if (polia.porLado && !halteres) return ficha
+  const itens = ficha.itens
+    .filter((i) => i !== halteres)
+    .map((i) => (i === polia ? { ...i, series: Math.max(i.series, halteres?.series ?? 0), porLado: true as const } : i))
+  return { ...ficha, itens, minutos: minutosDe(itens.map((i) => [i.exercicio, i.series, i.reps, i.descanso])) }
 }

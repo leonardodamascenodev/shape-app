@@ -76,3 +76,17 @@ test('a elevação lateral na polia é em pé, um braço de cada vez', () => {
   expect(info('elevacao-lateral-polia')).toMatchObject({ porLado: true, vezes: 2 })
   expect(GUIA['elevacao-lateral-polia']!.setas).toHaveLength(1)
 })
+
+test('os textos corrigidos falam do que a foto mostra', () => {
+  expect(GUIA['barra-fixa']!.dicas).toContain('Leve o peito até a barra.')
+  expect(GUIA['abdominal-maquina']!.confere[1]).toMatchObject({ texto: 'Pés presos embaixo do rolo', dica: 'Encaixe os pés embaixo do rolo.' })
+  expect(GUIA['face-pull']!.confere[0].texto).toBe('Polia entre o peito e o rosto')
+})
+
+test('a elevação lateral para no ombro, com os braços um pouco à frente', () => {
+  for (const id of ['elevacao-lateral-halteres', 'elevacao-lateral-polia']) {
+    const textos = JSON.stringify(GUIA[id])
+    expect(textos).toMatch(/altura do ombro/)
+    expect(textos).toMatch(/pouco à frente/)
+  }
+})

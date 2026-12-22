@@ -260,7 +260,7 @@ test('"Não deu" grava o ponto, vira a dica da próxima série e some depois de 
   passar(200)
   await screen.findByRole('region', { name: 'Acerte nesta série' }, { timeout: 2000 })
   await tocar('Concluí a série')
-  expect(screen.getByRole('button', { name: 'Não deu' }).getAttribute('aria-pressed')).toBe('false')
+  expect((await screen.findByRole('button', { name: 'Não deu' })).getAttribute('aria-pressed')).toBe('false')
   await tocar('Deu')
   await tocar('Confirmar')
   await screen.findByRole('timer')

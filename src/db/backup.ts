@@ -2,12 +2,13 @@ import { EXERCICIOS } from '../features/treino/exercicios'
 import { TREINO_IDS } from '../features/treino/plano'
 import { dataLocal, dataValida, somarDias, type DataLocal } from '../lib/datas'
 import { banco } from './banco'
+import { revisarFichas } from './revisao'
 import { SINAIS, type Config, type Perfil } from './tipos'
 
-const FORMATO = 3
+const FORMATO = 4
 
 type Linha = Record<string, unknown>
-export type Backup = { app: 'shape'; formato: typeof FORMATO; exportadoEm: string; dados: Record<string, Linha[]> }
+export type Backup = { app: 'shape'; formato: typeof FORMATO; exportadoEm: string; dados: Record<string, Linha[] | undefined> }
 
 /** Falha com mensagem pronta para mostrar na tela. */
 export class ErroBackup extends Error {}
@@ -171,9 +172,17 @@ const TABELAS: Record<string, { chave: string; linha: Regra }> = {
   agua: { chave: 'data', linha: forma({ data: dataValida, goles: lista(positivo) }) },
   config: {
     chave: 'id',
-    linha: forma({ id: um('eu'), ultimoBackup: ou(dataValida, null), adiadoAte: ou(dataValida, null), bipe: um(true, false, undefined) }),
+    linha: forma({
+      id: um('eu'),
+      ultimoBackup: ou(dataValida, null),
+      adiadoAte: ou(dataValida, null),
+      bipe: um(true, false, undefined),
+      guiaIniciante: um(true, undefined),
+      fichasRevisadas: um(true, undefined),
+    }),
   },
   emAndamento: { chave: 'id', linha: sessao },
+  guias: { chave: 'exercicio', linha: forma({ exercicio: texto, visto: um(true, undefined), regulagem: ou(texto, undefined) }) },
 }
 
 export function lerBackup(conteudo: string): Backup {
@@ -191,29 +200,35 @@ export function lerBackup(conteudo: string): Backup {
   const danificado = new ErroBackup('Esse backup está incompleto ou danificado. Seus dados não mudaram.')
   const { formato } = b
   // O formato 1 não tinha treino em andamento. O 2 não tinha preferência nem técnica, que são opcionais.
+  // Antes do 4 não havia regulagens: a tabela fica de fora, e a importação mantém as do aparelho.
   const dados = formato === 1 && objeto(b.dados) ? { ...b.dados, emAndamento: [] } : b.dados
-  if (!um(1, 2, FORMATO)(formato) || !instante(b.exportadoEm) || !objeto(dados)) throw danificado
+  if (!um(1, 2, 3, FORMATO)(formato) || !instante(b.exportadoEm) || !objeto(dados)) throw danificado
   for (const [nome, { chave, linha }] of Object.entries(TABELAS)) {
+    if (nome === 'guias' && formato !== FORMATO) continue
     const linhas = dados[nome]
     if (!Array.isArray(linhas) || !linhas.every(linha)) throw danificado
     if (new Set(linhas.map((l) => l[chave])).size !== linhas.length) throw danificado
   }
   const quantas = (nome: string) => (dados[nome] as Linha[]).length
   if (quantas('perfil') !== 1 || quantas('plano') !== TREINO_IDS.length) throw danificado
-  return { ...b, formato: FORMATO, dados } as Backup
+  const conhecidos = formato === FORMATO ? dados : { ...dados, guias: undefined }
+  return { ...b, formato: FORMATO, dados: conhecidos } as Backup
 }
 
-/** Troca tudo o que está no aparelho. Se algo falhar, a transação desfaz a troca inteira. */
+/** Troca tudo o que está no aparelho, menos o que o arquivo não conhece. Se algo falhar, a transação desfaz a troca inteira. */
 export async function restaurarBackup(b: Backup): Promise<void> {
   const hoje = dataLocal()
   const exportado = dataLocal(new Date(b.exportadoEm))
   await banco.transaction('rw', banco.tables, async () => {
     for (const tabela of banco.tables) {
+      const linhas = b.dados[tabela.name]
+      if (!linhas) continue
       await tabela.clear()
-      await tabela.bulkAdd(b.dados[tabela.name] ?? [])
+      await tabela.bulkAdd(linhas)
     }
     const config = await banco.config.get('eu')
     await banco.config.put({ ...config, id: 'eu', ultimoBackup: exportado < hoje ? exportado : hoje, adiadoAte: null })
+    await revisarFichas()
   })
 }
 

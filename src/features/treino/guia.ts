@@ -209,7 +209,7 @@ export const GUIA: Record<string, Guia> = {
       { texto: 'Pés na largura do quadril', dica: 'Afaste os pés e divida o peso entre os dois.', em: [300, 340] },
       { texto: 'Braços meio dobrados', dica: 'Dobre um pouco os braços e mantenha assim.', em: [350, 165] },
     ],
-    dicas: ['Leve os halteres para as paredes.', 'Pare na altura do ombro.', 'Desça mais devagar do que subiu.'],
+    dicas: ['Suba com os braços um pouco à frente do corpo.', 'Pare na altura do ombro.', 'Desça mais devagar do que subiu.'],
     erros: [
       ['Tronco balançando', 'Tronco parado'],
       ['Passar da altura do ombro', 'Parar na linha do ombro'],
@@ -227,7 +227,7 @@ export const GUIA: Record<string, Guia> = {
       { texto: 'Polia embaixo, do outro lado', dica: 'Pegue o cabo do lado oposto ao braço.', em: [492, 355] },
       { texto: 'Braço meio dobrado', dica: 'Dobre um pouco o braço e mantenha assim.', em: [318, 195] },
     ],
-    dicas: ['Leve a mão para a parede do lado.', 'Mantenha o cabo sempre esticado.', 'Desça mais devagar do que subiu.'],
+    dicas: ['Suba com o braço um pouco à frente do corpo.', 'Pare na altura do ombro.', 'Desça mais devagar do que subiu.'],
     erros: [
       ['Puxar com impulso', 'Tronco parado'],
       ['Passar da altura do ombro', 'Parar na linha do ombro'],
@@ -346,7 +346,7 @@ export const GUIA: Record<string, Guia> = {
       { texto: 'Mãos além dos ombros', dica: 'Afaste as mãos um palmo além dos ombros.', em: [260, 40] },
       { texto: 'Corpo parado antes de puxar', dica: 'Espere o corpo parar de balançar.', em: [320, 310] },
     ],
-    dicas: ['Leve os cotovelos para o bolso de trás.', 'Traga a barra até o peito.', 'Desça como se pisasse em ovos.'],
+    dicas: ['Leve os cotovelos para o bolso de trás.', 'Leve o peito até a barra.', 'Desça como se pisasse em ovos.'],
     erros: [
       ['Impulso com as pernas', 'Pernas paradas'],
       ['Descer só até a metade', 'Descer até esticar os braços'],
@@ -378,7 +378,7 @@ export const GUIA: Record<string, Guia> = {
     ida: { nome: 'Puxe', frase: 'Traga a corda até a testa, abrindo as pontas.', forca: true },
     volta: { nome: 'Volte', frase: 'Deixe a corda voltar devagar.' },
     confere: [
-      { texto: 'Polia na altura do rosto', dica: 'Suba ou desça a polia até a linha do rosto.', em: [495, 165] },
+      { texto: 'Polia entre o peito e o rosto', dica: 'Suba ou desça a polia até ficar nessa altura.', em: [495, 165] },
       { texto: 'Pés firmes, um passo atrás', dica: 'Dê um passo atrás até o cabo esticar.', em: [180, 385] },
     ],
     dicas: ['Separe as pontas da corda.', 'Leve as mãos para o lado das orelhas.', 'Segure a corda na volta.'],
@@ -827,7 +827,7 @@ export const GUIA: Record<string, Guia> = {
     volta: { nome: 'Volte', frase: 'Deixe o encosto voltar devagar.' },
     confere: [
       { texto: 'Costas encostadas no apoio', dica: 'Encoste as costas antes de começar.', em: [285, 215] },
-      { texto: 'Pés presos embaixo do rolo', dica: 'Encaixe os pés atrás do rolo.', em: [365, 350] },
+      { texto: 'Pés presos embaixo do rolo', dica: 'Encaixe os pés embaixo do rolo.', em: [365, 350] },
     ],
     dicas: ['Enrole o tronco como um tapete.', 'Leve o peito em direção às coxas.', 'Volte sem deixar as placas baterem.'],
     erros: [

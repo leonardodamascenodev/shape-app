@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import type { TreinoFeito } from '../../db/tipos'
-import { faixa, preencher, recorde, sugerir, vezesAnteriores, volume, type ItemSessao, type Serie } from './cargas'
+import { faixa, preencher, recorde, serieDeAquecimento, sugerir, vezesAnteriores, volume, type ItemSessao, type Serie } from './cargas'
 import { textoCarga } from './textos'
 
 const em = '2026-01-08T20:00:00.000Z'
@@ -35,6 +35,9 @@ test.each<[string, ItemSessao, ItemSessao[], number | null, string]>([
   ['3 abaixo com cargas diferentes', supino(0), [supino(60, 5), supino(57.5, 5), supino(60, 5)], 60, 'manter'],
   ['carga leve desce ao menos um passo', item('rosca-martelo', 1, '10–12'), Array(3).fill(item('rosca-martelo', 1, '10–12', serie(3, 8))), 2, 'descer'],
   ['não desce a zero', item('rosca-martelo', 1, '10–12'), Array(3).fill(item('rosca-martelo', 1, '10–12', serie(1, 8))), 1, 'manter'],
+  ['Smith desce até só a barra', item('stiff-smith', 1, '8–10'), Array(3).fill(item('stiff-smith', 1, '8–10', serie(2.5, 6))), 0, 'descer'],
+  ['Smith só com a barra não desce mais', item('stiff-smith', 1, '8–10'), Array(3).fill(item('stiff-smith', 1, '8–10', serie(0, 6))), 0, 'manter'],
+  ['barra fixa desce até o peso do corpo', item('barra-fixa', 1, '6–10'), Array(3).fill(item('barra-fixa', 1, '6–10', serie(2.5, 4))), 0, 'descer'],
   ['prancha não tem carga', item('prancha', 1, '40–60 s'), [item('prancha', 1, '40–60 s', serie(null, 60))], null, 'manter'],
   ['barra fixa ganha peso extra', item('barra-fixa', 1, '6–10'), [item('barra-fixa', 1, '6–10', serie(0, 10))], 2.5, 'subir'],
 ])('sugestão: %s', (_nome, alvo, anteriores, kg, motivo) => {
@@ -112,4 +115,13 @@ test('no Smith, a barra sozinha é zero e a carga sobe de 5 em 5', () => {
   expect(textoCarga('stiff-smith', 0)).toBe('Só a barra')
   expect(textoCarga('stiff-smith', 20)).toBe('20 kg')
   expect(sugerir(stiff(0), [stiff(0)])).toEqual({ kg: 5, motivo: 'subir' })
+})
+
+test.each<[string, string, number, number]>([
+  ['Smith leve aquece só com a barra', 'stiff-smith', 2.5, 0],
+  ['Smith pesado aquece com metade', 'stiff-smith', 40, 20],
+  ['barra fixa aquece sem peso extra', 'barra-fixa', 2.5, 0],
+  ['halter nunca vai a zero', 'rosca-martelo', 1, 1],
+])('aquecimento: %s', (_nome, id, kg, esperado) => {
+  expect(serieDeAquecimento(item(id, 1, '8–10'), [item(id, 1, '8–10', serie(kg, 8))]).kg).toBe(esperado)
 })

@@ -6,6 +6,7 @@ import { AvisoAtualizacao } from './components/AvisoAtualizacao'
 import { BarraAbas } from './components/BarraAbas'
 import { ProtecaoErro, TelaErro } from './components/TelaErro'
 import { banco } from './db/banco'
+import { revisarFichas } from './db/revisao'
 import type { Perfil } from './db/tipos'
 import { TelaAjustes } from './features/ajustes/TelaAjustes'
 import { TelaCoach } from './features/coach/TelaCoach'
@@ -127,6 +128,8 @@ export function App() {
   useEffect(() => {
     // Pede ao iOS para não apagar os dados quando faltar espaço. Pode recusar.
     navigator.storage?.persist?.().catch(() => {})
+    // Se falhar, nada mudou: a próxima abertura tenta de novo.
+    revisarFichas().catch(() => {})
   }, [])
 
   return (

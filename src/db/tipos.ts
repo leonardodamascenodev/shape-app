@@ -52,7 +52,24 @@ export type Peso = { data: DataLocal; kg: number }
 export type Cintura = { data: DataLocal; cm: number }
 /** Cada toque em separado, para desfazer mesmo depois de reabrir o app. */
 export type Agua = { data: DataLocal; goles: number[] }
-export type Config = { id: 'eu'; ultimoBackup: DataLocal | null; adiadoAte: DataLocal | null; bipe?: boolean }
+/** O que a pessoa já viu e anotou sobre cada exercício. */
+export type Guiado = {
+  exercicio: string
+  /** Já fechou o "Como fazer": ele não abre mais sozinho. */
+  visto?: true
+  /** Como a pessoa deixa o aparelho: "banco no 4, encosto no 2". */
+  regulagem?: string
+}
+export type Config = {
+  id: 'eu'
+  ultimoBackup: DataLocal | null
+  adiadoAte: DataLocal | null
+  bipe?: boolean
+  /** Já abriu ou dispensou o guia do iniciante. */
+  guiaIniciante?: true
+  /** As fichas salvas já passaram por `revisarFichas`. */
+  fichasRevisadas?: true
+}
 
 export const LIMITES = {
   idade: [16, 100],
