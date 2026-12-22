@@ -1,0 +1,11 @@
+node_modules
+dist
+dev-dist
+coverage
+*.local
+.env*
+.DS_Store
+.superpowers/
+
+# Contém dados pessoais: nunca publicar
+prompt-app-shape.md
