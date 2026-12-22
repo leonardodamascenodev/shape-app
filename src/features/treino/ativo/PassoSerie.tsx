@@ -135,7 +135,7 @@ export function PassoSerie(props: Props) {
           </>
         ) : (
           <>
-            <p className={nota}>
+            <p className="mt-2.5 text-[17px] leading-snug text-texto-2">
               Faixa: {item.reps}
               {!segundos && ' repetições'}
               {item.porLado && ', cada lado'}
@@ -163,7 +163,8 @@ export function PassoSerie(props: Props) {
             Ainda pesado? Trocar exercício
           </BotaoSecundario>
         )}
-        {bloco && <BlocoDaSerie bloco={bloco} />}
+        {/* O motivo aberto toma o lugar da dica: os dois não cabem. */}
+        {bloco && !porque && <BlocoDaSerie bloco={bloco} />}
         {aquecendo && (
           <button type="button" onClick={aoCancelarAquecimento} className="min-h-12 self-start text-[17px] font-medium text-acento-texto">
             Ir direto para a série

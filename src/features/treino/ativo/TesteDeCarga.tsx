@@ -2,7 +2,7 @@ import { Minus, Plus } from 'lucide-react'
 import { abaixo, acima } from '../degraus'
 import type { Resposta } from '../series'
 
-const botao = 'min-h-14 rounded-2xl bg-controle px-3 text-[20px] font-bold transition-transform active:scale-[0.98] disabled:opacity-50'
+const botao = 'min-h-14 rounded-2xl bg-controle px-2 text-[20px] font-bold transition-transform active:scale-[0.98] disabled:opacity-50'
 
 /** Sem resposta, a próxima carga não aparece. */
 export function PerguntaTeste({ min, ocupado, aoResponder }: { min: number; ocupado: boolean; aoResponder: (r: Resposta) => void }) {
@@ -26,7 +26,7 @@ export function PerguntaTeste({ min, ocupado, aoResponder }: { min: number; ocup
             type="button"
             disabled={ocupado}
             onClick={() => aoResponder(resposta)}
-            className={`${botao} ${resposta.startsWith('nao') ? 'text-[17px] font-semibold' : ''}`}
+            className={`${botao} ${resposta.startsWith('nao') ? 'text-[17px] font-semibold tracking-tight whitespace-nowrap' : ''}`}
           >
             {texto}
           </button>

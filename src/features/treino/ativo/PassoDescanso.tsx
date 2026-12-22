@@ -103,8 +103,8 @@ export function PassoDescanso({ sessao, onde, anteriores, regras, conferir, ocup
         : 'w-[min(56vw,24dvh)]'
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 py-2">
+    <div className="flex flex-1 flex-col">
+      <div className="flex flex-1 flex-col items-center justify-center gap-3 py-2">
         {vencido ? sessao.descanso && <DescansoAcabou fim={sessao.descanso.fim} /> : <Anel {...sessao.descanso!} largura={largura} />}
         <div className="w-full text-center">
           {recorde && (
@@ -153,8 +153,8 @@ export function PassoDescanso({ sessao, onde, anteriores, regras, conferir, ocup
           </div>
         )}
       </div>
-      {/* Com a pergunta aberta, a próxima carga ainda não existe. */}
-      {!testada && (
+      {/* Com a pergunta aberta, a próxima carga ainda não existe. Escolhendo o que faltou, o espaço é da resposta. */}
+      {!testada && !(perguntar && ultima.serie.tecnica === 'nao') && (
         <div className="mb-3 flex items-center gap-4 rounded-[24px] bg-superficie p-3 pr-5">
           {mudou && <Boneco exercicio={item.exercicio} className="h-[72px] w-[100px] shrink-0 rounded-2xl" />}
           <div className={mudou ? '' : 'pl-2'}>
