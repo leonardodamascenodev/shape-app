@@ -9,3 +9,8 @@ coverage
 
 # Contém dados pessoais: nunca publicar
 prompt-app-shape.md
+
+# Testes no navegador
+.e2e*
+test-results
+playwright-report

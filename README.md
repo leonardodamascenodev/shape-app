@@ -69,16 +69,31 @@ Precisa do Node 24 ou mais novo.
 ```bash
 npm install
 npm run dev      # desenvolvimento
-npm test         # testes
+npm test         # testes de unidade
+npm run e2e      # usa o app como uma pessoa usaria, no motor do Safari e no Chrome
 npm run build    # gera a pasta dist/
 npm run preview  # abre a versão gerada, com uso offline
 npm run icones   # refaz os ícones a partir de assets/icone.svg
 npm run fotos    # baixa de novo as fotos dos exercícios
 ```
 
+### Testes no navegador
+
+Na primeira vez, baixe os navegadores com `npx playwright install webkit chromium`. Se o Linux reclamar de bibliotecas, use `npx playwright install --with-deps`.
+
+Os testes abrem o app numa tela do tamanho do iPhone 13, com relógio simulado e pessoas inventadas. Uma parte cobre situações difíceis: fechar no meio, ficar sem internet, atualizar com treino aberto, restaurar backup. A outra simula 4 pessoas treinando 5 vezes por semana e confere séries, recordes, gráfico e o que cabe na tela. A pasta `.e2e/relatorio` guarda a progressão de cada pessoa e o que um treinador estranharia.
+
+```bash
+npm run e2e                                  # tudo, com 2 semanas por pessoa
+SEMANAS=8 npm run e2e -- simulacao           # as 8 semanas (demora)
+npm run e2e -- situacoes --project safari    # só uma parte
+```
+
+Não é um iPhone: letra e área segura são aproximadas, e tela bloqueada, bipe e toque de verdade só dá para conferir no aparelho.
+
 ## Publicar
 
-Todo push na `main` roda os testes, gera o app e publica no GitHub Pages ([deploy.yml](.github/workflows/deploy.yml)). Se um teste falhar, nada é publicado.
+Todo push na `main` roda os testes de unidade e os do navegador, gera o app e publica no GitHub Pages ([deploy.yml](.github/workflows/deploy.yml)). Se um teste falhar, nada é publicado.
 
 Para publicar uma cópia sua:
 
