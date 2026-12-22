@@ -7,7 +7,7 @@
 Tocar em "Iniciar treino" e ser conduzido até o resumo: exercício, série, carga e repetições já preenchidas, descanso, próxima série. No treino seguinte, o app já sabe a carga e diz quando subir.
 
 ## Entregas da etapa 3
-1. **Esta:** treino ativo, cargas, descanso, trocas, recordes, sugestão de carga, resumo.
+1. **Esta (concluída e testada no iPhone):** treino ativo, cargas, descanso, trocas, recordes, sugestão de carga, resumo.
 2. **Depois, com desenho próprio:** edição do plano e dos descansos, volume semanal por músculo, deload, tela do exercício com gráfico e "Por que esse treino?".
 
    Inclui testar um aviso com o celular bloqueado. O timer do iPhone pelo app Atalhos foi avaliado e descartado: ele pausa a música, troca de app a cada série e não acompanha mudanças no descanso. Falta testar um atalho que mostre uma notificação com vibração.

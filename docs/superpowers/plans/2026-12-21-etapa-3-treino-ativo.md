@@ -1,5 +1,7 @@
 # Etapa 3, entrega 1: treino ativo — plano de implementação
 
+**Situação:** concluída, publicada e testada no iPhone.
+
 > **Para agentes:** SUB-SKILL OBRIGATÓRIA: superpowers:executing-plans (execução nativa). Os passos usam `- [ ]`.
 
 **Goal:** conduzir a pessoa de "Iniciar treino" ao resumo, guardando cada série e sugerindo a próxima carga.
@@ -126,5 +128,5 @@ Usar `frontend-design` antes; vale para as tarefas 5 a 7. Rota `#/treino/ativo`,
 - [x] README: etapa 3, entrega 1; fonte das fotos. `npm test && npm run build`.
 - [x] No Chrome, build em 390×844, claro e escuro: treino inteiro, offline, fechando e reabrindo no meio; atualização a partir do build da `main` com dados.
 - [x] Revisão independente do diff `main..etapa-3`, com spec e plano. Corrigir os problemas reais com teste para cada um.
-- [ ] Merge na `main`, push, deploy verde, página e `sw.js` com 200.
-- [ ] O usuário testa no iPhone os cinco pontos da spec, a música primeiro.
+- [x] Merge na `main`, push, deploy verde, página e `sw.js` com 200.
+- [x] O usuário testa no iPhone os cinco pontos da spec, a música primeiro. Conferido: a música não para com o bipe, a tela fica acesa, o tempo está certo após bloquear, e o arraste funciona e não dispara no bolso.
