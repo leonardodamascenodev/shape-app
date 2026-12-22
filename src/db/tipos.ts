@@ -1,0 +1,49 @@
+import type { Experiencia, Limitacao, Minutos, Treino, TreinoId } from '../features/treino/plano'
+import type { DataLocal } from '../lib/datas'
+import type { Metas, Objetivo, Sexo } from '../lib/metas'
+
+export const SINAIS = ['coracao', 'dor-no-peito', 'tontura', 'lesao', 'cirurgia', 'remedio'] as const
+export type Sinal = (typeof SINAIS)[number]
+
+export type DadosPerfil = {
+  nome: string
+  nascimento: DataLocal
+  sexo: Sexo
+  alturaCm: number
+  objetivo: Objetivo
+  /** 0 = domingo. */
+  dias: number[]
+  minutos: Minutos
+  experiencia: Experiencia
+  prontidao: Sinal[]
+  limitacoes: Limitacao[]
+}
+
+export type Respostas = DadosPerfil & { pesoKg: number; cinturaCm: number | null }
+
+export type Perfil = DadosPerfil & { id: 'eu'; metas: Metas; criadoEm: DataLocal }
+
+export type TreinoFeito = {
+  data: DataLocal
+  /** Instante exato, ou null quando foi lançado depois. */
+  feitoEm: string | null
+  treinoId: TreinoId
+  /** Cópia da ficha daquele dia: mudar o plano não altera o histórico. */
+  ficha: Treino
+}
+
+export type Peso = { data: DataLocal; kg: number }
+export type Cintura = { data: DataLocal; cm: number }
+/** Cada toque em separado, para desfazer mesmo depois de reabrir o app. */
+export type Agua = { data: DataLocal; goles: number[] }
+export type Config = { id: 'eu'; ultimoBackup: DataLocal | null; adiadoAte: DataLocal | null }
+
+export const LIMITES = {
+  idade: [16, 100],
+  alturaCm: [130, 220],
+  pesoKg: [35, 250],
+  cinturaCm: [40, 200],
+  dias: [2, 6],
+} as const satisfies Record<string, readonly [number, number]>
+
+export const dentro = (n: number, [min, max]: readonly [number, number]): boolean => n >= min && n <= max

@@ -1,0 +1,117 @@
+import { diasParaLancar } from '../features/treino/fila'
+import { gerarPlano, type TreinoId } from '../features/treino/plano'
+import { dataLocal, idadeEm, somarDias, type DataLocal } from '../lib/datas'
+import { calcularMetas, podeDefinir, type Metas } from '../lib/metas'
+import { banco } from './banco'
+import type { Config, DadosPerfil, Perfil, Respostas } from './tipos'
+
+/** Falha com mensagem pronta para mostrar na tela. */
+export class ErroRegistro extends Error {}
+
+function metasDe(perfil: DadosPerfil, pesoKg: number): Metas {
+  const { sexo, objetivo, alturaCm, dias, nascimento } = perfil
+  const idade = idadeEm(nascimento, dataLocal())
+  if (objetivo === 'definir' && !podeDefinir({ idade, alturaCm, pesoKg })) {
+    throw new ErroRegistro('Com esse peso, cortar calorias não é seguro. Troque o objetivo no perfil.')
+  }
+  return calcularMetas({ sexo, objetivo, idade, alturaCm, pesoKg, diasPorSemana: dias.length })
+}
+
+export async function concluirOnboarding({ pesoKg, cinturaCm, ...dados }: Respostas): Promise<void> {
+  const data = dataLocal()
+  const metas = metasDe(dados, pesoKg)
+  await banco.transaction('rw', banco.tables, async () => {
+    await banco.perfil.put({ ...dados, id: 'eu', metas, criadoEm: data })
+    await banco.plano.bulkPut(gerarPlano(dados))
+    await banco.pesos.put({ data, kg: pesoKg })
+    if (cinturaCm !== null) await banco.cinturas.put({ data, cm: cinturaCm })
+    await banco.config.put({ id: 'eu', ultimoBackup: null, adiadoAte: null })
+  })
+}
+
+async function perfilAtual(): Promise<Perfil> {
+  const perfil = await banco.perfil.get('eu')
+  if (!perfil) throw new ErroRegistro('Não encontrei seu perfil. Feche e abra o Shape.')
+  return perfil
+}
+
+async function ultimoPeso(perfil: Perfil): Promise<number> {
+  return (await banco.pesos.orderBy('data').last())?.kg ?? perfil.metas.pesoBase
+}
+
+const mudou = (a: DadosPerfil, b: DadosPerfil, campos: (keyof DadosPerfil)[]) =>
+  campos.some((c) => JSON.stringify(a[c]) !== JSON.stringify(b[c]))
+
+export async function salvarPerfil(dados: DadosPerfil): Promise<void> {
+  await banco.transaction('rw', banco.perfil, banco.plano, banco.pesos, async () => {
+    const atual = await perfilAtual()
+    const metas = mudou(atual, dados, ['sexo', 'nascimento', 'alturaCm', 'objetivo', 'dias'])
+      ? metasDe(dados, await ultimoPeso(atual))
+      : atual.metas
+    await banco.perfil.put({ ...dados, id: 'eu', metas, criadoEm: atual.criadoEm })
+    if (mudou(atual, dados, ['experiencia', 'minutos', 'limitacoes'])) await banco.plano.bulkPut(gerarPlano(dados))
+  })
+}
+
+export async function recalcularMetas(): Promise<void> {
+  await banco.transaction('rw', banco.perfil, banco.pesos, async () => {
+    const perfil = await perfilAtual()
+    await banco.perfil.put({ ...perfil, metas: metasDe(perfil, await ultimoPeso(perfil)) })
+  })
+}
+
+async function gravarTreino(treinoId: TreinoId, data: DataLocal, feitoEm: string | null) {
+  try {
+    await banco.transaction('rw', banco.plano, banco.treinosFeitos, async () => {
+      const ficha = await banco.plano.get(treinoId)
+      if (!ficha) throw new ErroRegistro('Não encontrei essa ficha no seu plano.')
+      await banco.treinosFeitos.add({ data, feitoEm, treinoId, ficha })
+    })
+  } catch (erro) {
+    if (erro instanceof Error && erro.name === 'ConstraintError') {
+      throw new ErroRegistro('Esse dia já tem um treino marcado.')
+    }
+    throw erro
+  }
+}
+
+export async function marcarFeito(treinoId: TreinoId): Promise<void> {
+  const agora = new Date()
+  await gravarTreino(treinoId, dataLocal(agora), agora.toISOString())
+}
+
+export async function lancarTreino(treinoId: TreinoId, data: DataLocal): Promise<void> {
+  if (!diasParaLancar(dataLocal(), []).some((d) => d.data === data)) {
+    throw new ErroRegistro('Só dá para marcar treinos de ontem até 7 dias atrás.')
+  }
+  await gravarTreino(treinoId, data, null)
+}
+
+export async function apagarTreino(data: DataLocal): Promise<void> {
+  await banco.treinosFeitos.delete(data)
+}
+
+export async function registrarPeso(kg: number): Promise<void> {
+  await banco.pesos.put({ data: dataLocal(), kg })
+}
+
+async function mudarGoles(mudar: (goles: number[]) => number[]) {
+  const data = dataLocal()
+  await banco.transaction('rw', banco.agua, async () => {
+    const goles = (await banco.agua.get(data))?.goles ?? []
+    await banco.agua.put({ data, goles: mudar(goles) })
+  })
+}
+
+export const beberAgua = (ml: number): Promise<void> => mudarGoles((goles) => [...goles, ml])
+export const desfazerAgua = (): Promise<void> => mudarGoles((goles) => goles.slice(0, -1))
+
+async function mudarConfig(mudanca: Partial<Config>) {
+  await banco.transaction('rw', banco.config, async () => {
+    const atual = await banco.config.get('eu')
+    await banco.config.put({ ultimoBackup: null, adiadoAte: null, ...atual, ...mudanca, id: 'eu' })
+  })
+}
+
+export const anotarBackup = (): Promise<void> => mudarConfig({ ultimoBackup: dataLocal(), adiadoAte: null })
+export const adiarLembrete = (): Promise<void> => mudarConfig({ adiadoAte: somarDias(dataLocal(), 7) })
