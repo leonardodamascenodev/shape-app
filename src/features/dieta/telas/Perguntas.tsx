@@ -275,7 +275,8 @@ export function EditarResposta({ dieta, campo }: { dieta: Dieta; campo: CampoDie
       botao="Salvar"
       aoSalvar={async (r) => {
         await salvarRespostas(r)
-        window.location.hash = '#/dieta/respostas'
+        // Quem já foi para outra tela não é puxado de volta.
+        if (window.location.hash === `#/dieta/respostas/${campo}`) window.location.hash = '#/dieta/respostas'
       }}
     />
   )

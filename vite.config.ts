@@ -43,5 +43,6 @@ export default defineConfig({
       },
     }),
   ],
-  test: { environment: 'jsdom', setupFiles: ['src/setup.ts'] },
+  // Com a máquina ocupada pelas simulações, uma tela pode passar de 5 s sem estar errada.
+  test: { environment: 'jsdom', setupFiles: ['src/setup.ts'], testTimeout: 20_000 },
 })

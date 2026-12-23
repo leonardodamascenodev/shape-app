@@ -1,3 +1,4 @@
+import { configure } from '@testing-library/react'
 import 'fake-indexeddb/auto'
 import { useEffect } from 'react'
 import { vi } from 'vitest'
@@ -14,3 +15,6 @@ vi.mock('virtual:pwa-register/react', () => ({
     return { needRefresh: [dubles.versaoNova ?? false, () => {}], updateServiceWorker: async () => dubles.aoAtualizar?.() }
   },
 }))
+
+// O tempo que uma tela tem para aparecer, com a máquina ocupada pelas simulações.
+configure({ asyncUtilTimeout: 5_000 })

@@ -72,17 +72,15 @@ export function resolver(partes: Parte[], alvo: Alvo): number[][] {
     return [kcal, prot, gord, custo]
   }
   const partesAgora = partes.map((_, r) => daParte(r))
-  const total = () => {
-    let [kcal, prot, gord, custo] = [0, 0, 0, 0]
-    for (const p of partesAgora) {
-      kcal += p[0]
-      prot += p[1]
-      gord += p[2]
-      custo += p[3]
-    }
+  const custoDe = (kcal: number, prot: number, gord: number, custo: number) => {
     const [k, p, f] = [kcal / alvo.kcal - 1, prot / alvo.prot - 1, gord / alvo.gord - 1]
     return custo + quadrado(k * 100) * 1.5 + quadrado(acima(Math.abs(k), TOLERANCIA.kcal * 0.9) * 100) * 200 +
       quadrado(p * 100) * 0.5 + quadrado(acima(Math.abs(p), TOLERANCIA.prot * 0.9) * 100) * 20 + quadrado(acima(f, -0.01) * 100) * 12
+  }
+  const somaAgora = () => {
+    const soma: [number, number, number, number] = [0, 0, 0, 0]
+    for (const p of partesAgora) for (let i = 0; i < 4; i++) soma[i]! += p[i]!
+    return soma
   }
 
   const movimentos: [number, number, number][] = partes.flatMap((p, r) =>
@@ -93,23 +91,25 @@ export function resolver(partes: Parte[], alvo: Alvo): number[][] {
     const g = gramas[r]![j]! + d
     return g >= min && g <= max
   }
-  /** Custo se estes passos fossem dados. Desfaz tudo antes de devolver. */
-  const testar = (passos: [number, number, number][]): number => {
-    const antes = passos.map(([r]) => [r, partesAgora[r]!] as const)
-    for (const [r, j, d] of passos) gramas[r]![j]! += d
-    for (const [r] of passos) partesAgora[r] = daParte(r)
-    const custo = total()
-    for (const [r, j, d] of passos) gramas[r]![j]! -= d
-    for (const [r, p] of antes) partesAgora[r] = p
-    return custo
+  /** O que muda nas somas da refeição com estes passos. Todos na mesma refeição. */
+  const mudanca = (...passos: [number, number, number][]): [number, number, number, number] => {
+    const r = passos[0]![0]
+    for (const [, j, d] of passos) gramas[r]![j]! += d
+    const nova = daParte(r)
+    for (const [, j, d] of passos) gramas[r]![j]! -= d
+    const antes = partesAgora[r]!
+    return [nova[0] - antes[0], nova[1] - antes[1], nova[2] - antes[2], nova[3] - antes[3]]
   }
 
-  let melhor = total()
+  let melhor = custoDe(...somaAgora())
   for (let volta = 0; volta < 120; volta++) {
     let escolha: [number, number, number][] | null = null
+    const [K, P, G, C] = somaAgora()
     const possiveis = movimentos.filter(livre)
-    for (const m of possiveis) {
-      const c = testar([m])
+    const mudancas = possiveis.map((m) => mudanca(m))
+    for (const [n, m] of possiveis.entries()) {
+      const x = mudancas[n]!
+      const c = custoDe(K + x[0], P + x[1], G + x[2], C + x[3])
       if (c < melhor - 1e-6) [melhor, escolha] = [c, [m]]
     }
     // Um passo só não melhora mais: tenta trocar um pouco de um alimento por outro.
@@ -118,7 +118,15 @@ export function resolver(partes: Parte[], alvo: Alvo): number[][] {
         for (let b = a + 1; b < possiveis.length; b++) {
           const [x, y] = [possiveis[a]!, possiveis[b]!]
           if (x[0] === y[0] && x[1] === y[1]) continue
-          const c = testar([x, y])
+          let c: number
+          if (x[0] === y[0]) {
+            const d = mudanca(x, y)
+            c = custoDe(K + d[0], P + d[1], G + d[2], C + d[3])
+          } else {
+            // Em refeições diferentes, as mudanças só se somam.
+            const [d, e] = [mudancas[a]!, mudancas[b]!]
+            c = custoDe(K + d[0] + e[0], P + d[1] + e[1], G + d[2] + e[2], C + d[3] + e[3])
+          }
           if (c < melhor - 1e-6) [melhor, escolha] = [c, [x, y]]
         }
       }
