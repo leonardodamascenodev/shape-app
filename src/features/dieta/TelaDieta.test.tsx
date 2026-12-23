@@ -261,3 +261,14 @@ test('macarrão pesado já cozido', async () => {
   await tocar('Comi')
   await waitFor(async () => expect((await banco.refeicoes.toArray())[0]!.itens[0]).toMatchObject({ g: 80 }))
 })
+
+test('o que foi cozinhado ontem aparece como pronto, e não como panela de hoje', async () => {
+  await comDieta()
+  const { cozinhar } = await import('./cozinhar')
+  const panela = cozinhar(await banco.cardapio.orderBy('data').toArray()).find((p) => p.tipo === 'preparo' && p.dia === HOJE && p.usos.some((u) => u.data > '2026-01-08'))!
+  vi.setSystemTime(new Date(2026, 0, 9, 9))
+  abrirApp('#/dieta/cozinhar')
+  const prontas = within(await screen.findByRole('region', { name: 'Já cozinhado' }))
+  prontas.getByText(panela.nome)
+  expect(texto().split(panela.nome)).toHaveLength(2)
+})

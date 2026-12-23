@@ -4,7 +4,7 @@ App de treino, dieta e progresso para iPhone. É um PWA: um site que se instala 
 
 **Abrir:** https://leonardodamascenodev.github.io/shape-app/
 
-> Etapa 3 de 7, em andamento: o app conduz o treino série por série, com cargas, descanso, recordes e sugestão da próxima carga. Dá para treinar só em máquinas, e cada exercício tem um guia em 4 passos: ajuste, posição, movimento e onde sentir. Dá para editar as fichas e ver a evolução de cada exercício. O volume por músculo vem a seguir. Dieta e Coach entram nas próximas etapas.
+> Etapa 4 de 7, em andamento: o app conduz o treino série por série e agora também a comida. Ele monta a semana com receitas simples, ajusta os gramas às suas metas, diz o que cozinhar em cada dia e registra o que você comeu com um toque. Alergias e restrições valem no cardápio, nas trocas e na busca. A lista de compras e o ajuste das calorias pelo peso vêm a seguir. O Coach entra depois.
 
 ## Instalar no iPhone
 
@@ -126,3 +126,11 @@ As fotos dos exercícios são do [free-exercise-db](https://github.com/yuhonas/f
 ## Aviso
 
 O app não substitui acompanhamento de médico, nutricionista ou educador físico.
+
+## Dieta: de onde vêm os valores
+
+- **TACO, 4ª edição** (NEPA/Unicamp, 2011): `src/features/dieta/taco.json`, com os 597 alimentos. `npm run taco` baixa a planilha e o PDF oficiais, confere um contra o outro, valor por valor, e gera o arquivo. Se algo divergir, ele para.
+- **IBGE e Ministério da Saúde, POF 2008-2009** (2011): leite, pasta de amendoim e medidas caseiras.
+- **Alergênicos**: `src/features/dieta/marcas.ts`. Alimento sem marcação some para quem tem qualquer restrição. Ingrediente ou receita nova só entra com a marcação, e os testes `alergias*.test.ts` conferem cada restrição, sozinha e combinada.
+
+O cardápio é uma sugestão e não substitui nutricionista.

@@ -8,7 +8,7 @@ import type { AlimentoProprio, Dieta, RefeicaoFeita } from '../../../db/tipos'
 import { useAcao } from '../../../lib/acao'
 import { dataPorExtenso, somarDias, type DataLocal } from '../../../lib/datas'
 import { cozinhar, type Panela, type Uso } from '../cozinhar'
-import { ingrediente, somar } from '../ingredientes'
+import { ingrediente, medidaCaseira, somar } from '../ingredientes'
 import { macrosDoDia, SLOTS, type DiaPlano } from '../semana'
 import { PainelDiferente } from './PainelDiferente'
 import { kcal, Linha, Lista, Nota, Subtitulo, Totais } from './partes'
@@ -109,7 +109,7 @@ function Preparo({ p, hoje }: { p: Panela; hoje: DataLocal }) {
       <p className="flex items-baseline justify-between gap-3 text-[19px] font-semibold">
         {p.nome}
         <span className="shrink-0 text-[17px] tabular-nums">
-          {p.g} g{cru && ' (cru)'}
+          {p.ingrediente === 'ovo' || p.ingrediente === 'ovo-cozido' ? medidaCaseira(p.ingrediente, p.g) : `${p.g} g${cru ? ' (cru)' : ''}`}
         </span>
       </p>
       <p className="text-[16px] leading-snug text-texto-2">Para {emLista(p.usos.map((u) => usoCurto(u, hoje)))}.</p>
@@ -119,11 +119,28 @@ function Preparo({ p, hoje }: { p: Panela; hoje: DataLocal }) {
 }
 
 export function OQueCozinhar({ dias, hoje }: { dias: DiaPlano[]; hoje: DataLocal }) {
-  const panelas = cozinhar(dias)
+  const todas = cozinhar(dias)
+  const panelas = todas.filter((p) => p.dia >= hoje)
+  const prontas = todas.filter((p) => p.dia < hoje).map((p) => ({ ...p, usos: p.usos.filter((u) => u.data >= hoje) })).filter((p) => p.usos.length)
   const datas = [...new Set(panelas.map((p) => p.dia))]
   return (
     <Tela titulo="O que cozinhar" voltar={VOLTAR}>
       <p className="mt-2 text-[17px] leading-snug text-texto-2">Peso já pronto, só a sua parte. O resto da semana é esquentar e montar o prato.</p>
+      {prontas.length > 0 && (
+        <section aria-label="Já cozinhado">
+          <Subtitulo>Já cozinhado</Subtitulo>
+          <ul className="divide-y divide-linha rounded-[20px] bg-superficie px-5">
+            {prontas.map((p) => (
+              <li key={`${p.nome}${p.dia}`} className="py-3">
+                <p className="text-[19px] font-semibold">{p.nome}</p>
+                <p className="text-[16px] leading-snug text-texto-2">
+                  Feito {DIA_CURTO(p.dia, hoje)}. Falta usar no {emLista(p.usos.map((u) => usoCurto(u, hoje)))}.
+                </p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {datas.map((data) => (
         <section key={data} aria-label={nomeDoDia(data, hoje)}>
           <Subtitulo>{nomeDoDia(data, hoje)}</Subtitulo>

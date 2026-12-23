@@ -33,7 +33,7 @@ export function TelaDieta({ perfil, sub }: { perfil: Perfil; sub: string | null 
   const [respondendo, setRespondendo] = useState(false)
   const cardapio = useCardapio(perfil, hoje)
   if (!cardapio) return null
-  const { dieta, dias, feitas, proprios } = cardapio
+  const { dieta, dias, passados, feitas, proprios } = cardapio
   if (!dieta) return respondendo ? <PrimeirasPerguntas aoSair={() => setRespondendo(false)} /> : <Abertura aoComecar={() => setRespondendo(true)} />
 
   const [tela, a = '', b = ''] = sub?.split('/') ?? []
@@ -42,7 +42,7 @@ export function TelaDieta({ perfil, sub }: { perfil: Perfil; sub: string | null 
     return pergunta ? <EditarResposta key={a} dieta={dieta} campo={pergunta.campo} /> : <Respostas dieta={dieta} />
   }
   if (tela === 'semana') return <Semana dieta={dieta} dias={dias} hoje={hoje} />
-  if (tela === 'cozinhar') return <OQueCozinhar dias={dias} hoje={hoje} />
+  if (tela === 'cozinhar') return <OQueCozinhar dias={[...passados, ...dias]} hoje={hoje} />
   if (tela === 'numeros') return <Numeros perfil={perfil} dieta={dieta} />
   if (tela === 'dia' && dataValida(a) && a < hoje) return <DiaPassado key={a} data={a} dieta={dieta} proprios={proprios} />
   const slot = SLOT_IDS.find((s) => s === b)

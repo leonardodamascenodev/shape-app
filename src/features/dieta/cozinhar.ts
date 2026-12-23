@@ -35,13 +35,19 @@ export function cozinhar(dias: readonly DiaPlano[]): Panela[] {
   const panelas: Panela[] = []
   const usos = new Map<string, Uso[]>()
   const somar = (chave: string, uso: Uso) => usos.set(chave, [...(usos.get(chave) ?? []), uso])
+  // Lentilha que já é o preparo da semana não vira outra panela quando acompanha a carne.
+  const comPreparo = new Set(dias.flatMap((d) => d.refeicoes.flatMap((r) => (r.preparo ? [`${d.bloco}|${PREPAROS[r.preparo].ingrediente}|${r.preparo}`] : []))))
+  const preparoDe = (bloco: string, id: string) => [...comPreparo].find((x) => x.startsWith(`${bloco}|${id}|`))?.split('|')[2]
   for (const { data, bloco, refeicoes } of dias) {
     for (const { slot, preparo, itens } of refeicoes) {
       const principal = preparo && PREPAROS[preparo].ingrediente
       if (preparo) somar(`${bloco}|preparo|${preparo}`, { data, slot, g: itens.find((i) => i.id === principal)?.g ?? 0 })
       for (const i of itens) {
         if (i.id === principal && preparo) continue
-        if (ingrediente(i.id).base) somar(`${bloco}|base|${i.id}`, { data, slot, g: i.g })
+        if (ingrediente(i.id).base) {
+          const junto = preparoDe(bloco, i.id)
+          somar(junto ? `${bloco}|preparo|${junto}` : `${bloco}|base|${i.id}`, { data, slot, g: i.g })
+        }
         // O sanduíche de frango sai da mesma panela.
         if (!preparo && i.id === 'frango') somar(`${bloco}|preparo|frango`, { data, slot, g: i.g })
       }
