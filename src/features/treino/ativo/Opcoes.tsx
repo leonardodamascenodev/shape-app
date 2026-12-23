@@ -3,6 +3,7 @@ import {
   CircleStop,
   Flame,
   Gauge,
+  History,
   Info,
   ListOrdered,
   PenLine,
@@ -22,7 +23,7 @@ import { trocarNoTreino } from '../../../db/ficha'
 import { descartarSessao, mudarSessao } from '../../../db/sessao'
 import type { Perfil } from '../../../db/tipos'
 import { useAcao } from '../../../lib/acao'
-import { meta, usaCarga, type ItemSessao, type Regras, type Serie } from '../cargas'
+import { meta, usaCarga, type ItemSessao, type Regras, validas, type Serie } from '../cargas'
 import { info } from '../exercicios'
 import { destinosDaTroca } from '../edicao'
 import { alternativas } from '../guia'
@@ -30,6 +31,7 @@ import type { Treino } from '../plano'
 import * as S from '../sessao'
 import { estadoTeste, inicioDoNovoTeste } from '../teste'
 import { textoSerie } from '../textos'
+import { voltou } from '../volta'
 import { Boneco } from './Boneco'
 import { FormSerie } from './FormSerie'
 
@@ -166,6 +168,11 @@ export function Opcoes({ sessao, perfil, comBipe, comecaEm = 'menu', ficha, ante
           {onde && usaCarga(onde.item.exercicio) && !sessao.aquecendo && !testando && (
             <Linha Icone={Flame} aoTocar={() => void mudar(S.aquecer)}>
               Série de aquecimento
+            </Linha>
+          )}
+          {onde && !validas(onde.item).length && voltou(onde.item) && (
+            <Linha Icone={History} aoTocar={() => void mudar(S.recusarVolta)}>
+              Usar a carga de antes da pausa
             </Linha>
           )}
           {onde && kgAtual !== null && (

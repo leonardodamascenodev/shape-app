@@ -7,7 +7,7 @@ import { banco } from './banco'
 import { revisarFichas } from './revisao'
 import { SINAIS, type Config, type Perfil } from './tipos'
 
-const FORMATO = 6
+const FORMATO = 7
 
 type Linha = Record<string, unknown>
 export type Backup = {
@@ -96,6 +96,9 @@ const itemSessao = {
     }),
   ),
   refazer: ou(forma({ kg: numero, desde: instante }), undefined),
+  retorno: ou(forma({ dias: positivo, recusado: um(true, undefined) }), undefined),
+  voltar: ou(forma({ kg: numero, n: positivo, desde: instante }), undefined),
+  tentar: um(true, undefined),
   noLugarDe: ou(texto, undefined),
   extras: ou(Number.isInteger, undefined),
   pulado: um(true, undefined),
@@ -198,7 +201,7 @@ const TABELAS: Record<string, { chave: string; linha: Regra }> = {
     }),
   },
   emAndamento: { chave: 'id', linha: sessao },
-  guias: { chave: 'exercicio', linha: forma({ exercicio: texto, visto: um(true, undefined), regulagem: ou(texto, undefined), degrau: ou((v) => numero(v) && (v as number) >= DEGRAU_MINIMO, undefined) }) },
+  guias: { chave: 'exercicio', linha: forma({ exercicio: texto, visto: um(true, undefined), regulagem: ou(texto, undefined), degrau: ou((v) => numero(v) && (v as number) >= DEGRAU_MINIMO, undefined), semIntermediario: um(true, undefined), semTroca: um(true, undefined) }) },
 }
 
 export function lerBackup(conteudo: string): Backup {
@@ -219,8 +222,9 @@ export function lerBackup(conteudo: string): Backup {
   // Antes do 4 não havia regulagens: a tabela fica de fora, e a importação mantém as do aparelho.
   // Antes do 5 não havia degrau nem teste de carga. Os degraus do aparelho também ficam.
   // Antes do 6 não havia ficha editada: as do arquivo entram sem marca.
+  // Antes do 7 não havia pausa, volta de carga nem as respostas que não voltam a ser perguntadas, que são opcionais.
   const dados = formato === 1 && objeto(b.dados) ? { ...b.dados, emAndamento: [] } : b.dados
-  if (!um(1, 2, 3, 4, 5, FORMATO)(formato) || !instante(b.exportadoEm) || !objeto(dados)) throw danificado
+  if (!um(1, 2, 3, 4, 5, 6, FORMATO)(formato) || !instante(b.exportadoEm) || !objeto(dados)) throw danificado
   for (const [nome, { chave, linha }] of Object.entries(TABELAS)) {
     if (nome === 'guias' && (formato as number) < 4) continue
     const linhas = dados[nome]

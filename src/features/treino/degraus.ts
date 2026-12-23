@@ -18,6 +18,7 @@ export const DEGRAU_MINIMO = 0.5
 
 const LIMITE = 0.1
 const MINIMO = 0.02
+const ENORME = 0.3
 
 const redondo = (kg: number) => Math.round(kg * 100) / 100
 const valido = (degrau?: number) => (degrau && degrau >= DEGRAU_MINIMO ? degrau : undefined)
@@ -67,16 +68,20 @@ export function andar(id: string, kg: number, fator: number, degrau?: number): n
   return null
 }
 
+/** "grande" é acima de 10%; "enorme", acima de 30%. */
+export type Subida = { kg: number; grande: boolean; enorme: boolean; aumento: number | null }
+
 /**
- * A próxima carga: o menor degrau que dê ao menos 2%. "grande" é acima de 10%: aí a pessoa
- * junta mais repetições antes de subir. No Smith só com a barra não há sobre o que calcular.
+ * A próxima carga: o menor degrau que dê ao menos 2%. Se for grande, a pessoa junta mais repetições antes de subir.
+ * No Smith, o peso da barra fica fora da conta: o aumento de verdade é menor, e nunca é "enorme".
  */
-export function subida(id: string, kg: number, { degrau, pesoCorpo }: Regras): { kg: number; grande: boolean; aumento: number | null } {
+export function subida(id: string, kg: number, { degrau, pesoCorpo }: Regras): Subida {
   const base = tipo(id) === 'corpo' ? (pesoCorpo ? pesoCorpo + kg : 0) : kg
   let nova = acima(id, kg, degrau)
   while (nova - kg < base * MINIMO) nova = acima(id, nova, degrau)
   const aumento = base ? (nova - kg) / base : null
-  return { kg: nova, grande: aumento !== null && aumento > LIMITE + 1e-9, aumento }
+  const passa = (limite: number) => aumento !== null && aumento > limite + 1e-9
+  return { kg: nova, grande: passa(LIMITE), enorme: passa(ENORME) && tipo(id) !== 'smith', aumento }
 }
 
 /** Em máquina, 10% do corpo fica leve demais neles e gasta testes à toa. */

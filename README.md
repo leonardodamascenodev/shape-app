@@ -39,6 +39,10 @@ Toque num exercício, na ficha ou num treino feito. A partir de 3 treinos na mes
 - **Como fazer:** são 4 passos: ajustar o aparelho, segurar e se posicionar, mover e onde sentir. Abre sozinho na primeira vez de cada exercício; depois, toque na foto.
 - **Minha regulagem:** anote como você deixa cada aparelho ("banco no 4"). Aparece sozinho na próxima vez.
 - **Meta:** o app mostra a carga e as repetições de cada série, calculadas do seu histórico. **Por que essa carga?** diz o motivo.
+- **Aumento grande:** quando o próximo peso é mais de 30% maior, o app pergunta uma vez se o aparelho tem um intermediário. Sem ele, as repetições sobem até 20 antes da carga. Se nem assim der, você escolhe: trocar o exercício ou tentar mesmo assim.
+- **Ficou pesado demais?** Se a primeira série sair 3 ou mais repetições abaixo da meta depois de um aumento, o app oferece voltar à carga anterior.
+- **Volta de uma pausa:** a partir de 2 semanas sem treinar, o app sugere recomeçar mais leve e diz o motivo. Depois de 8 semanas, oferece refazer o teste. Para recusar, use **⋯ → Usar a carga de antes da pausa**. Não conta como queda nem apaga recordes.
+- **Menor carga ainda pesada:** o app oferece trocar o exercício. **Não perguntar mais** encerra a oferta naquele exercício.
 - **Teste de carga:** no primeiro contato com um exercício, você faz uma série leve e diz quantas ainda sairiam. Em até 3 testes (5, se estiver muito leve) o app acha a carga. Dá para refazer em **⋯**.
 - **Degrau:** em **⋯ → Regulagem e degrau da carga**, anote de quanto em quanto o aparelho sobe.
 - **Deu pra fazer assim?** Pergunta opcional, uma vez por exercício, depois da última série. Com um "Não deu", o app mostra o que acertar e só sugere mais carga quando a técnica sair.

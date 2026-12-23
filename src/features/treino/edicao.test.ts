@@ -105,7 +105,7 @@ test('sem aviso quando a faixa nova já tem histórico, sem histórico nenhum ou
 
 test('o teste marcado começa na carga dada, e a ficha do histórico vai sem marcas', () => {
   const t = F.ajustar(upper, 'supino-reto', { series: 4, reps: '12–15', descanso: 150, testar: true })
-  const s = criar(t, agora, () => 35)
+  const s = criar(t, agora, { inicioDoTeste: () => 35 })
   expect(s.itens[0]!.refazer).toEqual({ kg: 35, desde: agora.toISOString() })
   expect(s.itens[1]).not.toHaveProperty('refazer')
   expect(s.ficha).not.toHaveProperty('editada')

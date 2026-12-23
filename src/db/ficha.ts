@@ -1,6 +1,7 @@
 import { trocarNaFicha } from '../features/treino/edicao'
 import { gerarPlano, type Treino, type TreinoId } from '../features/treino/plano'
 import { posicao, trocar } from '../features/treino/sessao'
+import { comPausa, diasParado } from '../features/treino/volta'
 import { ErroRegistro } from './acoes'
 import { banco } from './banco'
 
@@ -31,7 +32,7 @@ export async function voltarAoOriginal(id: TreinoId): Promise<void> {
 
 /** Troca o exercício da vez. "sempre" muda também a ficha, no lugar que ele ocupa nela. Ou os dois mudam, ou nenhum. */
 export async function trocarNoTreino(de: string, para: string, sempre: boolean): Promise<void> {
-  await banco.transaction('rw', banco.emAndamento, banco.plano, async () => {
+  await banco.transaction('rw', banco.emAndamento, banco.plano, banco.treinosFeitos, async () => {
     const s = await banco.emAndamento.get('eu')
     if (!s) throw new ErroRegistro('Esse treino já foi encerrado.')
     const item = posicao(s)?.item
@@ -43,6 +44,9 @@ export async function trocarNoTreino(de: string, para: string, sempre: boolean):
       if (nova === ficha) throw new ErroRegistro('A ficha mudou. Troque só hoje, ou edite a ficha na aba Treino.')
       await banco.plano.put(nova)
     }
-    await banco.emAndamento.put(trocar(s, para, sempre))
+    const nova = trocar(s, para, sempre)
+    const feitos = await banco.treinosFeitos.toArray()
+    const itens = nova.itens.map((i) => (i.exercicio === para && !i.feitas.length && !i.retorno ? comPausa(i, diasParado(feitos, i, s.data)) : i))
+    await banco.emAndamento.put({ ...nova, itens })
   })
 }

@@ -8,16 +8,17 @@ import { banco } from '../../db/banco'
 import { mudarFicha, voltarAoOriginal } from '../../db/ficha'
 import type { Perfil, TreinoFeito } from '../../db/tipos'
 import { useAcao } from '../../lib/acao'
-import { duracao } from '../../lib/datas'
+import { duracao, useHoje } from '../../lib/datas'
 import { vezesAnteriores, type ItemSessao, type Regras } from './cargas'
 import { regrasDe } from './degraus'
 import { EscolherExercicio } from './EscolherExercicio'
 import { info } from './exercicios'
 import * as F from './edicao'
-import { ItemLimitado } from './Ficha'
+import { ItemLimitado, OfertaDaPuxada } from './Ficha'
 import { gerarPlano, type ItemFicha, type Treino } from './plano'
 import { faixa } from './series'
 import { proximaMeta, textoDaFaixa } from './textos'
+import { diasParado } from './volta'
 
 type PropsPasso = { rotulo: string; texto: string; menos: (() => void) | null; mais: (() => void) | null }
 
@@ -44,6 +45,8 @@ type PropsItem = {
   unico: boolean
   anteriores: ItemSessao[]
   regras: Regras
+  /** Há quantos dias a pessoa está sem treinar, na faixa escolhida. */
+  parado: (item: ItemFicha) => number | null
   ocupado: boolean
   erro: string | null
   aoSalvar: (novo: Ajustes) => void
@@ -52,7 +55,7 @@ type PropsItem = {
   aoRemover: () => void
 }
 
-function EditarItem({ item, unico, anteriores, regras, ocupado, erro, aoSalvar, aoTrocar, aoRemover }: PropsItem) {
+function EditarItem({ item, unico, anteriores, regras, parado, ocupado, erro, aoSalvar, aoTrocar, aoRemover }: PropsItem) {
   const { segundos, ...inicial } = faixa(item.reps)
   const [series, setSeries] = useState(item.series)
   const [min, setMin] = useState(inicial.min)
@@ -102,7 +105,7 @@ function EditarItem({ item, unico, anteriores, regras, ocupado, erro, aoSalvar, 
       <Ajuste rotulo="Descanso" texto={duracao(descanso)} menos={ate(descanso - 15, curto, longo, setDescanso)} mais={ate(descanso + 15, curto, longo, setDescanso)} />
       <div role="status" className="mt-3 rounded-2xl bg-superficie px-4 py-3 ring-1 ring-linha">
         <p className="text-[17px] leading-snug">
-          Próxima meta: <span className="font-semibold">{proximaMeta(novo, anteriores, regras)}</span>
+          Próxima meta: <span className="font-semibold">{proximaMeta(novo, anteriores, regras, parado(novo))}</span>
         </p>
         {aviso && <p className="mt-1.5 text-[17px] leading-snug font-semibold">{aviso}</p>}
       </div>
@@ -173,6 +176,7 @@ export function EditarFicha({ id, perfil, plano, feitos }: Props) {
   const [aberto, setAberto] = useState<Aberto | null>(null)
   const [removido, setRemovido] = useState<{ item: ItemFicha; indice: number } | null>(null)
   const { executar, erro, ocupado } = useAcao()
+  const hoje = useHoje()
   const dados = useLiveQuery(async () => {
     const [peso, guias, sessao] = await Promise.all([banco.pesos.orderBy('data').last(), banco.guias.toArray(), banco.emAndamento.get('eu')])
     return { pesoKg: peso?.kg ?? perfil.metas.pesoBase, guias, sessao }
@@ -252,6 +256,7 @@ export function EditarFicha({ id, perfil, plano, feitos }: Props) {
             </div>
             <div className="pr-3">
               <ItemLimitado treino={treino} item={i} perfil={perfil} />
+              <OfertaDaPuxada treino={treino} item={i} perfil={perfil} />
             </div>
           </li>
         ))}
@@ -282,6 +287,7 @@ export function EditarFicha({ id, perfil, plano, feitos }: Props) {
             unico={treino.itens.length === 1}
             anteriores={vezesAnteriores(feitos, doPainel.exercicio)}
             regras={regras(doPainel.exercicio)}
+            parado={(i) => diasParado(feitos, i, hoje)}
             ocupado={ocupado}
             erro={erro}
             aoSalvar={(novo) => void mudar((t) => F.ajustar(t, doPainel.exercicio, novo))}

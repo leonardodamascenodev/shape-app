@@ -3,6 +3,7 @@ import { regrasDe } from '../features/treino/degraus'
 import { inicioDoTesteMarcado, testeComecou } from '../features/treino/edicao'
 import type { Treino, TreinoId } from '../features/treino/plano'
 import type { ItemSessao } from '../features/treino/series'
+import { diasParado } from '../features/treino/volta'
 import { criar, temSeries, ultimaSerie, type Sessao } from '../features/treino/sessao'
 import { dataLocal } from '../lib/datas'
 import { ErroRegistro, seDiaLivre } from './acoes'
@@ -34,7 +35,11 @@ export async function iniciarTreino(treinoId: TreinoId): Promise<void> {
     if (await banco.treinosFeitos.get(dataLocal())) throw new ErroRegistro('Você já treinou hoje. Vale um treino por dia.')
     const ficha = await banco.plano.get(treinoId)
     if (!ficha) throw new ErroRegistro('Não encontrei essa ficha no seu plano.')
-    await banco.emAndamento.add(criar(ficha, new Date(), await inicioDosTestes(ficha)))
+    const agora = new Date()
+    const feitos = await banco.treinosFeitos.toArray()
+    await banco.emAndamento.add(
+      criar(ficha, agora, { inicioDoTeste: await inicioDosTestes(ficha), parado: (i) => diasParado(feitos, i, dataLocal(agora)) }),
+    )
   })
 }
 
@@ -66,7 +71,7 @@ export async function salvarSessao({ esforco, nota }: { esforco: number | null; 
         feitoEm: fim,
         treinoId: s.treinoId,
         ficha: s.ficha,
-        sessao: { inicio: s.inicio, fim, itens: s.itens.filter((i) => i.feitas.length > 0).map(({ testar: _, noLugarDe: __, ...i }) => i), esforco, nota: nota.trim() },
+        sessao: { inicio: s.inicio, fim, itens: s.itens.filter((i) => i.feitas.length > 0).map(({ testar: _, noLugarDe: __, tentar: ___, ...i }) => i), esforco, nota: nota.trim() },
       })
       await banco.emAndamento.delete('eu')
     }),

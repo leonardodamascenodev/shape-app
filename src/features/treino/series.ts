@@ -30,6 +30,12 @@ export type ItemSessao = ItemFicha & {
   noLugarDe?: string
   /** "Refazer teste de carga": a carga em que ele começa e desde quando vale. */
   refazer?: { kg: number; desde: string }
+  /** Dias parado antes deste treino: ele recomeça mais leve. "recusado": segue como se não houvesse pausa. */
+  retorno?: { dias: number; recusado?: true }
+  /** A carga nova pesou: as séries a partir de `desde` voltam à anterior. */
+  voltar?: { kg: number; n: number; desde: string }
+  /** "Tentar mesmo assim": sobe hoje, embora a estimativa não recomende. */
+  tentar?: true
 }
 
 /** "6–8", "12" ou "40–60 s". */
@@ -40,10 +46,11 @@ export function faixa(reps: string): { min: number; max: number; segundos: boole
 
 export const validas = (item: ItemSessao): Serie[] => item.feitas.filter((s) => !s.aquecimento)
 
-/** As séries que dizem qual é a carga: se o teste foi refeito, só as de depois dele. */
+/** As séries que dizem qual é a carga: se o teste foi refeito, ou a carga voltou à anterior, só as de depois disso. */
 export function deTrabalho(item: ItemSessao): Serie[] {
   const todas = validas(item)
-  const novas = item.refazer ? todas.filter((s) => s.em >= item.refazer!.desde) : []
+  const desde = [item.refazer?.desde ?? '', item.voltar?.desde ?? ''].sort().at(-1)!
+  const novas = desde ? todas.filter((s) => s.em >= desde) : []
   return novas.length ? novas : todas
 }
 

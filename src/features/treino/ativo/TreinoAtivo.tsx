@@ -4,7 +4,7 @@ import { useCallback, useRef, useState } from 'react'
 import { Aviso } from '../../../components/controles'
 import { Painel } from '../../../components/Painel'
 import { banco } from '../../../db/banco'
-import { marcarExplicado, marcarVisto } from '../../../db/acoes'
+import { marcarExplicado, marcarVisto, naoPerguntarTroca, semIntermediario } from '../../../db/acoes'
 import { trocarNoTreino } from '../../../db/ficha'
 import { mudarSessao } from '../../../db/sessao'
 import type { Config, Guiado, Perfil, TreinoFeito } from '../../../db/tipos'
@@ -29,6 +29,7 @@ import { PassoDescanso } from './PassoDescanso'
 import { PassoSerie, type PropsPassoSerie } from './PassoSerie'
 import { PainelRegulagem } from './Regulagem'
 import { Resumo } from './Resumo'
+import { sugestaoDaVez } from './Sugestao'
 
 function Relogio({ sessao }: { sessao: S.Sessao }) {
   const agora = new Date(useAgora()).toISOString()
@@ -74,13 +75,15 @@ type PropsPasso = {
   aoAnotar: (exercicio: string) => void
   aoCorrigir: (em: string) => void
   aoTrocar: () => void
+  /** Guarda uma resposta que não volta a ser perguntada. */
+  aoResponder: (guardar: (exercicio: string) => Promise<void>) => void
   /** A troca para um exercício que a limitação não permite. */
   limitado?: PropsPassoSerie['limitado']
 }
 
 /** Vence sozinho: quando o descanso acaba, a tela passa para a próxima série. Só a pergunta do teste a segura. */
 function Passo(props: PropsPasso) {
-  const { sessao, feitos, guias, config, regras, conferir, ocupado, coberto, mudar, aoEstrear, aoComecar, aoVerComo, aoAnotar, aoCorrigir, aoTrocar, limitado } = props
+  const { sessao, feitos, guias, config, regras, conferir, ocupado, coberto, mudar, aoEstrear, aoComecar, aoVerComo, aoAnotar, aoCorrigir, aoTrocar, aoResponder, limitado } = props
   const agora = useAgora()
   const onde = S.posicao(sessao)!
   const anteriores = (id: string) => vezesAnteriores(feitos, id)
@@ -124,6 +127,13 @@ function Passo(props: PropsPasso) {
       aoVerComo={aoVerComo}
       aoCorrigir={aoCorrigir}
       aoTrocar={aoTrocar}
+      aoNaoPerguntarTroca={guiado(exercicio)?.semTroca ? undefined : () => aoResponder(naoPerguntarTroca)}
+      sugestao={sugestaoDaVez(onde.item, anteriores(exercicio), regras(exercicio), guiado(exercicio), {
+        mudar,
+        aoTrocar,
+        aoAnotarDegrau: () => aoAnotar(exercicio),
+        aoSemIntermediario: () => aoResponder(semIntermediario),
+      })}
       limitado={limitado}
       aoCancelarAquecimento={() => mudar(S.cancelarAquecimento)}
       aoConcluir={(valores, teste) => {
@@ -246,6 +256,7 @@ export function TreinoAtivo({ perfil, sessao, comBipe }: { perfil: Perfil; sessa
           aoAnotar={setAnotando}
           aoCorrigir={setCorrigindo}
           aoTrocar={() => setOpcoes('trocar')}
+          aoResponder={(guardar) => void passo.executar(() => guardar(onde.item.exercicio))}
           limitado={limitado}
         />
       ) : <Resumo sessao={sessao} feitos={feitos} aoCorrigir={setCorrigindo} />}

@@ -1,18 +1,20 @@
 import { ChevronDown } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Arrastar } from '../../../components/Arrastar'
-import { BotaoSecundario } from '../../../components/controles'
+import { BotaoSecundario, BotaoTexto } from '../../../components/controles'
 import { faixa, meta, pedeTroca, serieDeAquecimento, type ItemSessao, type Meta, type Regras } from '../cargas'
 import type { posicao, Sessao } from '../sessao'
 import { blocoDaSerie } from '../tecnica'
 import { estadoTeste } from '../teste'
-import { motivoDaCarga, mudancaDaCarga, ORIGEM_DO_TESTE, textoSerie } from '../textos'
+import { motivoDaCarga, mudancaDaCarga, ORIGEM_DO_TESTE, semanasParado, textoSerie } from '../textos'
+import { voltou } from '../volta'
 import { DURACAO_MS } from './AlertaDescanso'
 import { Boneco } from './Boneco'
 import { BlocoDaSerie } from './Conferencia'
 import { DescansoAcabou } from './DescansoAcabou'
 import { UltimaSerie } from './FizDiferente'
 import { EtiquetaRegulagem } from './Regulagem'
+import { CartaoSugestao, type Sugestao } from './Sugestao'
 import { TrocarCarga } from './TesteDeCarga'
 
 type Onde = NonNullable<ReturnType<typeof posicao>>
@@ -69,6 +71,10 @@ export type PropsPassoSerie = {
   aoConcluir: (meta: Meta, teste: boolean) => void
   aoCorrigir: (em: string) => void
   aoTrocar: () => void
+  /** undefined quando a pessoa pediu para não perguntar mais. */
+  aoNaoPerguntarTroca?: () => void
+  /** O app sugere algo antes desta série. */
+  sugestao: Sugestao | null
   /** O exercício não combina com uma limitação: aparece antes da 1ª série, e a pessoa decide. */
   limitado?: { aviso: string; troca?: { nome: string; hoje: string; sempre: string | null; aoTrocar: (sempre: boolean) => void } }
   aoCancelarAquecimento: () => void
@@ -78,7 +84,7 @@ const tamanho = (texto: string) => (texto.length > 14 ? 'text-[36px]' : texto.le
 const nota = 'mt-1 text-[17px] leading-snug text-texto-2'
 
 export function PassoSerie(props: PropsPassoSerie) {
-  const { sessao, onde, anteriores, regras, ocupado, novo, explicar, aoEstrear, regulagem, aoVerComo, aoConcluir, aoCorrigir, aoTrocar, limitado, aoCancelarAquecimento } = props
+  const { sessao, onde, anteriores, regras, ocupado, novo, explicar, aoEstrear, regulagem, aoVerComo, aoConcluir, aoCorrigir, aoTrocar, aoNaoPerguntarTroca, limitado, aoCancelarAquecimento } = props
   const semAlerta = useSemAlerta(sessao.descanso?.fim)
   useEffect(() => {
     if (semAlerta) aoEstrear?.()
@@ -94,10 +100,13 @@ export function PassoSerie(props: PropsPassoSerie) {
   const { segundos } = faixa(item.reps)
   const bloco = blocoDaSerie(item, anteriores, regras)
   const texto = textoSerie(item, alvo)
-  // O aviso de limitação ocupa meia tela e já oferece a troca. Com ele, só fica o que a série precisa:
+  const sugestao = aquecendo || limitado ? null : props.sugestao
+  // O aviso de limitação e a sugestão ocupam meia tela. Com um deles, só fica o que a série precisa:
   // o resto empurrava a barra de concluir para fora da tela.
-  const mudanca = !aquecendo && !limitado && mudancaDaCarga(item, anteriores, regras)
-  const trocar = !aquecendo && !limitado?.troca && pedeTroca(item, anteriores, regras)
+  const cartao = !!limitado || !!sugestao
+  const parado = !aquecendo && numero === 1 && limitado && voltou(item) ? semanasParado(item) : ''
+  const mudanca = !aquecendo && !cartao && mudancaDaCarga(item, anteriores, regras)
+  const trocar = !aquecendo && !sugestao && !limitado?.troca && !!aoNaoPerguntarTroca && pedeTroca(item, anteriores, regras)
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -141,16 +150,21 @@ export function PassoSerie(props: PropsPassoSerie) {
           </>
         ) : (
           <>
-            <p className="mt-2.5 text-[17px] leading-snug text-texto-2">
-              Faixa: {item.reps}
-              {!segundos && ' repetições'}
-              {item.porLado && ', cada lado'}
-            </p>
+            {/* Voltando de uma pausa, com o aviso de limitação: uma linha só para os dois assuntos. */}
+            {parado ? (
+              <p className="mt-1 text-[17px] leading-snug font-semibold">{parado}: mais leve que antes.</p>
+            ) : (
+              <p className="mt-2.5 text-[17px] leading-snug text-texto-2">
+                Faixa: {item.reps}
+                {!segundos && ' repetições'}
+                {item.porLado && ', cada lado'}
+              </p>
+            )}
             {mudanca && <p className="mt-1 text-[17px] leading-snug font-semibold">{mudanca}</p>}
             {aquecendo && <p className={nota}>Leve, só para preparar. Não conta como série.</p>}
             {!aquecendo && !segundos && <p className={nota}>Pare quando ainda sobrarem {sessao.ficha.rir} repetições.</p>}
-            {!aquecendo && explicar.correcao && !limitado && <p className={nota}>Parou antes da meta? Depois da série, toque em "Fiz diferente".</p>}
-            {!aquecendo && !limitado && (
+            {!aquecendo && explicar.correcao && !cartao && <p className={nota}>Parou antes da meta? Depois da série, toque em "Fiz diferente".</p>}
+            {!aquecendo && !cartao && (
               <button
                 type="button"
                 aria-expanded={porque}
@@ -161,11 +175,11 @@ export function PassoSerie(props: PropsPassoSerie) {
                 <ChevronDown aria-hidden size={20} className={porque ? 'rotate-180' : ''} />
               </button>
             )}
-            {porque && !aquecendo && !limitado && <p className="-mt-1 mb-1 text-[17px] leading-snug">{motivoDaCarga(item, anteriores, regras)}</p>}
+            {porque && !aquecendo && !cartao && <p className="-mt-1 mb-1 text-[17px] leading-snug">{motivoDaCarga(item, anteriores, regras)}</p>}
           </>
         )}
         {limitado && (
-          <section aria-label="Limitação" data-pergunta className="mt-3 rounded-[20px] bg-superficie px-4 py-3">
+          <section aria-label="Limitação" data-pergunta className="mt-2 rounded-[20px] bg-superficie px-4 py-2.5">
             <p className="text-[17px] leading-snug font-semibold text-erro">{limitado.aviso}</p>
             {limitado.troca && (
               <>
@@ -189,13 +203,19 @@ export function PassoSerie(props: PropsPassoSerie) {
             )}
           </section>
         )}
+        {sugestao && <CartaoSugestao sugestao={sugestao} ocupado={ocupado} />}
         {trocar && (
-          <BotaoSecundario className="mt-1 mb-2" onClick={aoTrocar}>
-            Ainda pesado? Trocar exercício
-          </BotaoSecundario>
+          <div className="mt-1 mb-2 flex items-center gap-2">
+            <BotaoSecundario className="flex-1 py-1 leading-tight" onClick={aoTrocar}>
+              Ainda pesado? Trocar exercício
+            </BotaoSecundario>
+            <BotaoTexto className="flex-1 leading-tight" onClick={aoNaoPerguntarTroca}>
+              Não perguntar mais
+            </BotaoTexto>
+          </div>
         )}
         {/* O motivo aberto e a oferta de troca tomam o lugar da dica: juntos, não cabem. */}
-        {bloco && !porque && !limitado && !trocar && <BlocoDaSerie bloco={bloco} />}
+        {bloco && !porque && !cartao && !trocar && <BlocoDaSerie bloco={bloco} />}
         {aquecendo && (
           <button type="button" onClick={aoCancelarAquecimento} className="min-h-12 self-start text-[17px] font-medium text-acento-texto">
             Ir direto para a série

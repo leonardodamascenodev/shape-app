@@ -45,8 +45,12 @@ const mudou = (a: DadosPerfil, b: DadosPerfil, campos: (keyof DadosPerfil)[]) =>
 
 /** Refaz as fichas, menos as que a pessoa editou. Devolve as que ficaram como estavam. */
 async function refazerFichas(perfil: DadosPerfil): Promise<Treino[]> {
-  const ficam = (await banco.plano.toArray()).filter((t) => t.editada).sort((a, b) => a.ordem - b.ordem)
-  await banco.plano.bulkPut(gerarPlano(perfil).filter((t) => !ficam.some((f) => f.id === t.id)))
+  const atuais = await banco.plano.toArray()
+  const ficam = atuais.filter((t) => t.editada).sort((a, b) => a.ordem - b.ordem)
+  // Quem já treina com a barra fixa não a perde por mudar outra coisa no perfil: a ficha só oferece a troca.
+  // A barra que está numa ficha editada foi escolha para aquela ficha.
+  const comBarra = atuais.some((t) => !t.editada && t.itens.some((i) => i.exercicio === 'barra-fixa'))
+  await banco.plano.bulkPut(gerarPlano(perfil, { comBarra }).filter((t) => !ficam.some((f) => f.id === t.id)))
   return ficam
 }
 
@@ -161,6 +165,12 @@ export const salvarRegulagem = (exercicio: string, texto: string, degrau?: numbe
     const novo = degrau === undefined ? antes : degrau
     return { ...g, ...(texto.trim() && { regulagem: texto.trim() }), ...(novo && { degrau: novo }) }
   })
+
+/** "Existe algum peso no meio?" Não: a pergunta não volta. */
+export const semIntermediario = (exercicio: string): Promise<void> => mudarGuia(exercicio, (g) => ({ ...g, semIntermediario: true }))
+
+/** O app para de oferecer a troca deste exercício. */
+export const naoPerguntarTroca = (exercicio: string): Promise<void> => mudarGuia(exercicio, (g) => ({ ...g, semTroca: true }))
 
 /** Cada explicação aparece uma vez só. */
 export const marcarExplicado = (aviso: 'viuCorrecao' | 'viuTeste'): Promise<void> => mudarConfig({ [aviso]: true })

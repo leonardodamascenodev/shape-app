@@ -129,7 +129,7 @@ function cards(perfil: Perfil): Card[] {
       titulo: 'Quando subir a carga',
       visual: <TopoDaFaixa />,
       itens: [
-        [TrendingUp, 'No topo da faixa em todas as séries, com técnica boa? O app sobe a carga: "Hora de subir". Se o salto for grande, pede 2 repetições a mais antes.'],
+        [TrendingUp, 'No topo da faixa em todas as séries, com técnica boa? O app sobe a carga: "Hora de subir". Se o salto for grande, pede mais repetições antes.'],
         [BicepsFlexed, 'Iniciante não precisa ir até o limite.'],
         [Pin, 'É opcional: última série, em pino ou polia, já dominando o movimento.'],
       ],

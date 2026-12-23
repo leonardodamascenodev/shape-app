@@ -61,6 +61,10 @@ export type Guiado = {
   regulagem?: string
   /** De quantos em quantos quilos esse aparelho sobe, quando não é o de costume. */
   degrau?: number
+  /** Não há peso entre os dois degraus: a pergunta não volta. */
+  semIntermediario?: true
+  /** "Não perguntar mais" se quer trocar este exercício. */
+  semTroca?: true
 }
 export type Config = {
   id: 'eu'

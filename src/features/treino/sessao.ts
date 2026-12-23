@@ -3,6 +3,7 @@ import { faixa, validas, type ItemSessao, type Resposta, type Serie } from './se
 import { info } from './exercicios'
 import { alvoDaTroca, semMarcas } from './edicao'
 import type { Treino, TreinoId } from './plano'
+import { comPausa } from './volta'
 
 /** O treino em andamento. Tudo que muda nele passa pelas funções abaixo, que nunca alteram o objeto recebido. */
 export type Sessao = {
@@ -42,8 +43,14 @@ export const pendente = (item: ItemSessao): boolean => !item.pulado && validas(i
 /** Há o que guardar: séries, ou testes de carga que continuam no próximo treino. */
 export const temSeries = (s: Sessao): boolean => s.itens.some((i) => i.feitas.some((f) => !f.aquecimento || f.teste))
 
-/** `inicioDoTeste` diz a carga em que começa o teste marcado na ficha, ou null se não há o que refazer. */
-export function criar(ficha: Treino, agora: Date, inicioDoTeste: (item: ItemSessao) => number | null = () => null): Sessao {
+type AoCriar = {
+  /** A carga em que começa o teste marcado na ficha, ou null se não há o que refazer. */
+  inicioDoTeste?: (item: ItemSessao) => number | null
+  /** Há quantos dias a pessoa está parada, para esse exercício. */
+  parado?: (item: ItemSessao) => number | null
+}
+
+export function criar(ficha: Treino, agora: Date, { inicioDoTeste = () => null, parado = () => null }: AoCriar = {}): Sessao {
   return {
     id: 'eu',
     data: dataLocal(agora),
@@ -53,7 +60,7 @@ export function criar(ficha: Treino, agora: Date, inicioDoTeste: (item: ItemSess
     itens: ficha.itens.map((i) => {
       const item: ItemSessao = { ...i, feitas: [] }
       const kg = i.testar ? inicioDoTeste(item) : null
-      return kg === null ? item : { ...item, refazer: { kg, desde: agora.toISOString() } }
+      return kg === null ? comPausa(item, parado(item)) : { ...item, refazer: { kg, desde: agora.toISOString() } }
     }),
     atual: 0,
     concluindo: null,
@@ -172,11 +179,28 @@ export function responderTecnica(s: Sessao, em: string, resposta: Pick<Serie, 't
   return { ...s, itens }
 }
 
+/** O teste novo manda na carga: pausa, volta e tentativa deixam de valer. */
 export function refazerTeste(s: Sessao, kg: number, agora: Date): Sessao {
   const onde = posicao(s)
   if (!onde) return s
-  return { ...semAquecer(s), itens: trocarItem(s.itens, onde.indice, { ...onde.item, refazer: { kg, desde: agora.toISOString() } }) }
+  const { retorno: _, voltar: __, tentar: ___, ...item } = onde.item
+  return { ...semAquecer(s), itens: trocarItem(s.itens, onde.indice, { ...item, refazer: { kg, desde: agora.toISOString() } }) }
 }
+
+/** Muda só o exercício da vez. */
+const noAtual = (s: Sessao, mudar: (item: ItemSessao) => ItemSessao): Sessao => {
+  const onde = posicao(s)
+  return onde ? { ...s, itens: trocarItem(s.itens, onde.indice, mudar(onde.item)) } : s
+}
+
+/** Segue como se não houvesse pausa. */
+export const recusarVolta = (s: Sessao): Sessao => noAtual(s, (i) => (i.retorno ? { ...i, retorno: { ...i.retorno, recusado: true } } : i))
+
+/** A carga nova pesou: as séries que faltam usam a anterior. */
+export const voltarCarga = (s: Sessao, kg: number, n: number, agora: Date): Sessao => noAtual(s, (i) => ({ ...i, voltar: { kg, n, desde: agora.toISOString() } }))
+
+/** Sobe hoje, embora a estimativa não recomende. */
+export const tentar = (s: Sessao): Sessao => noAtual(s, (i) => ({ ...i, tentar: true }))
 
 /** A série mais recente, em qualquer exercício. */
 export function ultimaSerie(s: Sessao): { serie: Serie; indice: number } | null {

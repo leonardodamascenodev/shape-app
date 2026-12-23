@@ -164,10 +164,13 @@ export const rirDe = (experiencia: Experiencia): string => (experiencia === 'ini
 
 type Escolhas = { experiencia: Experiencia; minutos: Minutos; limitacoes: Limitacao[]; preferencia?: Preferencia }
 
-export function gerarPlano(e: Escolhas): Treino[] {
+/** `comBarra`: a ficha de hoje já tem a barra fixa, e ela não sai sozinha. */
+export function gerarPlano(e: Escolhas, { comBarra = false } = {}): Treino[] {
   const iniciante = e.experiencia === 'iniciante'
+  // Poucos iniciantes fazem 6 na barra fixa. Quem quiser troca de volta.
+  const daBase = ([id, ...resto]: Linha): Linha => [id === 'barra-fixa' && iniciante && !comBarra ? 'puxada-neutra' : id, ...resto]
   return BASE.map(({ id, nome, linhas }, ordem) => {
-    const ajustadas = umaElevacaoLateral(adaptar(linhas, e.limitacoes, e.preferencia ?? 'misto')).map(
+    const ajustadas = umaElevacaoLateral(adaptar(linhas.map(daBase), e.limitacoes, e.preferencia ?? 'misto')).map(
       ([ex, series, reps, descanso]): Linha => [ex, iniciante ? Math.min(series, 3) : series, reps, descanso],
     )
     const finais = caberNoTempo(ajustadas, e.minutos)
