@@ -5,6 +5,22 @@ import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } f
 /** Um painel abre sob o mesmo dedo: o segundo toque de um toque duplo não pode escolher nada nele. */
 export const TOQUE_DUPLO = { ms: 400 }
 
+/** Dois toques do mesmo dedo caem quase no mesmo ponto. */
+const MESMO_PONTO = 40
+
+/** O painel fechou no primeiro toque de um toque duplo: o segundo não pode acionar o que estava atrás. */
+function ignorarRepetido({ x, y }: { x: number; y: number }) {
+  const segurar = (e: globalThis.MouseEvent) => {
+    // Outro painel aberto em seguida cuida dos próprios toques.
+    if ((e.target as Element).closest('[role=dialog]')) return
+    if (Math.hypot(e.clientX - x, e.clientY - y) > MESMO_PONTO) return
+    e.preventDefault()
+    e.stopPropagation()
+  }
+  window.addEventListener('click', segurar, true)
+  setTimeout(() => window.removeEventListener('click', segurar, true), TOQUE_DUPLO.ms)
+}
+
 /** Quanto o teclado do iPhone cobre da tela: ele não empurra o que está fixo embaixo. */
 function useTeclado(): number {
   const [altura, setAltura] = useState(0)
@@ -35,6 +51,7 @@ export function Painel({ titulo, aoFechar, protegido, children }: Props) {
   const id = useId()
   const folha = useRef<HTMLDivElement>(null)
   const teclado = useTeclado()
+  const toque = useRef({ x: 0, y: 0, em: -Infinity })
   const [aberto] = useState(() => performance.now())
   const segurar = (e: MouseEvent) => {
     if (protegido && performance.now() - aberto < TOQUE_DUPLO.ms) {
@@ -46,13 +63,21 @@ export function Painel({ titulo, aoFechar, protegido, children }: Props) {
   useEffect(() => {
     const antes = document.activeElement as HTMLElement | null
     folha.current?.focus({ preventScroll: true })
-    return () => antes?.focus?.({ preventScroll: true })
+    return () => {
+      antes?.focus?.({ preventScroll: true })
+      const { x, y, em } = toque.current
+      if (performance.now() - em < TOQUE_DUPLO.ms) ignorarRepetido({ x, y })
+    }
   }, [])
 
   return (
     <div
       className="fixed inset-0 z-40 flex items-end justify-center bg-black/60"
       style={{ paddingBottom: teclado }}
+      onClickCapture={(e) => {
+        // Pelo teclado não há toque duplo.
+        if (e.clientX || e.clientY) toque.current = { x: e.clientX, y: e.clientY, em: performance.now() }
+      }}
       onKeyDown={(e) => e.key === 'Escape' && aoFechar()}
     >
       <m.div
