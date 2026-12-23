@@ -154,7 +154,7 @@ test('formato 6: edições, marca de teste e troca vão e voltam', async () => {
   await trocarNoTreino('supino-reto', 'supino-maquina', false)
   const antes = [await banco.plano.toArray(), await sessao()]
   const b = lerBackup(JSON.stringify(await montarBackup()))
-  expect(b.formato).toBe(8)
+  expect(b.formato).toBe(9)
   await Promise.all(banco.tables.map((t) => t.clear()))
   await restaurarBackup(b)
   expect([await banco.plano.toArray(), await sessao()]).toEqual(antes)

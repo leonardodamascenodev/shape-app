@@ -2,7 +2,7 @@ import type { MedidaDaPanela } from '../features/dieta/casa'
 import type { Alimento, IngredienteId, Macros } from '../features/dieta/ingredientes'
 import type { TrocasDeAlimento } from '../features/dieta/pratos'
 import type { Restricao } from '../features/dieta/marcas'
-import type { Modo, Preferencias, Quantas, Slot } from '../features/dieta/semana'
+import type { EscolhaMarmita, Modo, Preferencias, Quantas, Slot } from '../features/dieta/semana'
 import type { ItemSessao } from '../features/treino/cargas'
 import type { Experiencia, Limitacao, Minutos, Preferencia, Treino, TreinoId } from '../features/treino/plano'
 import type { DataLocal } from '../lib/datas'
@@ -109,6 +109,17 @@ export type RespostasDieta = {
   cozinha: 'eu' | 'outra'
   tempo: Preferencias['tempo']
   modo: Modo
+  /** Ausente em quem nunca escolheu: vale a escolha padrão. */
+  marmita?: EscolhaMarmita
+}
+
+export type Lugar = 'geladeira' | 'freezer'
+/** As marmitas feitas num dia. As que restam são os potes, menos os registros que saíram deles, menos as tiradas. */
+export type Leva = {
+  dia: DataLocal
+  potes: { data: DataLocal; slot: Slot; onde: Lugar; itens: IngredienteId[] }[]
+  /** Dadas, perdidas ou jogadas fora. */
+  tiradas: Record<Lugar, number>
 }
 export type Dieta = RespostasDieta & {
   id: 'eu'
@@ -120,6 +131,11 @@ export type Dieta = RespostasDieta & {
   semente: number
   /** Peso cru e cozido da última panela de macarrão ou de grão-de-bico. */
   panelas: Partial<Record<IngredienteId, MedidaDaPanela>>
+  levas?: Leva[]
+  /** Marmitas guardadas que passaram a ter algo proibido nas respostas. A tela avisa. */
+  vetadas?: number
+  /** "Agora não" para a oferta do modo Marmita. */
+  dispensouMarmita?: true
 }
 
 /** Cópia dos valores daquele dia: uma tabela nova não muda o que já foi comido. */
@@ -133,6 +149,8 @@ export type RefeicaoFeita = {
   nome: string
   prato?: string
   origem: 'plano' | 'diferente' | 'casa'
+  /** Saiu de um pote feito neste dia. */
+  leva?: DataLocal
   itens: ItemComido[]
 }
 /** Criado pelo rótulo. */

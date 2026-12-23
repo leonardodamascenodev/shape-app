@@ -10,7 +10,7 @@ import { banco } from './banco'
 import { revisarFichas } from './revisao'
 import { SAUDE, SINAIS, type Config, type Dieta, type Perfil } from './tipos'
 
-const FORMATO = 8
+const FORMATO = 9
 
 type Linha = Record<string, unknown>
 export type Backup = {
@@ -152,6 +152,8 @@ const sinal: Regra = (v) => typeof v === 'number' && Number.isFinite(v)
 const slot = um(...SLOT_IDS)
 const MACROS = { kcal: numero, prot: numero, gord: numero, carbo: numero }
 
+const LUGAR = um('geladeira', 'freezer')
+
 const TABELAS_DA_DIETA: Record<string, { chave: string; linha: Regra }> = {
   dieta: {
     chave: 'id',
@@ -165,13 +167,23 @@ const TABELAS_DA_DIETA: Record<string, { chave: string; linha: Regra }> = {
       orcamento: um('apertado', 'normal'),
       cozinha: um('eu', 'outra'),
       tempo: um(20, 40, 60),
-      modo: um('equilibrado', 'variado', 'simples'),
+      modo: um('marmita', 'equilibrado', 'variado', 'simples'),
       favoritas: semRepetir(lista(texto)),
       naoGosto: semRepetir(lista(texto)),
       trocasDeAlimento: mapa(texto, mapa(texto, texto)),
       trocasDeRefeicao: mapa(texto, texto),
       semente: numero,
       panelas: mapa(texto, forma({ cru: positivo, cozido: positivo, data: dataValida })),
+      marmita: ou(
+        forma({ carbo: texto, feijao: ou(texto, undefined), proteinas: semRepetir(lista(texto)), legumes: semRepetir(lista(texto)), quantas: um(14, 10, 7, 5), dias: semRepetir(lista(um(0, 1, 2, 3, 4, 5, 6))) }),
+        undefined,
+      ),
+      levas: ou(
+        lista(forma({ dia: dataValida, potes: lista(forma({ data: dataValida, slot, onde: LUGAR, itens: lista(texto) })), tiradas: forma({ geladeira: numero, freezer: numero }) })),
+        undefined,
+      ),
+      vetadas: ou(numero, undefined),
+      dispensouMarmita: booleano,
     }),
   },
   cardapio: {
@@ -187,6 +199,7 @@ const TABELAS_DA_DIETA: Record<string, { chave: string; linha: Regra }> = {
           passos: lista(texto),
           preparo: ou(texto, undefined),
           extras: ou(lista(texto), undefined),
+          marmita: ou(forma({ cozinhar: ou(dataValida, null) }), undefined),
           itens: lista(forma({ id: texto, g: positivo, ...MACROS }), 1),
         }),
       ),
@@ -205,6 +218,7 @@ const TABELAS_DA_DIETA: Record<string, { chave: string; linha: Regra }> = {
       nome: texto,
       prato: ou(texto, undefined),
       origem: um('plano', 'diferente', 'casa'),
+      leva: ou(dataValida, undefined),
       itens: lista(forma({ alimento: texto, nome: texto, g: positivo, estimado: booleano, ...MACROS }), 1),
     }),
   },
@@ -308,8 +322,9 @@ export function lerBackup(conteudo: string): Backup {
   // Antes do 6 não havia ficha editada: as do arquivo entram sem marca.
   // Antes do 7 não havia pausa, volta de carga nem as respostas que não voltam a ser perguntadas, que são opcionais.
   // Antes do 8 não havia dieta: a do aparelho fica, com as alergias.
+  // Antes do 9 não havia o modo Marmita, que só tem campos opcionais.
   const dados = formato === 1 && objeto(b.dados) ? { ...b.dados, emAndamento: [] } : b.dados
-  if (!um(1, 2, 3, 4, 5, 6, 7, FORMATO)(formato) || !instante(b.exportadoEm) || !objeto(dados)) throw danificado
+  if (!um(1, 2, 3, 4, 5, 6, 7, 8, FORMATO)(formato) || !instante(b.exportadoEm) || !objeto(dados)) throw danificado
   for (const [nome, { chave, linha }] of Object.entries(TABELAS)) {
     if (naoTinha(nome, formato as number)) continue
     const linhas = dados[nome]
@@ -351,7 +366,7 @@ export async function restaurarBackup(b: Backup): Promise<void> {
     }
     await manterCuidados(dieta)
     // Um arquivo de antes da pausa não sabe dela.
-    if (perfil?.pausa && b.origem) await banco.perfil.update('eu', { pausa: perfil.pausa })
+    if (perfil?.pausa && b.origem && b.origem < 8) await banco.perfil.update('eu', { pausa: perfil.pausa })
     const config = await banco.config.get('eu')
     await banco.config.put({ ...config, id: 'eu', ultimoBackup: exportado < hoje ? exportado : hoje, adiadoAte: null })
     await revisarFichas()
