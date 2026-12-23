@@ -1,7 +1,7 @@
 import { somarDias, type DataLocal } from '../../lib/datas'
 import { alimentoDe, cabe, ingrediente, macrosDe, somar, ZERO, type Filtro, type IngredienteId, type Macros } from './ingredientes'
 import { falta, fechou, resolver, type Alvo, type Falta } from './porcoes'
-import { carneVermelha, comExtra, equivalente, itemPronto, prepararPrato, PRATO, PRATOS, PREPAROS, temFruta, type PratoPronto, type PreparoId, type TipoPrato, type TrocasDeAlimento } from './pratos'
+import { carneVermelha, comExtra, equivalente, itemPronto, prepararPrato, PRATO, PRATOS, PREPAROS, temFruta, TODOS_OS_PRATOS, type PratoPronto, type PreparoId, type TipoPrato, type TrocasDeAlimento } from './pratos'
 
 export const SLOTS = {
   cafe: { nome: 'Café da manhã', curto: 'Café', tipo: 'cafe', hora: '07:00' },
@@ -24,7 +24,20 @@ export const COTAS: Record<3 | 4 | 5 | 6, Partial<Record<Slot, number>>> = {
 export type Quantas = keyof typeof COTAS
 export const slotsDe = (quantas: Quantas): Slot[] => SLOT_IDS.filter((s) => s in COTAS[quantas])
 
-export type Modo = 'equilibrado' | 'variado' | 'simples'
+export type Modo = 'marmita' | 'equilibrado' | 'variado' | 'simples'
+
+/** O que a pessoa escolhe antes de montar as marmitas. */
+export type EscolhaMarmita = {
+  carbo: IngredienteId
+  /** Só quando trocado "sempre": o comum é o carioca. */
+  feijao?: IngredienteId
+  /** Uma ou duas. */
+  proteinas: IngredienteId[]
+  legumes: IngredienteId[]
+  quantas: 14 | 10 | 7 | 5
+  /** Dias de cozinhar. 0 = domingo. */
+  dias: number[]
+}
 
 export type Preferencias = Filtro & {
   quantas: Quantas
@@ -37,10 +50,15 @@ export type Preferencias = Filtro & {
   trocasDeAlimento: TrocasDeAlimento
   /** "Sempre": { 'bife': 'omelete' } usa a omelete no lugar do bife. */
   trocasDeRefeicao: Record<string, string>
+  /** Ausente em quem nunca usou o modo Marmita. */
+  marmita?: EscolhaMarmita
 }
 
 export type ItemPlano = { id: IngredienteId; g: number } & Macros
-export type Refeicao = { slot: Slot; prato: string; nome: string; passos: string[]; preparo?: PreparoId; extras?: IngredienteId[]; itens: ItemPlano[] }
+export type Refeicao = { slot: Slot; prato: string; nome: string; passos: string[]; preparo?: PreparoId; extras?: IngredienteId[]; itens: ItemPlano[]
+  /** Segue a receita da semana. `cozinhar` é o dia em que o pote é feito; null, no prato, na hora. */
+  marmita?: { cozinhar: DataLocal | null }
+}
 export type DiaPlano = {
   data: DataLocal
   /** Primeiro dia do bloco de 7. */
@@ -112,7 +130,10 @@ const LIMITE = {
   equilibrado: { preparos: 5, pratos: 9 },
   simples: { preparos: 4, pratos: 5 },
   variado: { preparos: 14, pratos: 12 },
+  // Só quando nenhuma proteína da marmita serve, e a semana sai dos pratos comuns.
+  marmita: { preparos: 4, pratos: 5 },
 } as const
+const poucos = (m: Modo) => m === 'simples' || m === 'marmita'
 /** A sobra dura 3 dias na geladeira. */
 export const DIAS_NA_GELADEIRA = 3
 const FEIJOES: ReadonlySet<string> = new Set(['feijao', 'feijao-preto', 'fradinho', 'lentilha', 'grao-de-bico'])
@@ -178,8 +199,8 @@ function custoDosPrincipais(s: PratoPronto[], p: Preferencias, antes: string[]):
     if (dias.length > 4) c += 2 * (dias.length - 4)
   }
   c += 30 * Math.max(0, vezes - preparos)
-  c += p.modo === 'simples' ? 3 * Math.max(0, pratos.size - quantosPratos) : 2.5 * Math.max(0, quantosPratos - pratos.size)
-  for (const n of pratos.values()) c += (p.modo === 'simples' ? 1 : 4) * Math.max(0, n - (p.modo === 'simples' ? 4 : 2))
+  c += poucos(p.modo) ? 3 * Math.max(0, pratos.size - quantosPratos) : 2.5 * Math.max(0, quantosPratos - pratos.size)
+  for (const n of pratos.values()) c += (poucos(p.modo) ? 1 : 4) * Math.max(0, n - (poucos(p.modo) ? 4 : 2))
   if (p.modo !== 'variado') c += 2 * Math.max(0, feijoes.size - 2)
   return c
 }
@@ -270,7 +291,7 @@ export function gerarBloco(inicio: DataLocal, p: Preferencias, alvo: Alvo, { ant
   const semOpcao = slots.filter((s) => !porTipo[SLOTS[s].tipo].length)
   const principais = escolherPrincipais(porTipo.principal, p, antes, r)
   const uso = new Map<string, number>()
-  const maximo = p.modo === 'simples' ? 4 : 2
+  const maximo = poucos(p.modo) ? 4 : 2
   const dias: DiaPlano[] = []
   const reforcos: Reforco[] = []
   let ontem: Partial<Record<Slot, string>> = {}
@@ -307,7 +328,7 @@ export function gerarBloco(inicio: DataLocal, p: Preferencias, alvo: Alvo, { ant
           const id = x.prato.id
           let c = r() * 2
           if ((uso.get(id) ?? 0) >= maximo) c += 6 * ((uso.get(id) ?? 0) - maximo + 1)
-          if (ontem[slot] === id && p.modo !== 'simples') c += 8
+          if (ontem[slot] === id && !poucos(p.modo)) c += 8
           if (postos.some((y) => y.prato.id === id)) c += 30
           // O sanduíche de frango usa a sobra: sem panela de frango por perto, não.
           if (x.prato.preparo === 'frango' && !frangoPronto) c += 20
@@ -377,9 +398,10 @@ export function gerarBloco(inicio: DataLocal, p: Preferencias, alvo: Alvo, { ant
 }
 
 /** A refeição como está no dia, com as trocas que valem só desta vez. Null quando já não dá para refazer. */
-function comoEsta({ slot, prato, nome, passos, extras = [], itens }: Refeicao, p: Preferencias): { slot: Slot; pronto: PratoPronto } | null {
+export function comoEsta({ slot, prato, nome, passos, extras = [], itens }: Refeicao, p: Preferencias, ajustar: (x: PratoPronto) => PratoPronto = (x) => x): { slot: Slot; pronto: PratoPronto } | null {
   const receita = PRATO.get(prato)
-  const base = receita && prepararPrato(receita, p)
+  const original = receita && prepararPrato(receita, p)
+  const base = original && ajustar(original)
   if (!base || base.itens.length + extras.length !== itens.length || itens.some((i) => !cabe(i.id, p))) return null
   const mesmos = base.itens.map((i, n) => i.id === itens[n]!.id)
   const prontos = itens.map(({ id }, n) => {
@@ -404,4 +426,4 @@ export function reporcionar(dia: DiaPlano, p: Preferencias, alvo: Alvo): DiaPlan
 
 /** Confere uma refeição guardada contra as respostas de agora. É a trava antes de mostrar. */
 export const refeicaoPermitida = (r: Pick<Refeicao, 'itens'>, f: Filtro): boolean => r.itens.every((i) => i.id in INDICE && cabe(i.id, f))
-const INDICE: Record<string, true> = Object.fromEntries(PRATOS.flatMap((x) => x.itens.flatMap((i) => i.de)).map((id) => [id, true as const]))
+const INDICE: Record<string, true> = Object.fromEntries(TODOS_OS_PRATOS.flatMap((x) => x.itens.flatMap((i) => i.de)).map((id) => [id, true as const]))

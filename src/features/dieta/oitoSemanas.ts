@@ -27,7 +27,7 @@ const CASOS: Caso[] = [
   ['sem carne vermelha', GANHAR, { restricoes: ['sem-carne-vermelha'] }],
 ]
 
-const LIMITE_DE_PREPAROS = { equilibrado: 5, simples: 4, variado: 14 }
+const LIMITE_DE_PREPAROS = { equilibrado: 5, simples: 4, variado: 14, marmita: 4 }
 
 export function testarOitoSemanas(qual: number, de: number) {
   for (const [nome, a, x] of parte(CASOS, qual, de)) {

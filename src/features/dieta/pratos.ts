@@ -152,7 +152,42 @@ export const PRATOS: Prato[] = [
   { id: 'ceia-frutas', reserva: true, tipo: 'ceia', minutos: 5, nome: 'Salada de {0} e {1}', itens: [i(['mamao', 'melancia', 'goiaba'], 150), i(['banana', 'maca', 'laranja'], 75), i('bebida-soja', 150, { max: 300, opcional: true })], passos: ['Pique as frutas e misture.'] },
 ]
 
-export const PRATO: ReadonlyMap<string, Prato> = new Map(PRATOS.map((p) => [p.id, p]))
+/** Lanches de reserva do modo Marmita: não aparecem nos outros. */
+export const PRATOS_DA_MARMITA: Prato[] = [
+  { id: 'cafe-frutas', reserva: true, tipo: 'cafe', minutos: 5, nome: '{0} com {1} e {2}', itens: [i(['banana', 'maca', 'mamao'], 150), i(['castanha', 'amendoim', 'abacate'], 30, { min: 10, max: 60 }), i(['mamao', 'laranja', 'manga', 'melancia'], 150), i('bebida-soja', 200, { min: 150, max: 300, opcional: true })], passos: ['Pique as frutas e misture.'] },
+  { id: 'lanche-fruta-abacate', reserva: true, tipo: 'lanche', minutos: 3, nome: '{0} com {1}', itens: [i(['banana', 'maca', 'mamao'], 150), i(['abacate', 'castanha', 'amendoim'], 50, { min: 20, max: 80 })], passos: ['Amasse a fruta, ou coma em pedaços.'] },
+]
+
+const CARBOS_DA_MARMITA = ['arroz', 'arroz-integral', 'batata-doce', 'mandioca'] as const satisfies readonly IngredienteId[]
+const FEIJOES_DA_MARMITA = ['feijao', 'feijao-preto', 'fradinho'] as const satisfies readonly IngredienteId[]
+const LEGUMES_DA_MARMITA = ['cenoura', 'abobora', 'chuchu', 'brocolis', 'abobrinha', 'beterraba', 'couve-flor'] as const satisfies readonly IngredienteId[]
+/** As duas últimas são reserva: só para quem quase não tem opção. */
+const PROTEINAS_DA_MARMITA = ['frango', 'moida', 'panela', 'ovo-cozido', 'sardinha', 'tofu', 'lentilha'] as const satisfies readonly IngredienteId[]
+/** O que pode entrar em cada parte da marmita. */
+export const PARTES: { carbo: readonly IngredienteId[]; feijao: readonly IngredienteId[]; proteina: readonly IngredienteId[]; legume: readonly IngredienteId[] } = {
+  carbo: CARBOS_DA_MARMITA, feijao: FEIJOES_DA_MARMITA, proteina: PROTEINAS_DA_MARMITA, legume: LEGUMES_DA_MARMITA,
+}
+
+const DA_PROTEINA: Record<(typeof PROTEINAS_DA_MARMITA)[number], { preparo: PreparoId; passo: string }> = {
+  frango: { preparo: 'frango', passo: 'Cozinhe o frango com cebola e desfie.' },
+  moida: { preparo: 'moida', passo: 'Refogue a carne moída com alho e cebola até secar a água.' },
+  panela: { preparo: 'panela', passo: 'Doure a carne em cubos e cozinhe na pressão por 35 minutos.' },
+  'ovo-cozido': { preparo: 'ovos', passo: 'Cozinhe os ovos por 10 minutos.' },
+  sardinha: { preparo: 'sardinha', passo: 'Abra a lata e escorra.' },
+  tofu: { preparo: 'tofu', passo: 'Doure o tofu em cubos por 8 minutos.' },
+  lentilha: { preparo: 'lentilha', passo: 'Cozinhe a lentilha por 25 minutos.' },
+}
+export const idDaMarmita = (proteina: IngredienteId): string => `marmita-${proteina}`
+/** Uma receita por proteína. O resto do pote é o que a pessoa escolheu. */
+export const MARMITAS: Prato[] = PROTEINAS_DA_MARMITA.map((p) => ({
+  id: idDaMarmita(p), tipo: 'principal', preparo: DA_PROTEINA[p].preparo, minutos: 40, nome: '{0}, {1}, {2} e {3}',
+  itens: [i([...CARBOS_DA_MARMITA], 150, { opcional: true }), i([...FEIJOES_DA_MARMITA], 110, { opcional: true }), i(p, 100), i([...LEGUMES_DA_MARMITA], 100, { opcional: true })],
+  passos: [DA_PROTEINA[p].passo, 'Cozinhe o resto da lista.', SERVIR],
+}))
+
+/** Tudo o que pode estar num cardápio guardado. */
+export const TODOS_OS_PRATOS: Prato[] = [...PRATOS, ...PRATOS_DA_MARMITA, ...MARMITAS]
+export const PRATO: ReadonlyMap<string, Prato> = new Map(TODOS_OS_PRATOS.map((p) => [p.id, p]))
 
 export type ItemPronto = { id: IngredienteId; g: number; min: number; max: number; passo: number; fixo: boolean }
 export type PratoPronto = { prato: Prato; nome: string; passos: string[]; itens: ItemPronto[]; proporcoes: [number, number, number][] }

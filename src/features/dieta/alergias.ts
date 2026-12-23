@@ -3,7 +3,9 @@ import { daCasa, montarPrato } from './casa'
 import { cozinhar } from './cozinhar'
 import { alimentoDe, buscar, ingrediente, INGREDIENTE_IDS, type IngredienteId } from './ingredientes'
 import { RESTRICAO_IDS, type Restricao } from './marcas'
-import { PRATOS } from './pratos'
+import { escolhaPossivel, gerarMarmitas, MARMITA_PADRAO, opcoesDaEscolha, reporcionarMarmitas } from './marmita'
+import { PRATOS, TODOS_OS_PRATOS } from './pratos'
+import { preparoDoDia } from './preparo'
 import { gerarBloco, macrosDaRefeicao, opcoes, refeicaoPermitida, reporcionar, type Refeicao } from './semana'
 import { GANHAR, MANTER, parte, preferencias } from './teste'
 import { opcoesDeAlimento, opcoesDeTroca, trocarAlimento } from './trocas'
@@ -44,11 +46,24 @@ const nomeLimpo = (r: Refeicao, rs: readonly Restricao[]) => {
 /** Tudo o que o app pode mostrar a alguém com estas restrições. */
 export function conferirTudo(rs: Restricao[]) {
   // Antes da alergia, a pessoa favoritou tudo e pediu trocas para tudo: nada disso pode furar.
-  const favoritas = PRATOS.map((p) => p.id)
+  const favoritas = TODOS_OS_PRATOS.map((p) => p.id)
   const trocasDeAlimento = Object.fromEntries(PRATOS.map((p) => [p.id, Object.fromEntries(p.itens.flatMap((i) => i.de.map((d) => [d, INGREDIENTE_IDS.find((o) => ingrediente(o).grupo === ingrediente(d).grupo && o !== d) ?? d])))]))
   const trocasDeRefeicao = Object.fromEntries(PRATOS.map((p, i) => [p.id, PRATOS.filter((q) => q.tipo === p.tipo)[(i + 3) % 5]!.id]))
-  for (const p of [preferencias({ restricoes: rs, quantas: 6 }), preferencias({ restricoes: rs, quantas: 5, favoritas, trocasDeAlimento, trocasDeRefeicao, modo: 'variado' })]) {
-    const dias = gerarBloco('2026-01-05', p, MANTER)
+  for (const p of [preferencias({ restricoes: rs, quantas: 6 }), preferencias({ restricoes: rs, quantas: 5, favoritas, trocasDeAlimento, trocasDeRefeicao, modo: 'variado' }),
+    // A escolha das marmitas foi feita antes da alergia, com o que agora é proibido.
+    preferencias({ restricoes: rs, quantas: 6, favoritas, trocasDeAlimento, trocasDeRefeicao, modo: 'marmita', marmita: { ...MARMITA_PADRAO, proteinas: rs.length % 2 ? ['ovo-cozido', 'sardinha'] : ['frango', 'panela'] } })]) {
+    const marmita = p.modo === 'marmita'
+    const dias = marmita ? gerarMarmitas('2026-01-08', p, MANTER) : gerarBloco('2026-01-05', p, MANTER)
+    if (marmita) {
+      const e = escolhaPossivel(p)
+      if (e) conferirItens([e.carbo, ...e.proteinas, ...e.legumes].map((id) => ({ id })), rs, 'escolha da marmita')
+      conferirItens(Object.values(opcoesDaEscolha(p)).flat().map((id) => ({ id })), rs, 'opções da marmita')
+      for (const d of dias) {
+        const x = preparoDoDia(dias, d.data)
+        conferirItens(x?.total ?? [], rs, 'dia de cozinhar')
+        for (const s of [...(x?.ordem ?? []), ...(x?.grupos.map((g) => g.nome) ?? [])]) for (const r of rs) if (proibidoPeloNome(s, r)) expect.fail(`${r}: "${s}" no dia de cozinhar`)
+      }
+    }
     for (const d of dias) {
       expect(d.refeicoes.length + d.semOpcao.length).toBe(p.quantas)
       for (const r of d.refeicoes) {
@@ -59,7 +74,7 @@ export function conferirTudo(rs: Restricao[]) {
     }
     for (const x of cozinhar(dias)) conferirItens([{ id: x.ingrediente }], rs, `o que cozinhar, ${x.nome}`)
     for (const d of dias.slice(0, 3)) {
-      for (const r of reporcionar(d, p, GANHAR)?.refeicoes ?? []) conferirItens(r.itens, rs, 'porções refeitas')
+      for (const r of (marmita ? reporcionarMarmitas([d], p, GANHAR)?.[0] : reporcionar(d, p, GANHAR))?.refeicoes ?? []) conferirItens(r.itens, rs, 'porções refeitas')
       for (const r of d.refeicoes) {
         for (const t of opcoesDeTroca(r, p)) {
           conferirItens(t.itens, rs, `troca de ${r.prato}`)

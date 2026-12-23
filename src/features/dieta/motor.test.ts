@@ -137,7 +137,8 @@ test('toda proteína do almoço e do jantar sai de uma panela, mesmo reforço ou
   }
   const comBife = trocarAlimento({ ...almoco, itens: [itemPlano('arroz', 150), itemPlano('sobrecoxa', 100)], preparo: 'sobrecoxa' }, 'sobrecoxa', 'merluza')
   expect(cozinhar([{ ...semana[0]!, refeicoes: [comBife] }]).map((x) => x.ingrediente)).toContain('merluza')
-})
+// São 9 semanas: com a máquina ocupada pelos outros arquivos, passa de 20 s.
+}, 60_000)
 
 test('a troca não oferece o jantar do mesmo dia nem o almoço de ontem ou de amanhã', () => {
   const perto = pratosPerto(semana, semana[1]!.data, 'almoco')

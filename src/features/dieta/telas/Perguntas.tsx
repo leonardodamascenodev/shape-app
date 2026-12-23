@@ -16,6 +16,7 @@ export const RESPOSTAS_INICIAIS: RespostasDieta = {
 }
 export const SAUDE_TEXTO: Record<Saude, string> = { doenca: 'Doença em tratamento', gravidez: 'Gravidez ou amamentação', remedio: 'Remédio de uso contínuo' }
 export const MODOS: Record<Modo, { nome: string; detalhe: string }> = {
+  marmita: { nome: 'Marmita', detalhe: 'Potes iguais para a semana, feitos em um ou dois dias. Café, lanche e ceia rápidos.' },
   equilibrado: { nome: 'Equilibrado', detalhe: 'Até 5 preparos por semana. Cada panela serve 2 refeições ou mais.' },
   variado: { nome: 'Mais variado', detalhe: 'Mais pratos diferentes, e mais vezes no fogão.' },
   simples: { nome: 'Mais simples', detalhe: 'Até 4 preparos. Os pratos se repetem mais.' },

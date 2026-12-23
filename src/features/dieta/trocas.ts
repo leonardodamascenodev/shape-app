@@ -1,7 +1,8 @@
 import { somarDias, type DataLocal } from '../../lib/datas'
 import { cabe, ingrediente, INGREDIENTE_IDS, type Grupo, type IngredienteId } from './ingredientes'
 import { resolver, type Alvo } from './porcoes'
-import { equivalente, itemPronto, LEGUMES, PREPAROS, textosComTroca } from './pratos'
+import { emDezenas, opcoesSimples, outrasMarmitas, simplificar } from './marmita'
+import { equivalente, itemPronto, LEGUMES, PARTES, PRATO, PREPAROS, textosComTroca } from './pratos'
 import { itemPlano, macrosDaRefeicao, montarRefeicao, opcoes, SLOTS, type DiaPlano, type Preferencias, type Refeicao, type Slot } from './semana'
 
 const alvoDaRefeicao = (r: Refeicao): Alvo => {
@@ -20,7 +21,10 @@ export function opcoesDeTroca(atual: Refeicao, p: Preferencias, limite = 10, evi
   const alvo = alvoDaRefeicao(atual)
   const { tipo } = SLOTS[atual.slot]
   // Um prato trocado "sempre" continua na lista: é por ela que a pessoa volta atrás.
-  return opcoes(tipo, { ...p, trocasDeRefeicao: {} })
+  const livre = { ...p, trocasDeRefeicao: {} }
+  const lista = p.modo !== 'marmita' ? opcoes(tipo, livre) : tipo === 'principal' ? opcoes(tipo, livre).map(simplificar) : opcoesSimples(tipo, livre)
+  const marmitas = p.modo === 'marmita' ? outrasMarmitas(atual, p) : []
+  const pratos = lista
     .filter((x) => x.prato.id !== atual.prato && !evitar.includes(x.prato.id))
     .map((pronto) => {
       const [gramas] = resolver([{ prato: pronto, tipo, cota: 1 }], alvo)
@@ -34,6 +38,8 @@ export function opcoesDeTroca(atual: Refeicao, p: Preferencias, limite = 10, evi
     .filter((x, i) => x.equivale || i < 4)
     .slice(0, limite)
     .map((x) => x.nova)
+  // Outra proteína no mesmo pote vem antes: é a troca que não muda o preparo.
+  return [...marmitas, ...pratos]
 }
 
 /** Legumes e folhas trocam entre si. */
@@ -41,12 +47,32 @@ const papel = (g: Grupo) => (LEGUMES.has(g) ? 'legume' : g)
 
 /** Fazem o mesmo papel no prato e a pessoa pode comer. */
 export function opcoesDeAlimento(r: Refeicao, de: IngredienteId, p: Preferencias): IngredienteId[] {
+  if (r.marmita) {
+    const parte = Object.values(PARTES).find((ids) => ids.includes(de)) ?? []
+    // A outra proteína já aparece em "Outra refeição".
+    return parte === PARTES.proteina ? [] : parte.filter((id) => id !== de && cabe(id, p) && !r.itens.some((i) => i.id === id))
+  }
   const grupo = papel(ingrediente(de).grupo)
   return INGREDIENTE_IDS.filter((id) => papel(ingrediente(id).grupo) === grupo && id !== de && cabe(id, p) && !r.itens.some((i) => i.id === id))
 }
 
-export function trocarAlimento(r: Refeicao, de: IngredienteId, para: IngredienteId): Refeicao {
-  const itens = r.itens.map((i) => (i.id === de ? itemPlano(para, itemPronto(para, LEGUMES.has(ingrediente(de).grupo) ? i.g : equivalente(de, para, i.g)).g) : i))
+const nomeDosItens = (r: Refeicao): string => {
+  const nomes = r.itens.map((i) => ingrediente(i.id).curto)
+  const nome = `${nomes.slice(0, -1).join(', ')} e ${nomes.at(-1)}`
+  return nome.charAt(0).toUpperCase() + nome.slice(1)
+}
+const passosDaReceita = (r: Refeicao): string[] => PRATO.get(r.prato)?.passos ?? r.passos
+
+/** Com `dezenas`, os gramas saem em múltiplos de 10, como no modo Marmita. */
+export function trocarAlimento(atual: Refeicao, de: IngredienteId, para: IngredienteId, dezenas = !!atual.marmita): Refeicao {
+  // Deixou de ser a receita da semana: o nome volta a dizer o que há no prato.
+  const { marmita, ...semPote } = atual
+  const r: Refeicao = marmita ? { ...semPote, nome: nomeDosItens(atual), passos: passosDaReceita(atual) } : atual
+  const novo = (g: number) => {
+    const i = itemPronto(para, LEGUMES.has(ingrediente(de).grupo) ? g : equivalente(de, para, g))
+    return itemPlano(para, dezenas ? emDezenas(i).g : i.g)
+  }
+  const itens = r.itens.map((i) => (i.id === de ? novo(i.g) : i))
   const { preparo, ...resto } = r
   return {
     ...resto,
