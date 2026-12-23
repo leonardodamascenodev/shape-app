@@ -67,11 +67,15 @@ export type Jeito = {
   erra: number
   /** Chance de responder "Não sei" ou uma faixa ao lado. */
   confunde: number
+  /** Os aparelhos da academia dela têm peso no meio: de quanto em quanto sobem. */
+  meio?: string
 }
 
 export class Pessoa {
   readonly pedidos: Pedido[] = []
   readonly imprevistos: Record<string, number> = {}
+  /** O que o app sugeriu e o que ela respondeu. */
+  readonly sugestoes: { data: string; exercicio: string; texto: string; resposta: string }[] = []
   readonly treinos: { data: string; series: Anotada[] }[] = []
   feitas: Anotada[] = []
   forma = 1
@@ -176,14 +180,43 @@ export class Pessoa {
     Object.assign(this.feitas.at(-1)!, nova)
   }
 
+  /** Responde à sugestão do app, se houver. Devolve true quando a tela mudou. */
+  async decidir(t: Tela): Promise<boolean> {
+    const { page } = this.a
+    const cartao = page.getByRole('region', { name: 'Sugestão' })
+    if (t.tipo !== 'serie' || !(await cartao.count())) return false
+    const texto = await cartao.locator('p').innerText()
+    const id = idDe(t.exercicio)
+    const anotar = async (resposta: string) => void this.sugestoes.push({ data: await this.hoje(), exercicio: id, texto, resposta })
+    const voltar = cartao.getByRole('button', { name: /^Voltar a/ })
+    if (await voltar.count()) {
+      await anotar(await voltar.innerText())
+      await voltar.click()
+    } else if (await cartao.getByRole('button', { name: 'Não tem' }).count()) {
+      await anotar(this.jeito.meio ? `Tem, de ${this.jeito.meio} em ${this.jeito.meio}` : 'Não tem')
+      await cartao.getByRole('button', { name: this.jeito.meio ? 'Tem' : 'Não tem', exact: true }).click()
+      if (this.jeito.meio) {
+        await page.getByLabel(/De quanto em quanto a carga sobe/).fill(this.jeito.meio)
+        await this.a.conferir('degrau da carga')
+        await page.getByRole('dialog').getByRole('button', { name: /^Salvar/ }).click()
+      }
+    } else {
+      // A volta mais leve e o limite de repetições: segue o que o app sugeriu.
+      if (this.sugestoes.at(-1)?.exercicio !== id) await anotar('Segue a sugestão')
+      return false
+    }
+    await expect(cartao).toHaveCount(0)
+    return true
+  }
+
   async fazerSerie(t: Tela): Promise<void> {
     const { a } = this
     const id = idDe(t.exercicio)
     const alvo = lerSerie(t.meta)
     const pode = this.limite(id, alvo.kg)
     const pedido: Pedido = { data: await this.hoje(), exercicio: id, ...alvo, limite: pode }
-    // Com o aviso de limitação, o motivo da carga sai para a barra caber.
-    const limitado = await a.page.getByRole('region', { name: 'Limitação' }).count()
+    // Com o aviso de limitação ou uma sugestão, o motivo da carga sai para a barra caber.
+    const limitado = await a.page.getByRole('region', { name: /^(Limitação|Sugestão)$/ }).count()
     if (t.tipo === 'serie' && !limitado && !this.numeroDaSerie(id)) {
       const porque = a.page.getByRole('button', { name: /^Por que essa/ })
       await porque.click()
@@ -433,6 +466,7 @@ export class Pessoa {
         continue
       }
       if (noMeio && (await noMeio(t))) continue
+      if (await this.decidir(t)) continue
       t = await this.a.ler()
       if (t.tipo === 'resumo') return t
       if (t.tipo === 'pergunta') await this.responderTeste(t)

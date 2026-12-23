@@ -17,7 +17,8 @@ export function vezesDe(feitos: TreinoFeito[], id: string): Vez[] {
     .sort((a, b) => (a.data < b.data ? -1 : 1))
     .flatMap((f) => (f.sessao?.itens ?? []).filter((i) => i.exercicio === id && i.feitas.some(conta)).map((item) => {
       const todas = item.feitas.filter(conta)
-      const novas = item.refazer ? todas.filter((s) => s.em >= item.refazer!.desde) : []
+      const desde = [item.refazer?.desde ?? '', item.voltar?.desde ?? ''].sort()[1]!
+      const novas = desde ? todas.filter((s) => s.em >= desde) : []
       const uteis = novas.length ? novas : todas
       const quantas = (kg: number | null) => uteis.filter((s) => s.kg === kg).length
       const kg = [...uteis].sort((a, b) => quantas(b.kg) - quantas(a.kg) || (b.kg ?? 0) - (a.kg ?? 0))[0]!.kg

@@ -109,6 +109,48 @@ test('limitações novas com o treino já começado: o aviso cabe na tela, no te
   await treinar()
 })
 
+test('volta de uma pausa: recomeça mais leve em todo exercício, e tudo cabe na tela, até com limitação', async ({ aparelho: a }) => {
+  test.setTimeout(400_000)
+  const p = await comecar(a)
+  await p.iniciar()
+  await p.conduzir()
+  await p.salvar()
+  const voltar = async (dia: string, comLimitacao = false) => {
+    const antes = (await a.dados()).treinosFeitos.at(-1)!
+    await a.abrirEm(new Date(`${dia}T18:00:00-03:00`).getTime())
+    // Lançar o último da fila faz o mesmo treino ser o próximo. Um dia de treino não encerra a pausa dos outros exercícios.
+    await a.ir('#/treino/outro-dia')
+    await a.page.getByRole('button', { name: /^Ontem/ }).click()
+    await a.page.getByRole('button', { name: 'Pernas' }).click()
+    await a.tocar('Salvar treino')
+    await a.page.waitForFunction(() => location.hash === '#/treino')
+    await a.ir('#/hoje')
+    await a.page.getByRole('heading', { name: 'Superiores' }).waitFor()
+    await p.iniciar()
+    if (comLimitacao) {
+      await a.ir('#/ajustes/perfil/limitacoes')
+      for (const l of ['Ombro', 'Punho ou cotovelo']) await a.page.getByRole('button', { name: l }).click()
+      await a.page.getByRole('button', { name: 'Salvar' }).click()
+      await a.page.waitForFunction(() => location.hash === '#/ajustes')
+      await a.ir('#/treino/ativo')
+    }
+    let avisos = 0
+    await p.conduzir([], Infinity, async (t) => {
+      if (t.tipo === 'serie') avisos += await a.page.getByText('semanas sem treinar').count()
+      return false
+    })
+    const hoje = (await a.dados()).emAndamento[0]!
+    expect(avisos).toBe(hoje.itens.length)
+    for (const i of hoje.itens) {
+      const [de, para] = [antes.sessao!.itens.find((x) => x.exercicio === i.exercicio)!.feitas.at(-1)!, i.feitas[0]!]
+      expect((para.kg ?? 0) * para.n, `${i.nome}: mais leve que antes da pausa`).toBeLessThan(((de.kg ?? 0) * de.n) + 0.01)
+    }
+    await p.salvar()
+  }
+  await voltar('2026-02-02')
+  await voltar('2026-04-20', true)
+})
+
 test('celular novo: o backup traz tudo, até o treino aberto', async ({ aparelho: a, browser, playwright, browserName }, info) => {
   void browser
   const p = await comecar(a)

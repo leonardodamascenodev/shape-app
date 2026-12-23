@@ -58,7 +58,7 @@ export const ROTEIROS: Record<string, Roteiro> = {
   },
   bruno: {
     perfil: { nome: 'Bruno Teste', sexo: 'masculino', altura: '178', pesoKg: 80.5, minutos: '60 minutos', experiencia: 'Iniciante', equipamento: 'Prefiro máquinas', limitacoes: [] },
-    jeito: { erra: 0.35, confunde: 0.2 },
+    jeito: { erra: 0.35, confunde: 0.2, meio: '2,5' },
     semente: 22,
     forma: 1,
   },
@@ -194,6 +194,21 @@ export const ROTEIROS: Record<string, Roteiro> = {
           await p.mudar(t.marca)
           return true
         }
+        // A menor carga da polia ainda pesa: na segunda oferta, ela aceita e troca de vez.
+        const pesado = a.page.getByRole('button', { name: 'Ainda pesado? Trocar exercício' })
+        if (n >= 2 && t.tipo === 'serie' && t.exercicio === 'Elevação lateral na polia' && (await pesado.count())) {
+          await pesado.click()
+          const lista = a.page.getByRole('dialog', { name: 'Trocar por' })
+          await lista.getByRole('button', { name: 'Elevação lateral com halteres' }).click()
+          await a.page.waitForTimeout(450)
+          const destino = a.page.getByRole('dialog', { name: 'Elevação lateral com halteres' })
+          const sempre = destino.getByRole('button', { name: /^Sempre/ })
+          await ((await sempre.count()) ? sempre : destino.getByRole('button', { name: /^Só hoje/ })).click()
+          // Exercício novo: o "Como fazer" pode abrir em seguida, e tem o mesmo nome.
+          await expect(a.page.getByText('No lugar de')).toHaveCount(0)
+          p.sugestoes.push({ data: await p.hoje(), exercicio: 'elevacao-lateral-polia', texto: 'Ainda pesado?', resposta: 'Trocou por halteres' })
+          return true
+        }
         if (!troca || feito || t.tipo !== 'serie' || p.feitas.length < 5) return false
         feito = true
         await a.tocar('Opções')
@@ -271,7 +286,7 @@ export async function viver(nome: keyof typeof ROTEIROS, a: Aparelho, semanas: n
   mkdirSync(`${RAIZ}/relatorio`, { recursive: true })
   writeFileSync(
     `${RAIZ}/relatorio/${nome}-${navegador}.json`,
-    JSON.stringify({ nome, navegador, treinos: p.treinos.length, faltas, abandonos, graficos, series: p.treinos.reduce((s, t) => s + t.series.length, 0), imprevistos: p.imprevistos, problemas: a.problemas, ...auditoria, feitos: dados?.treinosFeitos, erro: erro && String(erro) }, null, 1),
+    JSON.stringify({ nome, navegador, treinos: p.treinos.length, faltas, abandonos, graficos, series: p.treinos.reduce((s, t) => s + t.series.length, 0), imprevistos: p.imprevistos, sugestoes: p.sugestoes, problemas: a.problemas, ...auditoria, feitos: dados?.treinosFeitos, erro: erro && String(erro) }, null, 1),
   )
   if (erro) throw erro
 }
