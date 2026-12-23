@@ -1,13 +1,16 @@
 import { DEGRAU_MINIMO } from '../features/treino/degraus'
+import { MARCAS, RESTRICAO_IDS, RESTRICOES } from '../features/dieta/marcas'
+import { SLOT_IDS } from '../features/dieta/semana'
 import { EXERCICIOS } from '../features/treino/exercicios'
 import { TREINO_IDS } from '../features/treino/plano'
 import { RESPOSTAS } from '../features/treino/series'
+import { MOVIMENTOS } from '../lib/metas'
 import { dataLocal, dataValida, somarDias, type DataLocal } from '../lib/datas'
 import { banco } from './banco'
 import { revisarFichas } from './revisao'
-import { SINAIS, type Config, type Perfil } from './tipos'
+import { SAUDE, SINAIS, type Config, type Dieta, type Perfil } from './tipos'
 
-const FORMATO = 7
+const FORMATO = 8
 
 type Linha = Record<string, unknown>
 export type Backup = {
@@ -99,6 +102,7 @@ const itemSessao = {
   retorno: ou(forma({ dias: positivo, recusado: um(true, undefined) }), undefined),
   voltar: ou(forma({ kg: numero, n: positivo, desde: instante }), undefined),
   tentar: um(true, undefined),
+  semTentar: um(true, undefined),
   noLugarDe: ou(texto, undefined),
   extras: ou(Number.isInteger, undefined),
   pulado: um(true, undefined),
@@ -135,6 +139,81 @@ const sessao: Regra = (v) =>
   })(v) &&
   um(null, ...((v as Linha).itens as unknown[]).keys())((v as Linha).atual)
 
+// ---- Dieta ----
+
+const mapa =
+  (chave: Regra, valor: Regra): Regra =>
+  (v) =>
+    objeto(v) && Object.entries(v).every(([c, x]) => chave(c) && valor(x))
+const booleano = um(true, undefined)
+const hora: Regra = (v) => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v)
+const sinal: Regra = (v) => typeof v === 'number' && Number.isFinite(v)
+// Alimento que sair do app numa versão futura não estraga o arquivo: o cardápio se refaz sem ele.
+const slot = um(...SLOT_IDS)
+const MACROS = { kcal: numero, prot: numero, gord: numero, carbo: numero }
+
+const TABELAS_DA_DIETA: Record<string, { chave: string; linha: Regra }> = {
+  dieta: {
+    chave: 'id',
+    linha: forma({
+      id: um('eu'),
+      quantas: um(3, 4, 5, 6),
+      horarios: mapa(slot, hora),
+      restricoes: semRepetir(lista(um(...RESTRICAO_IDS))),
+      naoComo: semRepetir(lista(texto)),
+      saude: semRepetir(lista(um(...SAUDE))),
+      orcamento: um('apertado', 'normal'),
+      cozinha: um('eu', 'outra'),
+      tempo: um(20, 40, 60),
+      modo: um('equilibrado', 'variado', 'simples'),
+      favoritas: semRepetir(lista(texto)),
+      naoGosto: semRepetir(lista(texto)),
+      trocasDeAlimento: mapa(texto, mapa(texto, texto)),
+      trocasDeRefeicao: mapa(texto, texto),
+      semente: numero,
+      panelas: mapa(texto, forma({ cru: positivo, cozido: positivo, data: dataValida })),
+    }),
+  },
+  cardapio: {
+    chave: 'data',
+    linha: forma({
+      data: dataValida,
+      bloco: dataValida,
+      refeicoes: lista(
+        forma({
+          slot,
+          prato: texto,
+          nome: texto,
+          passos: lista(texto),
+          preparo: ou(texto, undefined),
+          extras: ou(lista(texto), undefined),
+          itens: lista(forma({ id: texto, g: positivo, ...MACROS }), 1),
+        }),
+      ),
+      alvo: forma({ kcal: positivo, prot: positivo, gord: positivo }),
+      falta: forma({ kcal: sinal, prot: sinal, gord: sinal }),
+      semOpcao: lista(slot),
+    }),
+  },
+  refeicoes: {
+    chave: 'id',
+    linha: forma({
+      id: texto,
+      data: dataValida,
+      slot: ou(slot, null),
+      em: instante,
+      nome: texto,
+      prato: ou(texto, undefined),
+      origem: um('plano', 'diferente', 'casa'),
+      itens: lista(forma({ alimento: texto, nome: texto, g: positivo, estimado: booleano, ...MACROS }), 1),
+    }),
+  },
+  alimentos: {
+    chave: 'id',
+    linha: forma({ id: texto, nome: texto, fonte: um('Rótulo'), por100: forma(MACROS), marcas: ou(semRepetir(lista(um(...MARCAS))), undefined) }),
+  },
+}
+
 const TABELAS: Record<string, { chave: string; linha: Regra }> = {
   perfil: {
     chave: 'id',
@@ -162,6 +241,7 @@ const TABELAS: Record<string, { chave: string; linha: Regra }> = {
         aguaMl: positivo,
       }),
       criadoEm: dataValida,
+      pausa: ou(forma({ desde: dataValida, volta: ou(dataValida, null), movimento: um(...Object.keys(MOVIMENTOS)) }), undefined),
     }),
   },
   plano: { chave: 'id', linha: treino },
@@ -202,7 +282,11 @@ const TABELAS: Record<string, { chave: string; linha: Regra }> = {
   },
   emAndamento: { chave: 'id', linha: sessao },
   guias: { chave: 'exercicio', linha: forma({ exercicio: texto, visto: um(true, undefined), regulagem: ou(texto, undefined), degrau: ou((v) => numero(v) && (v as number) >= DEGRAU_MINIMO, undefined), semIntermediario: um(true, undefined), semTroca: um(true, undefined) }) },
+  ...TABELAS_DA_DIETA,
 }
+
+/** A tabela ainda não existia no formato do arquivo. */
+const naoTinha = (tabela: string, formato: number): boolean => (tabela === 'guias' && formato < 4) || (tabela in TABELAS_DA_DIETA && formato < 8)
 
 export function lerBackup(conteudo: string): Backup {
   let b: unknown
@@ -223,18 +307,29 @@ export function lerBackup(conteudo: string): Backup {
   // Antes do 5 não havia degrau nem teste de carga. Os degraus do aparelho também ficam.
   // Antes do 6 não havia ficha editada: as do arquivo entram sem marca.
   // Antes do 7 não havia pausa, volta de carga nem as respostas que não voltam a ser perguntadas, que são opcionais.
+  // Antes do 8 não havia dieta: a do aparelho fica, com as alergias.
   const dados = formato === 1 && objeto(b.dados) ? { ...b.dados, emAndamento: [] } : b.dados
-  if (!um(1, 2, 3, 4, 5, 6, FORMATO)(formato) || !instante(b.exportadoEm) || !objeto(dados)) throw danificado
+  if (!um(1, 2, 3, 4, 5, 6, 7, FORMATO)(formato) || !instante(b.exportadoEm) || !objeto(dados)) throw danificado
   for (const [nome, { chave, linha }] of Object.entries(TABELAS)) {
-    if (nome === 'guias' && (formato as number) < 4) continue
+    if (naoTinha(nome, formato as number)) continue
     const linhas = dados[nome]
     if (!Array.isArray(linhas) || !linhas.every(linha)) throw danificado
     if (new Set(linhas.map((l) => l[chave])).size !== linhas.length) throw danificado
   }
   const quantas = (nome: string) => (dados[nome] as Linha[]).length
   if (quantas('perfil') !== 1 || quantas('plano') !== TREINO_IDS.length) throw danificado
-  const conhecidos = (formato as number) >= 4 ? dados : { ...dados, guias: undefined }
+  const conhecidos = Object.fromEntries(Object.entries(dados).filter(([nome]) => !naoTinha(nome, formato as number)))
   return { ...b, formato: FORMATO, ...(formato !== FORMATO && { origem: formato }), dados: conhecidos } as Backup
+}
+
+/**
+ * O arquivo pode ser de antes de uma alergia ser marcada. Ela continua valendo: tirar uma alergia
+ * é decisão da pessoa, nas respostas, e nunca efeito de um backup.
+ */
+async function manterAlergias(antes: Dieta | undefined): Promise<void> {
+  const agora = await banco.dieta.get('eu')
+  const faltam = antes?.restricoes.filter((r) => RESTRICOES[r].tipo === 'alergia' && !agora?.restricoes.includes(r)) ?? []
+  if (agora && faltam.length) await banco.dieta.put({ ...agora, restricoes: [...agora.restricoes, ...faltam] })
 }
 
 /** Troca tudo o que está no aparelho, menos o que o arquivo não conhece. Se algo falhar, a transação desfaz a troca inteira. */
@@ -243,6 +338,7 @@ export async function restaurarBackup(b: Backup): Promise<void> {
   const exportado = dataLocal(new Date(b.exportadoEm))
   await banco.transaction('rw', banco.tables, async () => {
     const degraus = b.origem === 4 ? (await banco.guias.toArray()).filter((g) => g.degrau) : []
+    const [dieta, perfil] = [await banco.dieta.get('eu'), await banco.perfil.get('eu')]
     for (const tabela of banco.tables) {
       const linhas = b.dados[tabela.name]
       if (!linhas) continue
@@ -252,6 +348,9 @@ export async function restaurarBackup(b: Backup): Promise<void> {
     for (const { exercicio, degrau } of degraus) {
       await banco.guias.put({ ...((await banco.guias.get(exercicio)) ?? { exercicio }), degrau })
     }
+    await manterAlergias(dieta)
+    // Um arquivo de antes da pausa não sabe dela.
+    if (perfil?.pausa && b.origem) await banco.perfil.update('eu', { pausa: perfil.pausa })
     const config = await banco.config.get('eu')
     await banco.config.put({ ...config, id: 'eu', ultimoBackup: exportado < hoje ? exportado : hoje, adiadoAte: null })
     await revisarFichas()

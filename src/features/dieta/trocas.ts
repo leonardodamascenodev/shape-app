@@ -12,7 +12,8 @@ const alvoDaRefeicao = (r: Refeicao): Alvo => {
 export function opcoesDeTroca(atual: Refeicao, p: Preferencias, limite = 10): Refeicao[] {
   const alvo = alvoDaRefeicao(atual)
   const { tipo } = SLOTS[atual.slot]
-  return opcoes(tipo, p)
+  // Um prato trocado "sempre" continua na lista: é por ela que a pessoa volta atrás.
+  return opcoes(tipo, { ...p, trocasDeRefeicao: {} })
     .filter((x) => x.prato.id !== atual.prato)
     .map((pronto) => {
       const [gramas] = resolver([{ prato: pronto, tipo, cota: 1 }], alvo)

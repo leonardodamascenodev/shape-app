@@ -108,11 +108,11 @@ test('um banco real da versão publicada abre na nova com tudo dentro', async ()
   const tabelas = { perfil: 'id', plano: 'id', treinosFeitos: 'data', pesos: 'data', cinturas: 'data', agua: 'data', config: 'id' }
   velho.version(1).stores(tabelas)
   velho.version(2).stores({ emAndamento: 'id' })
-  const { guias: _, ...dados } = await tudo()
+  const { guias: _, dieta: _d, cardapio: _c, refeicoes: _r, alimentos: _a, ...dados } = await tudo()
   for (const [tabela, linhas] of Object.entries(dados)) await velho.table(tabela).bulkPut(linhas)
   velho.close()
   const novo = new Banco(nome)
-  expect(await tudo(novo)).toEqual({ ...dados, guias: [] })
+  expect(await tudo(novo)).toEqual({ ...dados, guias: [], dieta: [], cardapio: [], refeicoes: [], alimentos: [] })
   novo.close()
   await Dexie.delete(nome)
 })
@@ -120,7 +120,7 @@ test('um banco real da versão publicada abre na nova com tudo dentro', async ()
 const comoArquivo = async (formato: 1 | 2 | 3) => {
   const b = JSON.parse(JSON.stringify(await montarBackup()))
   b.formato = formato
-  delete b.dados.guias
+  for (const t of ['guias', 'dieta', 'cardapio', 'refeicoes', 'alimentos']) delete b.dados[t]
   if (formato < 3) delete b.dados.perfil[0].preferencia
   if (formato < 2) delete b.dados.emAndamento
   return JSON.stringify(b)

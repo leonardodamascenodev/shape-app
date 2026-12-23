@@ -82,7 +82,7 @@ test('formato 7: pausa, volta de carga e respostas vão e voltam; o 6 continua v
   await semIntermediario('triceps-corda')
   await iniciarTreino('upper')
   const b = await montarBackup()
-  expect(b.formato).toBe(7)
+  expect(b.formato).toBe(8)
   const antes = structuredClone(b.dados)
   await restaurarBackup(lerBackup(JSON.stringify(b)))
   expect((await montarBackup()).dados.treinosFeitos).toEqual(antes.treinosFeitos)

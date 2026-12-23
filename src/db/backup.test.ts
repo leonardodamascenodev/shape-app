@@ -1,11 +1,13 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { beberAgua, concluirOnboarding, escolherPreferencia, lancarTreino, marcarExplicado, marcarFeito, salvarRegulagem } from './acoes'
+import { refeicaoPermitida } from '../features/dieta/semana'
 import { concluir, fazer, refazerTeste, registrar, trocar } from '../features/treino/sessao'
 import { arquivoDoBackup, enviarBackup, ErroBackup, lerBackup, montarBackup, precisaLembrar, restaurarBackup } from './backup'
 import { banco } from './banco'
+import { comer, criarAlimento, garantirCardapio, medirPanela, pausar, registrarComida, salvarRespostas } from './dieta'
 import { iniciarTreino, mudarSessao, salvarSessao } from './sessao'
 import { pessoa } from './teste'
-import type { Config, Perfil } from './tipos'
+import type { Config, Perfil, RespostasDieta } from './tipos'
 
 const tudo = async () => Object.fromEntries(await Promise.all(banco.tables.map(async (t) => [t.name, await t.toArray()])))
 
@@ -74,7 +76,7 @@ test.each(['', '{', 'null', '[]', '42'])('recusa o texto "%s"', (texto) => {
 })
 
 test('arquivo de versão mais nova pede para atualizar', () => {
-  expect(() => lerBackup('{"app":"shape","formato":8}')).toThrow(/Atualize o Shape/)
+  expect(() => lerBackup('{"app":"shape","formato":9}')).toThrow(/Atualize o Shape/)
 })
 
 test('falha no meio da importação mantém os dados anteriores', async () => {
@@ -238,4 +240,65 @@ test('salvar só o texto mantém o degrau; null apaga', async () => {
   expect(await banco.guias.get('leg-press')).toEqual({ exercicio: 'leg-press', regulagem: 'b', degrau: 5 })
   await salvarRegulagem('leg-press', 'b', null)
   expect(await banco.guias.get('leg-press')).toEqual({ exercicio: 'leg-press', regulagem: 'b' })
+})
+
+// ---- Formato 8: dieta ----
+
+const respostas: RespostasDieta = {
+  quantas: 5, horarios: { almoco: '12:00' }, restricoes: ['leite'], naoComo: ['lombo'], saude: [], orcamento: 'normal', cozinha: 'eu', tempo: 60, modo: 'equilibrado',
+}
+
+async function comDieta() {
+  await salvarRespostas(respostas)
+  await comer('2026-01-08', 'almoco')
+  await registrarComida('2026-01-08', null, { nome: 'Bolo', origem: 'diferente', itens: [{ alimento: 'meu:1', nome: 'Bolo', g: 80, kcal: 300, prot: 4, gord: 12, carbo: 44, estimado: true }] })
+  await criarAlimento({ nome: 'Granola', por100: { kcal: 400, prot: 10, gord: 12, carbo: 60 }, marcas: ['gluten'] })
+  await medirPanela('macarrao', 500, 1200)
+  await pausar('anda', '2026-02-02')
+}
+
+test('formato 8: dieta, cardápio, registros, alimentos criados e pausa vão e voltam', async () => {
+  await comDieta()
+  const antes = await tudo()
+  const b = lerBackup(JSON.stringify(await montarBackup()))
+  await Promise.all(banco.tables.map((t) => t.clear()))
+  await restaurarBackup(b)
+  const depois = await tudo()
+  for (const t of ['perfil', 'dieta', 'cardapio', 'refeicoes', 'alimentos']) expect(depois[t], t).toEqual(antes[t])
+  expect(antes.cardapio).toHaveLength(7)
+})
+
+test('formato 7: a dieta do aparelho fica, com as alergias, os registros e a pausa', async () => {
+  const antigo = JSON.parse(JSON.stringify(await montarBackup()))
+  antigo.formato = 7
+  for (const t of ['dieta', 'cardapio', 'refeicoes', 'alimentos']) delete antigo.dados[t]
+  await comDieta()
+  await restaurarBackup(lerBackup(JSON.stringify(antigo)))
+  expect((await banco.dieta.get('eu'))!.restricoes).toEqual(['leite'])
+  expect(await banco.refeicoes.count()).toBe(2)
+  expect((await banco.perfil.get('eu'))!.pausa).toMatchObject({ movimento: 'anda' })
+})
+
+test('backup de antes da alergia: ela continua valendo, e o cardápio se refaz sem o alimento', async () => {
+  await salvarRespostas({ ...respostas, restricoes: ['sem-porco'] })
+  const b = await montarBackup()
+  await salvarRespostas({ ...respostas, restricoes: ['leite', 'ovo'] })
+  await restaurarBackup(lerBackup(JSON.stringify(b)))
+  expect((await banco.dieta.get('eu'))!.restricoes).toEqual(['sem-porco', 'leite', 'ovo'])
+  await garantirCardapio()
+  for (const d of await banco.cardapio.toArray()) for (const r of d.refeicoes) expect(refeicaoPermitida(r, { restricoes: ['leite', 'ovo'], naoComo: [] }), r.nome).toBe(true)
+})
+
+test.each<[string, (b: Solto) => void]>([
+  ['alergia desconhecida', (b) => (b.dados.dieta[0].restricoes = ['kiwi'])],
+  ['número de refeições', (b) => (b.dados.dieta[0].quantas = 9)],
+  ['marcação desconhecida', (b) => (b.dados.alimentos[0].marcas = ['nada'])],
+  ['gramas em texto', (b) => (b.dados.refeicoes[0].itens[0].g = '80')],
+  ['tabela da dieta ausente', (b) => delete b.dados.refeicoes],
+  ['pausa sem início', (b) => delete b.dados.perfil[0].pausa.desde],
+])('dieta estragada não entra: %s', async (_nome, estragar) => {
+  await comDieta()
+  const b = JSON.parse(JSON.stringify(await montarBackup()))
+  estragar(b)
+  expect(() => lerBackup(JSON.stringify(b))).toThrow(ErroBackup)
 })

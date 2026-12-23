@@ -1,4 +1,4 @@
-import { alimentoDe, cabe, ingrediente, type Filtro, type IngredienteId } from './ingredientes'
+import { alimentoDe, cabe, ehIngrediente, ingrediente, type Filtro, type IngredienteId } from './ingredientes'
 import type { Marca } from './marcas'
 
 export type TipoPrato = 'cafe' | 'principal' | 'lanche' | 'ceia'
@@ -202,7 +202,7 @@ export function prepararPrato(prato: Prato, filtro: Filtro, trocas: TrocasDeAlim
       continue
     }
     const nova = trocas[prato.id]?.[id]
-    const troca = nova && cabe(nova, filtro) && !itens.some((p) => p.id === nova) ? nova : null
+    const troca = nova && ehIngrediente(nova) && cabe(nova, filtro) && !itens.some((p) => p.id === nova) ? nova : null
     posicao[n] = itens.length
     curtos.push(ingrediente(id).curto)
     if (troca) trocados.push([id, troca])
