@@ -1,7 +1,12 @@
+import type { MedidaDaPanela } from '../features/dieta/casa'
+import type { Alimento, IngredienteId, Macros } from '../features/dieta/ingredientes'
+import type { TrocasDeAlimento } from '../features/dieta/pratos'
+import type { Restricao } from '../features/dieta/marcas'
+import type { Modo, Preferencias, Quantas, Slot } from '../features/dieta/semana'
 import type { ItemSessao } from '../features/treino/cargas'
 import type { Experiencia, Limitacao, Minutos, Preferencia, Treino, TreinoId } from '../features/treino/plano'
 import type { DataLocal } from '../lib/datas'
-import type { Metas, Objetivo, Sexo } from '../lib/metas'
+import type { Metas, Movimento, Objetivo, Sexo } from '../lib/metas'
 
 export const SINAIS = ['coracao', 'dor-no-peito', 'tontura', 'lesao', 'cirurgia', 'remedio'] as const
 export type Sinal = (typeof SINAIS)[number]
@@ -24,7 +29,16 @@ export type DadosPerfil = {
 
 export type Respostas = DadosPerfil & { pesoKg: number; cinturaCm: number | null }
 
-export type Perfil = DadosPerfil & { id: 'eu'; metas: Metas; criadoEm: DataLocal }
+/** "Estou sem treinar". Na data de volta, o app pergunta; ele não muda a meta sozinho. */
+export type Pausa = { desde: DataLocal; volta: DataLocal | null; movimento: Movimento }
+
+export type Perfil = DadosPerfil & {
+  id: 'eu'
+  /** As metas de quem treina. Na pausa, use `metasVigentes`. */
+  metas: Metas
+  criadoEm: DataLocal
+  pausa?: Pausa
+}
 
 export type TreinoFeito = {
   data: DataLocal
@@ -80,6 +94,49 @@ export type Config = {
   /** As fichas salvas já passaram por `revisarFichas`. */
   fichasRevisadas?: true
 }
+
+export const SAUDE = ['doenca', 'gravidez', 'remedio'] as const
+export type Saude = (typeof SAUDE)[number]
+
+/** As respostas da dieta. */
+export type RespostasDieta = {
+  quantas: Quantas
+  horarios: Partial<Record<Slot, string>>
+  restricoes: Restricao[]
+  naoComo: IngredienteId[]
+  saude: Saude[]
+  orcamento: Preferencias['orcamento']
+  cozinha: 'eu' | 'outra'
+  tempo: Preferencias['tempo']
+  modo: Modo
+}
+export type Dieta = RespostasDieta & {
+  id: 'eu'
+  favoritas: string[]
+  naoGosto: string[]
+  trocasDeAlimento: TrocasDeAlimento
+  trocasDeRefeicao: Record<string, string>
+  /** Muda quando a pessoa pede outra semana. */
+  semente: number
+  /** Peso cru e cozido da última panela de macarrão ou de grão-de-bico. */
+  panelas: Partial<Record<IngredienteId, MedidaDaPanela>>
+}
+
+/** Cópia dos valores daquele dia: uma tabela nova não muda o que já foi comido. */
+export type ItemComido = Macros & { alimento: string; nome: string; g: number; estimado?: true }
+export type RefeicaoFeita = {
+  /** "2026-01-08:almoco", ou "2026-01-08:extra:<instante>" para o que foi além do plano. */
+  id: string
+  data: DataLocal
+  slot: Slot | null
+  em: string
+  nome: string
+  prato?: string
+  origem: 'plano' | 'diferente' | 'casa'
+  itens: ItemComido[]
+}
+/** Criado pelo rótulo. */
+export type AlimentoProprio = Alimento & { fonte: 'Rótulo' }
 
 export const LIMITES = {
   idade: [16, 100],

@@ -10,7 +10,8 @@
     "test": "vitest run",
     "e2e": "playwright test",
     "icones": "node scripts/icones.mjs",
-    "fotos": "node scripts/exercicios.mjs"
+    "fotos": "node scripts/exercicios.mjs",
+    "taco": "node scripts/taco.mjs"
   },
   "dependencies": {
     "dexie": "^4.4.7",

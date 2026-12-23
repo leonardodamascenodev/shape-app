@@ -63,3 +63,23 @@ export function subiuAoPiso({ sexo, objetivo }: { sexo: Sexo; objetivo: Objetivo
 export function podeDefinir({ idade, alturaCm, pesoKg }: Corpo & { idade: number }): boolean {
   return idade >= 18 && pesoKg / metros2(alturaCm) >= 18.5
 }
+
+// ---- Pausa no treino ----
+
+/** Como é o dia fora da academia. */
+export const MOVIMENTOS = {
+  sentado: { nome: 'Quase todo sentado', detalhe: 'Estudo ou trabalho sentado, e pouca caminhada.', fator: 1.2 },
+  anda: { nome: 'Ando um pouco', detalhe: 'Caminho no dia a dia ou fico parte do tempo em pé.', fator: 1.375 },
+  puxado: { nome: 'Trabalho que puxa', detalhe: 'De pé o dia todo, carregando ou andando muito.', fator: 1.55 },
+} as const
+export type Movimento = keyof typeof MOVIMENTOS
+
+/** Sem os treinos, mira manutenção. A proteína fica, para segurar o músculo. */
+export function metasSemTreinar(metas: Metas, sexo: Sexo, dias: number, movimento: Movimento): Metas {
+  // Parar de treinar nunca aumenta o gasto.
+  const gasto = metas.tmb * Math.min(MOVIMENTOS[movimento].fator, fatorAtividade(dias))
+  const kcal = Math.round(Math.max(gasto, PISO_KCAL[sexo]) / 50) * 50
+  const proteina = Math.min(metas.proteina, Math.round((0.35 * kcal) / 4))
+  const gordura = Math.min(metas.gordura, Math.round((0.35 * kcal) / 9))
+  return { ...metas, gasto: Math.round(gasto), kcal, proteina, gordura, carbo: Math.round((kcal - proteina * 4 - gordura * 9) / 4) }
+}

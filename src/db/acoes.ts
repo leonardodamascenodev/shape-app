@@ -61,7 +61,7 @@ export async function salvarPerfil(dados: DadosPerfil): Promise<Treino[]> {
     const metas = mudou(atual, dados, ['sexo', 'nascimento', 'alturaCm', 'objetivo', 'dias'])
       ? metasDe(dados, await ultimoPeso(atual))
       : atual.metas
-    await banco.perfil.put({ ...dados, id: 'eu', metas, criadoEm: atual.criadoEm })
+    await banco.perfil.put({ ...dados, id: 'eu', metas, criadoEm: atual.criadoEm, ...(atual.pausa && { pausa: atual.pausa }) })
     if (mudou(atual, dados, ['experiencia', 'minutos', 'limitacoes', 'preferencia'])) return refazerFichas(dados)
     return []
   })
