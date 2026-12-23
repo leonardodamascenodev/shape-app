@@ -4,7 +4,7 @@ App de treino, dieta e progresso para iPhone. É um PWA: um site que se instala 
 
 **Abrir:** https://leonardodamascenodev.github.io/shape-app/
 
-> Etapa 4 de 7, em andamento: o app conduz o treino série por série e agora também a comida. Ele monta a semana com receitas simples, ajusta os gramas às suas metas, diz o que cozinhar em cada dia e registra o que você comeu com um toque. Alergias e restrições valem no cardápio, nas trocas e na busca. A lista de compras e o ajuste das calorias pelo peso vêm a seguir. O Coach entra depois.
+> Etapa 4 de 7, em andamento: o app conduz o treino série por série e agora também a comida. Ele monta a semana com receitas simples, ajusta os gramas às suas metas, diz o que cozinhar em cada dia e registra o que você comeu com um toque. No modo **Marmita**, o padrão, os potes da semana são todos iguais (carboidrato, feijão, proteína e legume) e uma tela mostra o dia de cozinhar. Alergias e restrições valem no cardápio, nas trocas e na busca. A lista de compras e o ajuste das calorias pelo peso vêm a seguir. O Coach entra depois.
 
 ## Instalar no iPhone
 
@@ -131,6 +131,7 @@ O app não substitui acompanhamento de médico, nutricionista ou educador físic
 
 - **TACO, 4ª edição** (NEPA/Unicamp, 2011): `src/features/dieta/taco.json`, com os 597 alimentos. `npm run taco` baixa a planilha e o PDF oficiais, confere um contra o outro, valor por valor, e gera o arquivo. Se algo divergir, ele para.
 - **IBGE e Ministério da Saúde, POF 2008-2009** (2011): leite, pasta de amendoim e medidas caseiras.
+- **Peso cru das marmitas**: aproximado, pelas linhas cru e cozido do mesmo alimento na TACO (energia no arroz e no feijão, proteína nas carnes). Legumes e raízes ficam sem peso cru, porque a tabela não permite a conta.
 - **Alergênicos**: `src/features/dieta/marcas.ts`. Alimento sem marcação some para quem tem qualquer restrição. Ingrediente ou receita nova só entra com a marcação, e os testes `alergias*.test.ts` conferem cada restrição, sozinha e combinada.
 
 O cardápio é uma sugestão e não substitui nutricionista.
