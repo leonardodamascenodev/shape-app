@@ -1,20 +1,27 @@
+import { somarDias, type DataLocal } from '../../lib/datas'
 import { cabe, ingrediente, INGREDIENTE_IDS, type Grupo, type IngredienteId } from './ingredientes'
 import { resolver, type Alvo } from './porcoes'
 import { equivalente, itemPronto, LEGUMES, PREPAROS, textosComTroca } from './pratos'
-import { itemPlano, macrosDaRefeicao, montarRefeicao, opcoes, SLOTS, type Preferencias, type Refeicao } from './semana'
+import { itemPlano, macrosDaRefeicao, montarRefeicao, opcoes, SLOTS, type DiaPlano, type Preferencias, type Refeicao, type Slot } from './semana'
 
 const alvoDaRefeicao = (r: Refeicao): Alvo => {
   const m = macrosDaRefeicao(r)
   return { kcal: m.kcal, prot: Math.max(1, m.prot), gord: Math.max(m.gord, (m.kcal * 0.35) / 9) }
 }
 
+/** O que já está perto: a outra refeição grande do dia, e o almoço de ontem e de amanhã. */
+export function pratosPerto(dias: readonly DiaPlano[], data: DataLocal, slot: Slot): string[] {
+  const vizinhos = [somarDias(data, -1), somarDias(data, 1)]
+  return dias.flatMap((d) => d.refeicoes.filter((r) => (d.data === data ? r.slot !== slot : r.slot === slot && slot === 'almoco' && vizinhos.includes(d.data))).map((r) => r.prato))
+}
+
 /** Outras refeições no lugar desta, já com as porções para dar a mesma energia. As mais parecidas primeiro. */
-export function opcoesDeTroca(atual: Refeicao, p: Preferencias, limite = 10): Refeicao[] {
+export function opcoesDeTroca(atual: Refeicao, p: Preferencias, limite = 10, evitar: readonly string[] = []): Refeicao[] {
   const alvo = alvoDaRefeicao(atual)
   const { tipo } = SLOTS[atual.slot]
   // Um prato trocado "sempre" continua na lista: é por ela que a pessoa volta atrás.
   return opcoes(tipo, { ...p, trocasDeRefeicao: {} })
-    .filter((x) => x.prato.id !== atual.prato)
+    .filter((x) => x.prato.id !== atual.prato && !evitar.includes(x.prato.id))
     .map((pronto) => {
       const [gramas] = resolver([{ prato: pronto, tipo, cota: 1 }], alvo)
       const nova = montarRefeicao(atual.slot, pronto, gramas!)

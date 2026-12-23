@@ -6,6 +6,7 @@ import { apagarRegistro, comer, favoritar, naoGostar } from '../../../db/dieta'
 import type { AlimentoProprio, Dieta, RefeicaoFeita } from '../../../db/tipos'
 import { useAcao } from '../../../lib/acao'
 import { dataPorExtenso, type DataLocal } from '../../../lib/datas'
+import { usePausa } from '../../../lib/pausa'
 import { ingrediente, somar, type IngredienteId } from '../ingredientes'
 import { macrosDaRefeicao, SLOTS, type Refeicao, type Slot } from '../semana'
 import { PainelCasa } from './PainelCasa'
@@ -97,6 +98,7 @@ export function Registrada({ data, dieta, proprios, feita, titulo }: Omit<Base, 
 
 export function TelaRefeicao({ slot, refeicao, feita, voltar, ...base }: Base & { slot: Slot; refeicao: Refeicao | undefined; feita: RefeicaoFeita | undefined; voltar: { href: string; nome: string } }) {
   const { executar, ocupado, erro } = useAcao()
+  const { pausar, segurar } = usePausa()
   const { dieta, data, hoje } = base
   const favorita = !!refeicao && dieta.favoritas.includes(refeicao.prato)
   const fora = !!refeicao && dieta.naoGosto.includes(refeicao.prato)
@@ -105,20 +107,22 @@ export function TelaRefeicao({ slot, refeicao, feita, voltar, ...base }: Base & 
       <p className="mt-1 mb-5 text-[17px] text-texto-2">
         <span className="inline-block first-letter:uppercase">{data === hoje ? 'Hoje' : dataPorExtenso(data)}</span>, às {horaCurta(horaDe(dieta, slot))}
       </p>
-      {feita ? (
-        <Registrada {...base} feita={feita} />
-      ) : refeicao ? (
-        <Cartao aria-label={refeicao.nome}>
-          <h2 className="text-[24px] leading-tight font-bold tracking-tight">{refeicao.nome}</h2>
-          <Totais m={macrosDaRefeicao(refeicao)} />
-          <div className="mt-3">
-            <ListaDeItens itens={refeicao.itens} panelas={dieta.panelas} />
-          </div>
-          <AcoesDaRefeicao {...base} refeicao={refeicao} />
-        </Cartao>
-      ) : (
-        <Nota>Com as suas restrições, nenhuma receita do app serve para este horário. Em Dieta, use "Acrescentar comida" para registrar o que comer.</Nota>
-      )}
+      <div onClickCapture={segurar}>
+        {feita ? (
+          <Registrada {...base} feita={feita} />
+        ) : refeicao ? (
+          <Cartao aria-label={refeicao.nome}>
+            <h2 className="text-[24px] leading-tight font-bold tracking-tight">{refeicao.nome}</h2>
+            <Totais m={macrosDaRefeicao(refeicao)} />
+            <div className="mt-3">
+              <ListaDeItens itens={refeicao.itens} panelas={dieta.panelas} />
+            </div>
+            <AcoesDaRefeicao {...base} refeicao={refeicao} aoComer={pausar} />
+          </Cartao>
+        ) : (
+          <Nota>Com as suas restrições, nenhuma receita do app serve para este horário. Em Dieta, use "Acrescentar comida" para registrar o que comer.</Nota>
+        )}
+      </div>
       {refeicao && !feita && (
         <>
           <h2 className="mt-8 mb-2 text-[22px] font-bold tracking-tight">Como fazer</h2>

@@ -1,5 +1,5 @@
 import { DEGRAU_MINIMO } from '../features/treino/degraus'
-import { MARCAS, RESTRICAO_IDS, RESTRICOES } from '../features/dieta/marcas'
+import { MARCAS, RESTRICAO_IDS } from '../features/dieta/marcas'
 import { SLOT_IDS } from '../features/dieta/semana'
 import { EXERCICIOS } from '../features/treino/exercicios'
 import { TREINO_IDS } from '../features/treino/plano'
@@ -241,7 +241,7 @@ const TABELAS: Record<string, { chave: string; linha: Regra }> = {
         aguaMl: positivo,
       }),
       criadoEm: dataValida,
-      pausa: ou(forma({ desde: dataValida, volta: ou(dataValida, null), movimento: um(...Object.keys(MOVIMENTOS)) }), undefined),
+      pausa: ou(forma({ desde: dataValida, volta: ou(dataValida, null), movimento: um(...Object.keys(MOVIMENTOS)), adiadaEm: ou(dataValida, undefined) }), undefined),
     }),
   },
   plano: { chave: 'id', linha: treino },
@@ -323,13 +323,14 @@ export function lerBackup(conteudo: string): Backup {
 }
 
 /**
- * O arquivo pode ser de antes de uma alergia ser marcada. Ela continua valendo: tirar uma alergia
- * é decisão da pessoa, nas respostas, e nunca efeito de um backup.
+ * O arquivo pode ser de antes de uma alergia, de uma restrição ou da gravidez, ou de antes da dieta.
+ * Elas continuam valendo: tirar é decisão da pessoa, nas respostas, e nunca efeito de um backup.
  */
-async function manterAlergias(antes: Dieta | undefined): Promise<void> {
+async function manterCuidados(antes: Dieta | undefined): Promise<void> {
+  if (!antes) return
   const agora = await banco.dieta.get('eu')
-  const faltam = antes?.restricoes.filter((r) => RESTRICOES[r].tipo === 'alergia' && !agora?.restricoes.includes(r)) ?? []
-  if (agora && faltam.length) await banco.dieta.put({ ...agora, restricoes: [...agora.restricoes, ...faltam] })
+  const juntar = <T,>(a: T[], b: T[]) => [...new Set([...a, ...b])]
+  await banco.dieta.put(agora ? { ...agora, restricoes: juntar(agora.restricoes, antes.restricoes), saude: juntar(agora.saude, antes.saude) } : antes)
 }
 
 /** Troca tudo o que está no aparelho, menos o que o arquivo não conhece. Se algo falhar, a transação desfaz a troca inteira. */
@@ -348,7 +349,7 @@ export async function restaurarBackup(b: Backup): Promise<void> {
     for (const { exercicio, degrau } of degraus) {
       await banco.guias.put({ ...((await banco.guias.get(exercicio)) ?? { exercicio }), degrau })
     }
-    await manterAlergias(dieta)
+    await manterCuidados(dieta)
     // Um arquivo de antes da pausa não sabe dela.
     if (perfil?.pausa && b.origem) await banco.perfil.update('eu', { pausa: perfil.pausa })
     const config = await banco.config.get('eu')

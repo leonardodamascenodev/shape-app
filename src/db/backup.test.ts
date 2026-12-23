@@ -302,3 +302,14 @@ test.each<[string, (b: Solto) => void]>([
   estragar(b)
   expect(() => lerBackup(JSON.stringify(b))).toThrow(ErroBackup)
 })
+
+test('backup de antes da dieta ou das restrições: escolhas e gravidez também continuam', async () => {
+  const vazio = await montarBackup()
+  await salvarRespostas(respostas)
+  const semNada = await montarBackup()
+  await salvarRespostas({ ...respostas, restricoes: ['leite', 'vegana', 'sem-porco'], saude: ['gravidez'] })
+  for (const b of [vazio, semNada]) {
+    await restaurarBackup(lerBackup(JSON.stringify(b)))
+    expect(await banco.dieta.get('eu')).toMatchObject({ restricoes: ['leite', 'vegana', 'sem-porco'], saude: ['gravidez'] })
+  }
+})

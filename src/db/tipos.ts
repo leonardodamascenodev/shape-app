@@ -30,7 +30,7 @@ export type DadosPerfil = {
 export type Respostas = DadosPerfil & { pesoKg: number; cinturaCm: number | null }
 
 /** "Estou sem treinar". Na data de volta, o app pergunta; ele não muda a meta sozinho. */
-export type Pausa = { desde: DataLocal; volta: DataLocal | null; movimento: Movimento }
+export type Pausa = { desde: DataLocal; volta: DataLocal | null; movimento: Movimento; /** O último "Ainda não". */ adiadaEm?: DataLocal }
 
 export type Perfil = DadosPerfil & {
   id: 'eu'

@@ -1,9 +1,13 @@
+import { useState } from 'react'
 import { Aviso, BotaoSecundario, BotaoTexto } from '../../../components/controles'
+import { Painel } from '../../../components/Painel'
 import { Tela } from '../../../components/Tela'
 import { desfazerTrocas, favoritar, naoGostar } from '../../../db/dieta'
-import type { Dieta } from '../../../db/tipos'
+import type { AlimentoProprio, Dieta } from '../../../db/tipos'
 import { useAcao } from '../../../lib/acao'
+import { permitido } from '../marcas'
 import { prepararPrato, PRATO } from '../pratos'
+import { NovoAlimento } from './NovoAlimento'
 import { Linha, Lista, Nota, Subtitulo } from './partes'
 import { PERGUNTAS_DIETA } from './Perguntas'
 
@@ -13,7 +17,8 @@ const nomeDoPrato = (id: string, dieta: Dieta): string => {
   return (prato && prepararPrato(prato, dieta)?.nome) ?? ''
 }
 
-export function Respostas({ dieta }: { dieta: Dieta }) {
+export function Respostas({ dieta, proprios }: { dieta: Dieta; proprios: AlimentoProprio[] }) {
+  const [corrigindo, setCorrigindo] = useState<AlimentoProprio | null>(null)
   const { executar, ocupado, erro } = useAcao()
   const trocas = Object.keys(dieta.trocasDeAlimento).length + Object.keys(dieta.trocasDeRefeicao).length
   const pratos = (titulo: string, ids: string[], tirar: (id: string) => Promise<void>) => {
@@ -50,6 +55,25 @@ export function Respostas({ dieta }: { dieta: Dieta }) {
       <Nota>Mudou uma resposta que afeta a comida, o cardápio de hoje em diante é refeito na hora. O que você já registrou fica.</Nota>
       {pratos('Favoritas', dieta.favoritas, (id) => favoritar(id, false))}
       {pratos('Não gosto', dieta.naoGosto, (id) => naoGostar(id, false))}
+      {proprios.length > 0 && (
+        <>
+          <Subtitulo>Alimentos que você criou</Subtitulo>
+          <ul className="divide-y divide-linha rounded-[20px] bg-superficie pr-2 pl-5">
+            {proprios.map((a) => (
+              <li key={a.id} className="flex min-h-14 items-center justify-between gap-3 py-1">
+                <span className="text-[17px] leading-snug">
+                  {a.nome}
+                  {!permitido(a.marcas, dieta.restricoes) && <span className="block text-[15px] text-texto-2">{a.marcas ? 'Contém algo das suas restrições' : 'Falta conferir os ingredientes'}</span>}
+                </span>
+                <BotaoTexto aria-label={`Corrigir ${a.nome}`} onClick={() => setCorrigindo(a)}>
+                  Corrigir
+                </BotaoTexto>
+              </li>
+            ))}
+          </ul>
+          <Nota>Corrigir ou apagar não muda o que você já registrou.</Nota>
+        </>
+      )}
       {trocas > 0 && (
         <>
           <Subtitulo>Trocas que valem sempre</Subtitulo>
@@ -60,6 +84,11 @@ export function Respostas({ dieta }: { dieta: Dieta }) {
         </>
       )}
       {erro && <Aviso>{erro}</Aviso>}
+      {corrigindo && (
+        <Painel protegido titulo="Corrigir alimento" aoFechar={() => setCorrigindo(null)}>
+          <NovoAlimento alimento={corrigindo} aoSalvar={() => setCorrigindo(null)} aoVoltar={() => setCorrigindo(null)} />
+        </Painel>
+      )}
     </Tela>
   )
 }

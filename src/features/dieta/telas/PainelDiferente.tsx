@@ -64,7 +64,7 @@ export function PainelDiferente({ data, slot, titulo, base, dieta, proprios, aoF
         <NovoAlimento
           nome={busca}
           aoVoltar={() => setCriando(false)}
-          aoCriar={(a) => {
+          aoSalvar={(a) => {
             setCriando(false)
             if (permitido(a.marcas, dieta.restricoes)) return acrescentar(a)
             setBusca('')

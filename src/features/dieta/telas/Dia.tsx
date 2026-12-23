@@ -125,11 +125,9 @@ export function Dia({ perfil, cardapio }: { perfil: Perfil; cardapio: Cardapio &
       {aviso && (
         <p role="status" className="mt-5 text-[16px] leading-snug">
           {aviso}{' '}
-          {dieta.quantas === 3 && (
-            <a href="#/dieta/respostas/refeicoes" className="font-medium text-acento-texto">
-              Mudar o número de refeições
-            </a>
-          )}
+          <a href={dieta.quantas < 5 ? '#/dieta/respostas/refeicoes' : '#/dieta/semana'} className="font-medium text-acento-texto">
+            {dieta.quantas < 5 ? 'Mudar o número de refeições' : 'Ver a semana ou montar outra'}
+          </a>
         </p>
       )}
       <Subtitulo>Sua semana</Subtitulo>

@@ -1,11 +1,13 @@
 import { describe, expect, test } from 'vitest'
 import { cozidoDe, cruDe, montarPrato, panelaValida } from './casa'
 import { cozinhar } from './cozinhar'
+import { cabe, ingrediente } from './ingredientes'
+import type { Restricao } from './marcas'
 import { pesoDoPrato, tetoDeGordura } from './porcoes'
 import { prepararPrato, PRATO } from './pratos'
 import { gerarBloco, itemPlano, macrosDaRefeicao, macrosDoDia, reporcionar, type DiaPlano, type Refeicao, type Slot } from './semana'
-import { alvo, GANHAR, MANTER, preferencias } from './teste'
-import { opcoesDeAlimento, opcoesDeTroca, trocarAlimento } from './trocas'
+import { alvo, GANHAR, MANTER, preferencias, semanas } from './teste'
+import { opcoesDeAlimento, opcoesDeTroca, pratosPerto, trocarAlimento } from './trocas'
 
 const semana = gerarBloco('2026-01-05', preferencias(), MANTER)
 const almoco = semana[0]!.refeicoes.find((r) => r.slot === 'almoco')!
@@ -105,4 +107,49 @@ describe('comer o que tem em casa', () => {
     expect(panelaValida({ cru: 500, cozido: 500 })).toBe(false)
     expect(panelaValida({ cru: 0, cozido: 500 })).toBe(false)
   })
+})
+
+test('mudou a meta: a troca que vale só desta vez continua no prato', () => {
+  const dia = semana.find((d) => d.refeicoes.some((r) => r.itens.some((i) => i.id === 'arroz')))!
+  const r = dia.refeicoes.find((x) => x.itens.some((i) => i.id === 'arroz'))!
+  const trocada = trocarAlimento(r, 'arroz', 'batata')
+  const novo = reporcionar({ ...dia, refeicoes: dia.refeicoes.map((x) => (x === r ? trocada : x)) }, preferencias(), GANHAR)!
+  const depois = novo.refeicoes.find((x) => x.slot === r.slot)!
+  expect(depois.itens.map((i) => i.id)).toEqual(trocada.itens.map((i) => i.id))
+  expect(depois.nome).toBe(trocada.nome)
+  expect(depois.passos).toEqual(trocada.passos)
+})
+
+test('toda proteína do almoço e do jantar sai de uma panela, mesmo reforço ou troca', () => {
+  for (const [p, a] of [[preferencias(), alvo(2500, 190, 95)], [preferencias({ restricoes: ['vegana'] }), MANTER], [preferencias({ restricoes: ['vegetariana'] }), MANTER]] as const) {
+    for (const bloco of semanas(3, p, a)) {
+      const preparos = cozinhar(bloco).filter((x) => x.tipo === 'preparo')
+      expect(preparos.length).toBeLessThanOrEqual(5)
+      for (const d of bloco) for (const r of d.refeicoes.filter((x) => x.slot === 'almoco' || x.slot === 'jantar')) {
+        for (const i of r.itens.filter((x) => ingrediente(x.id).grupo === 'proteina')) {
+          expect(preparos.some((x) => x.ingrediente === i.id && x.usos.some((u) => u.data === d.data && u.slot === r.slot)), `${d.data} ${r.nome}: ${i.id}`).toBe(true)
+        }
+        // O passo a passo não esquece o reforço, e continua curto.
+        for (const e of r.extras ?? []) expect(r.passos.join(' ')).toContain(ingrediente(e).curto)
+        expect(r.passos.length).toBeLessThanOrEqual(3)
+      }
+    }
+  }
+  const comBife = trocarAlimento({ ...almoco, itens: [itemPlano('arroz', 150), itemPlano('sobrecoxa', 100)], preparo: 'sobrecoxa' }, 'sobrecoxa', 'merluza')
+  expect(cozinhar([{ ...semana[0]!, refeicoes: [comBife] }]).map((x) => x.ingrediente)).toContain('merluza')
+})
+
+test('a troca não oferece o jantar do mesmo dia nem o almoço de ontem ou de amanhã', () => {
+  const perto = pratosPerto(semana, semana[1]!.data, 'almoco')
+  const prato = (d: number, slot: Slot) => semana[d]!.refeicoes.find((r) => r.slot === slot)!.prato
+  for (const x of [prato(1, 'jantar'), prato(0, 'almoco'), prato(2, 'almoco')]) expect(perto).toContain(x)
+  const oferecidos = opcoesDeTroca(semana[1]!.refeicoes.find((r) => r.slot === 'almoco')!, preferencias(), Infinity, perto).map((r) => r.prato)
+  expect(oferecidos.length).toBeGreaterThan(3)
+  for (const x of perto) expect(oferecidos).not.toContain(x)
+})
+
+test('macarrão e pães seguem a receita comum: some para quem não pode ovo, soja ou leite', () => {
+  const pode = (id: Parameters<typeof cabe>[0], r: Restricao) => cabe(id, { restricoes: [r], naoComo: [] })
+  expect([pode('macarrao', 'ovo'), pode('macarrao', 'vegana'), pode('pao', 'soja'), pode('pao-integral', 'soja'), pode('pao-integral', 'leite')]).toEqual([false, false, false, false, false])
+  expect([pode('macarrao', 'leite'), pode('pao', 'ovo'), pode('pao', 'vegana')]).toEqual([true, true, true])
 })

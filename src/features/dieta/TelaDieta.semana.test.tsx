@@ -71,3 +71,11 @@ test('o que foi cozinhado ontem aparece como pronto, e não como panela de hoje'
   prontas.getByText(panela.nome)
   expect(texto().split(panela.nome)).toHaveLength(2)
 })
+
+test('a ceia depois da meia-noite: dá para marcar no dia que passou', async () => {
+  await comDieta()
+  vi.setSystemTime(new Date(2026, 0, 9, 0, 20))
+  abrirApp(`#/dieta/dia/${HOJE}`)
+  await tocar('Comi: Ceia')
+  await waitFor(async () => expect(await banco.refeicoes.get(`${HOJE}:ceia`)).toMatchObject({ origem: 'plano', data: HOJE }))
+})

@@ -1,7 +1,7 @@
 import { somarDias, type DataLocal } from '../../lib/datas'
 import { ingrediente, type IngredienteId } from './ingredientes'
 import { PREPAROS, type PreparoId } from './pratos'
-import { DIAS_NA_GELADEIRA, type DiaPlano, type Slot } from './semana'
+import { DIAS_NA_GELADEIRA, SLOTS, type DiaPlano, type Slot } from './semana'
 
 export type Uso = { data: DataLocal; slot: Slot; g: number }
 export type Panela = {
@@ -18,6 +18,10 @@ export type Panela = {
 const NOME_DA_BASE: Partial<Record<IngredienteId, string>> = {
   arroz: 'Arroz', 'arroz-integral': 'Arroz integral', feijao: 'Feijão', 'feijao-preto': 'Feijão-preto', fradinho: 'Feijão-fradinho', lentilha: 'Lentilha', 'grao-de-bico': 'Grão-de-bico',
 }
+
+const PREPARO_DE: ReadonlyMap<string, PreparoId> = new Map((Object.keys(PREPAROS) as PreparoId[]).filter((p) => !ingrediente(PREPAROS[p].ingrediente).base).map((p) => [PREPAROS[p].ingrediente, p]))
+/** No café e no lanche, a própria receita já diz como fazer. */
+const RAPIDOS: ReadonlySet<string> = new Set<IngredienteId>(['ovo', 'ovo-cozido', 'sardinha'])
 
 function dividir(usos: Uso[], congela: boolean, naHora: boolean): Uso[][] {
   const levas: Uso[][] = []
@@ -48,8 +52,9 @@ export function cozinhar(dias: readonly DiaPlano[]): Panela[] {
           const junto = preparoDe(bloco, i.id)
           somar(junto ? `${bloco}|preparo|${junto}` : `${bloco}|base|${i.id}`, { data, slot, g: i.g })
         }
-        // O sanduíche de frango sai da mesma panela.
-        if (!preparo && i.id === 'frango') somar(`${bloco}|preparo|frango`, { data, slot, g: i.g })
+        // Reforço de proteína, ou proteína trocada. No lanche e no café, só o que sai de uma panela.
+        const outro = PREPARO_DE.get(i.id)
+        if (outro && (SLOTS[slot].tipo === 'principal' || !RAPIDOS.has(i.id))) somar(`${bloco}|preparo|${outro}`, { data, slot, g: i.g })
       }
     }
   }

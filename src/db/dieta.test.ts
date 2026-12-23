@@ -1,13 +1,14 @@
 import Dexie from 'dexie'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { buscar } from '../features/dieta/ingredientes'
+import { carneVermelha } from '../features/dieta/pratos'
 import { fechou } from '../features/dieta/porcoes'
 import { refeicaoPermitida } from '../features/dieta/semana'
 import { opcoesDeTroca } from '../features/dieta/trocas'
 import { metasSemTreinar } from '../lib/metas'
 import { concluirOnboarding, salvarPerfil } from './acoes'
 import { banco, Banco } from './banco'
-import { adiarVolta, alvoDe, apagarRegistro, comer, criarAlimento, favoritar, garantirCardapio, medirPanela, metasVigentes, naoGostar, outraSemana, pausar, perguntarVolta, registrarComida, salvarRespostas, trocarRefeicao, trocarUmAlimento, voltarATreinar } from './dieta'
+import { adiarVolta, alvoDe, apagarAlimento, apagarRegistro, comer, corrigirAlimento, criarAlimento, favoritar, garantirCardapio, medirPanela, metasVigentes, naoGostar, outraSemana, pausar, perguntarVolta, registrarComida, salvarRespostas, trocarRefeicao, trocarUmAlimento, voltarATreinar } from './dieta'
 import { pessoa } from './teste'
 import type { RespostasDieta } from './tipos'
 
@@ -217,4 +218,38 @@ test('quem já usava o app abre a versão nova sem perder nada', async () => {
   expect(await novo.pesos.toArray()).toEqual([{ data: HOJE, kg: 60 }])
   expect(await novo.dieta.count()).toBe(0)
   await novo.delete()
+})
+
+test('treinou antes da data de volta: pergunta, e "Ainda não" espera outro treino ou a data', async () => {
+  await pausar('anda', '2026-02-20')
+  const perfil = async () => (await banco.perfil.get('eu'))!
+  expect(perguntarVolta(await perfil(), '2026-01-14', '2026-01-08')).toBe(false)
+  expect(perguntarVolta(await perfil(), '2026-01-14', '2026-01-14')).toBe(true)
+  vi.setSystemTime(new Date(2026, 0, 14, 20))
+  await adiarVolta()
+  // A data que a pessoa deu é mais tarde que uma semana: ela fica.
+  expect((await perfil()).pausa).toMatchObject({ volta: '2026-02-20', adiadaEm: '2026-01-14' })
+  expect(perguntarVolta(await perfil(), '2026-01-15', '2026-01-14')).toBe(false)
+  expect(perguntarVolta(await perfil(), '2026-01-16', '2026-01-16')).toBe(true)
+})
+
+test('trocar sempre por carne vermelha não passa de 4 na semana', async () => {
+  for (const d of await dias()) for (const slot of ['almoco', 'jantar'] as const) {
+    const r = await refeicao(d.data, slot)
+    const de = r.itens.find((i) => ['frango', 'frango-grelhado', 'sobrecoxa', 'merluza'].includes(i.id))
+    if (de && d.data === HOJE) await trocarUmAlimento(d.data, slot, de.id, 'moida', true)
+  }
+  const antes = (await dias()).slice(1).flatMap((d) => d.refeicoes).filter((r) => (r.slot === 'almoco' || r.slot === 'jantar') && carneVermelha(r.itens)).length
+  expect(antes).toBeLessThanOrEqual(4)
+})
+
+test('alimento do rótulo: corrigir muda o alimento, e não o que já foi registrado', async () => {
+  const a = await criarAlimento({ nome: 'Barra', por100: { kcal: 400, prot: 20, gord: 10, carbo: 50 }, marcas: [] })
+  await registrarComida(HOJE, null, { nome: 'Barra', origem: 'diferente', itens: [{ alimento: a.id, nome: a.nome, g: 100, ...a.por100 }] })
+  await corrigirAlimento({ ...a, marcas: ['amendoim'], por100: { ...a.por100, kcal: 350 } })
+  expect(buscar('barra', ['amendoim'], await banco.alimentos.toArray()).some((x) => x.id === a.id)).toBe(false)
+  expect((await banco.refeicoes.toArray())[0]!.itens[0]!.kcal).toBe(400)
+  await apagarAlimento(a.id)
+  expect(await banco.alimentos.count()).toBe(0)
+  expect(await banco.refeicoes.count()).toBe(1)
 })

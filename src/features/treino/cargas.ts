@@ -181,10 +181,13 @@ export function ofereceVoltar(item: ItemSessao, historico: ItemSessao[], regras:
   if (feitas.length > 1 && !item.tentar) return null
   const antes = { ...item, feitas: [] }
   const alvo = meta(antes, historico, regras)
-  if (sugerir(antes, historico, regras).motivo !== 'subir' || feitas.at(-1)!.kg !== alvo.kg) return null
+  if (sugerir(antes, historico, regras).motivo !== 'subir' ) return null
   if (!item.tentar && alvo.n - primeira.n < QUEDA_NA_PRIMEIRA) return null
   const ultima = daMesmaFaixa(item, historico)[0]!
   const kg = cargaDeTrabalho(ultima)
+  // Quem tentou e parou no meio do caminho também pode voltar; quem já voltou por conta própria, não precisa.
+  const agora = feitas.at(-1)!.kg
+  if (item.tentar ? (agora ?? 0) <= (kg ?? 0) : agora !== alvo.kg) return null
   const proxima = subida(item.exercicio, kg, regras)
   // Num salto acima de 30%, as repetições acima da faixa são o que leva à próxima tentativa.
   return { kg, n: Math.min(proxima.enorme ? topoPara(item, proxima) : faixa(item.reps).max, ...previstasDe(ultima).map((s) => s.n)) }

@@ -44,10 +44,12 @@ const SEM_ALERGENO = [
   559, ...ate(561, 578), 590, 592, 594, 595, 596,
 ]
 const COM: [Marca[], number[]][] = [
-  [['gluten'], [7, 32, 35, 40, 53]],
-  [['gluten', 'ovo'], [41]],
-  // O pão de forma leva derivados de soja.
-  [['gluten', 'soja'], [52]],
+  // Onde a receita muda com a marca, vale o que é comum no mercado: macarrão com ovos, pão francês
+  // com farinha ou melhorador de soja, pão de forma com soja e leite.
+  [['gluten'], [7, 32, 35]],
+  [['gluten', 'ovo'], [40, 41]],
+  [['gluten', 'soja'], [53]],
+  [['gluten', 'soja', 'leite'], [52]],
   [['soja'], [61, 272, 581, 582, 583, 584]],
   [['leite'], [20, 261, 262, 447, 448, 449, 454, 456, 457, 458, 459, 461, 462, 463, 464, 467, 469, 551]],
   [['peixe'], [274, 275, 276, 273, 278, 279, 282, 283, ...ate(288, 296), 298, 301, 302, 304, 307, ...ate(310, 318), 321, 322]],

@@ -14,17 +14,17 @@ import { opcoesDeAlimento, opcoesDeTroca, trocarAlimento } from './trocas'
  */
 const PALAVRAS: Record<Restricao, RegExp> = {
   gluten: /p[ãa]o|macarr|trigo|aveia|centeio|cevada|biscoito|bolo|lasanha|farinha de rosca|torrada|massa|cerveja|quibe|milanesa|empada|coxinha|pastel|croquete|nhoque|yakisoba|tabule/i,
-  leite: /leite|queijo|iogurte|manteiga|mu[çs]+arela|mozarela|ricota|requeij|coalhada|creme de leite|chantilly|l[áa]ctea|petit|capuccino|estrogonofe/i,
-  ovo: /\bovos?\b|omelete|gema|clara|maionese|quindim|milanesa/i,
+  leite: /leite|queijo|iogurte|manteiga|mu[çs]+arela|mozarela|ricota|requeij|coalhada|creme de leite|chantilly|l[áa]ctea|petit|capuccino|estrogonofe|forma, integral|forma integral|p[ãa]o integral/i,
+  ovo: /\bovos?\b|omelete|gema|clara|maionese|quindim|milanesa|macarr|lasanha|massa/i,
   peixe: /peixe|sardinha|atum|merluza|pescad|bacalhau|salm|tilápia|cação|corvina|lambari|manjuba|pintado|tucunar|corimba|abadejo|dourada|porquinho/i,
   crustaceo: /camar|caranguejo|lagosta|siri|marisco|mexilh|acaraj|vatap|tacac/i,
   amendoim: /amendoim|paçoca|pé-de-moleque/i,
   castanha: /castanha|\bnoz(es)?\b|amêndoa|avel|pistache/i,
-  soja: /soja|tofu|shoyu|óleo, de soja|conserva em óleo|sardinha em óleo|forma, integral|forma integral|yakisoba/i,
+  soja: /p[ãa]o|soja|tofu|shoyu|óleo, de soja|conserva em óleo|sardinha em óleo|forma, integral|forma integral|yakisoba/i,
   'sem-carne-vermelha': /carne|bovin|porco|lombo|bife|patinho|lingü|presunto|mortadela|salame|toucinho|hamb|quibe|feijoada/i,
   'sem-porco': /porco|lombo|lingü|presunto|mortadela|salame|toucinho|feijoada|apresuntado/i,
   vegetariana: /carne|bovin|porco|lombo|bife|patinho|frango|peru|sobrecoxa|lingü|presunto|peixe|sardinha|atum|merluza|pescad|bacalhau|salm|camar|caranguejo|cação|corvina/i,
-  vegana: /carne|bovin|porco|lombo|bife|patinho|frango|peru|sobrecoxa|lingü|presunto|peixe|sardinha|atum|merluza|pescad|bacalhau|salm|camar|caranguejo|leite|queijo|iogurte|manteiga|mu[çs]+arela|mozarela|ricota|\bovos?\b|\bmel(?![\p{L}])|omelete/iu,
+  vegana: /carne|bovin|porco|lombo|bife|patinho|frango|peru|sobrecoxa|lingü|presunto|peixe|sardinha|atum|merluza|pescad|bacalhau|salm|camar|caranguejo|leite|queijo|iogurte|manteiga|mu[çs]+arela|mozarela|ricota|\bovos?\b|\bmel(?![\p{L}])|omelete|macarr|forma, integral|forma integral|p[ãa]o integral/iu,
 }
 /** Nomes inteiros que enganam as palavras acima. Só o trecho sai: o resto do nome continua valendo. */
 const ENGANOS = /couve[, -]+manteiga|queijo \(tofu\)|(castanha-de-caju|farinha, de mandioca|amêndoa), torrada|fruta-pão|castanha-de-caju torrada|cuscuz, de milho/gi

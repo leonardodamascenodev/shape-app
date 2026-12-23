@@ -2,7 +2,7 @@ import { carneVermelha } from '../features/dieta/pratos'
 import { cabe, ingrediente, type IngredienteId } from '../features/dieta/ingredientes'
 import { panelaValida } from '../features/dieta/casa'
 import { falta, tetoDeGordura, type Alvo } from '../features/dieta/porcoes'
-import { gerarBloco, macrosDoDia, refeicaoPermitida, reporcionar, type DiaPlano, type Preferencias, type Refeicao, type Slot } from '../features/dieta/semana'
+import { gerarBloco, macrosDoDia, refeicaoPermitida, reporcionar, VERMELHAS_NA_SEMANA, type DiaPlano, type Preferencias, type Refeicao, type Slot } from '../features/dieta/semana'
 import { opcoesDeTroca, trocarAlimento } from '../features/dieta/trocas'
 import { dataLocal, somarDias, type DataLocal } from '../lib/datas'
 import { metasSemTreinar, type Metas, type Movimento } from '../lib/metas'
@@ -26,6 +26,7 @@ export function alvoDe(perfil: Perfil, dieta?: Pick<Dieta, 'saude'> | null): Alv
 export const preferenciasDe = (d: Dieta): Preferencias => d
 
 const mesmoAlvo = (a: Alvo, b: Alvo) => a.kcal === b.kcal && a.prot === b.prot && a.gord === b.gord
+const vermelhas = (dias: DiaPlano[]) => dias.flatMap((d) => d.refeicoes).filter((r) => ehPrincipal(r) && carneVermelha(r.itens)).length
 const ehPrincipal = (r: Refeicao) => r.slot === 'almoco' || r.slot === 'jantar'
 
 /** Do dia `inicio` em diante, tudo de novo. Só chamar dentro de uma transação. */
@@ -165,7 +166,11 @@ export async function trocarUmAlimento(data: DataLocal, slot: Slot, de: Ingredie
     await banco.dieta.put({ ...dieta, trocasDeAlimento: { ...dieta.trocasDeAlimento, [atual.prato]: { ...doPrato, [original]: para } } })
     for (const d of await banco.cardapio.where('data').above(data).toArray()) {
       const alvos = d.refeicoes.filter((r) => r.prato === atual.prato && r.itens.some((i) => i.id === de) && !r.itens.some((i) => i.id === para))
-      if (alvos.length) await banco.cardapio.put(alvos.reduce((x, r) => comRefeicao(x, trocarAlimento(r, de, para)), d))
+      const novo = alvos.reduce((x, r) => comRefeicao(x, trocarAlimento(r, de, para)), d)
+      if (!alvos.length) continue
+      // Carne vermelha a mais na semana: neste dia fica como estava.
+      if (vermelhas([novo]) > vermelhas([d]) && vermelhas(await banco.cardapio.where('data').between(d.bloco, somarDias(d.bloco, 7)).toArray()) + vermelhas([novo]) - vermelhas([d]) > VERMELHAS_NA_SEMANA) continue
+      await banco.cardapio.put(novo)
     }
   })
 }
@@ -199,6 +204,14 @@ export async function apagarRegistro(id: string): Promise<void> {
   await banco.refeicoes.delete(id)
 }
 
+/** Corrige um alimento do rótulo. O que já foi registrado guarda a cópia antiga. */
+export async function corrigirAlimento(a: AlimentoProprio): Promise<void> {
+  await banco.alimentos.put(a)
+}
+export async function apagarAlimento(id: string): Promise<void> {
+  await banco.alimentos.delete(id)
+}
+
 export async function criarAlimento(a: Omit<AlimentoProprio, 'id' | 'fonte'>): Promise<AlimentoProprio> {
   const novo: AlimentoProprio = { ...a, id: `meu:${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, fonte: 'Rótulo' }
   await banco.alimentos.add(novo)
@@ -219,13 +232,19 @@ async function mudarPausa(mudar: (p: Perfil) => Perfil) {
 export const pausar = (movimento: Movimento, volta: DataLocal | null): Promise<void> =>
   mudarPausa((p) => ({ ...p, pausa: { desde: p.pausa?.desde ?? dataLocal(), volta, movimento } }))
 export const voltarATreinar = (): Promise<void> => mudarPausa(({ pausa: _, ...p }) => p)
-/** "Ainda não": pergunta de novo em uma semana. */
-export const adiarVolta = (): Promise<void> => mudarPausa((p) => (p.pausa ? { ...p, pausa: { ...p.pausa, volta: somarDias(dataLocal(), 7) } } : p))
+/** "Ainda não": pergunta de novo em uma semana, ou na data que a pessoa deu, se for depois. */
+export const adiarVolta = (): Promise<void> =>
+  mudarPausa((p) => {
+    if (!p.pausa) return p
+    const semana = somarDias(dataLocal(), 7)
+    return { ...p, pausa: { ...p.pausa, adiadaEm: dataLocal(), volta: p.pausa.volta && p.pausa.volta > semana ? p.pausa.volta : semana } }
+  })
 
 /** Passou da data de volta, ou já treinou: hora de perguntar. */
 export function perguntarVolta(perfil: Perfil, hoje: DataLocal, ultimoTreino: DataLocal | undefined): boolean {
   const { pausa } = perfil
   if (!pausa) return false
-  if (pausa.volta) return hoje >= pausa.volta
-  return !!ultimoTreino && ultimoTreino > pausa.desde
+  if (pausa.volta && hoje >= pausa.volta) return true
+  // O treino do próprio dia veio antes da resposta: não conta.
+  return !!ultimoTreino && ultimoTreino > (pausa.adiadaEm ?? pausa.desde)
 }

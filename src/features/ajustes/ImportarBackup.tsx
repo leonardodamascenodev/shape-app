@@ -48,7 +48,7 @@ export function ImportarBackup({ rotulo, substitui, aoTerminar }: Props) {
         </p>
         <p className="mt-1 text-[17px] leading-snug text-texto-2">
           {quantos(treinosFeitos!.length, 'treino', 'treinos')} e {quantos(pesos!.length, 'pesagem', 'pesagens')}.
-          {substitui && ' Ele substitui tudo o que está neste aparelho, e não dá para desfazer.'}
+          {substitui && ' Ele substitui tudo o que está neste aparelho, e não dá para desfazer. Alergias, restrições e cuidados de saúde marcados aqui continuam valendo.'}
         </p>
         {substitui && !!editadas?.length && (
           <div className="mt-4 mb-1 rounded-2xl ring-1 ring-linha p-4">

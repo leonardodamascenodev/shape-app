@@ -1,9 +1,9 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
-import { Aviso, BotaoSecundario } from '../../../components/controles'
+import { Aviso, BotaoSecundario, BotaoTexto } from '../../../components/controles'
 import { Tela } from '../../../components/Tela'
 import { banco } from '../../../db/banco'
-import { outraSemana } from '../../../db/dieta'
+import { comer, outraSemana } from '../../../db/dieta'
 import type { AlimentoProprio, Dieta, RefeicaoFeita } from '../../../db/tipos'
 import { useAcao } from '../../../lib/acao'
 import { dataPorExtenso, somarDias, type DataLocal } from '../../../lib/datas'
@@ -14,6 +14,7 @@ import { PainelDiferente } from './PainelDiferente'
 import { kcal, Linha, Lista, Nota, Subtitulo, Totais } from './partes'
 import { Registrada } from './Refeicao'
 import { MODOS } from './Perguntas'
+import { avisoDoDia } from './textos'
 
 const VOLTAR = { href: '#/dieta', nome: 'Dieta' }
 const nomeDoDia = (data: DataLocal, hoje: DataLocal) => {
@@ -41,6 +42,7 @@ export function Semana({ dieta, dias, hoje }: { dieta: Dieta; dias: DiaPlano[]; 
           </Lista>
           <div className="mt-2 pl-5">
             <Totais m={macrosDoDia(d)} />
+            {avisoDoDia(d, dieta) && <p className="mt-1 text-[16px] leading-snug">{avisoDoDia(d, dieta)}</p>}
           </div>
         </section>
       ))}
@@ -76,10 +78,13 @@ export function Semana({ dieta, dias, hoje }: { dieta: Dieta; dias: DiaPlano[]; 
 }
 
 /** Um dia que passou: o que foi registrado, e espaço para o que ficou de fora. */
-export function DiaPassado({ data, dieta, proprios }: { data: DataLocal; dieta: Dieta; proprios: AlimentoProprio[] }) {
+export function DiaPassado({ data, hoje, plano, dieta, proprios }: { data: DataLocal; hoje: DataLocal; plano: DiaPlano | undefined; dieta: Dieta; proprios: AlimentoProprio[] }) {
   const [extra, setExtra] = useState(false)
+  const { executar, ocupado, erro } = useAcao()
   const feitas = useLiveQuery(() => banco.refeicoes.where('data').equals(data).sortBy('em'), [data])
   if (!feitas) return null
+  // A ceia depois da meia-noite, ou o que ficou sem marcar ontem.
+  const faltam = data === somarDias(hoje, -1) ? (plano?.refeicoes ?? []).filter((r) => !feitas.some((f) => f.slot === r.slot)) : []
   const nome = (f: RefeicaoFeita) => (f.slot ? `${SLOTS[f.slot].nome}: ${f.nome}` : f.nome)
   return (
     <Tela titulo={dataPorExtenso(data).split(',')[0]!.replace(/^./, (x) => x.toUpperCase())} voltar={{ href: '#/dieta/semana', nome: 'Semana' }}>
@@ -90,6 +95,25 @@ export function DiaPassado({ data, dieta, proprios }: { data: DataLocal; dieta: 
           <Registrada key={f.id} data={data} dieta={dieta} proprios={proprios} feita={f} titulo={nome(f)} />
         ))}
       </div>
+      {faltam.length > 0 && (
+        <>
+          <Subtitulo>Estava no cardápio</Subtitulo>
+          <ul className="divide-y divide-linha rounded-[20px] bg-superficie pr-2 pl-5">
+            {faltam.map((r) => (
+              <li key={r.slot} className="flex min-h-16 items-center justify-between gap-3 py-2">
+                <span className="text-[17px] leading-snug font-semibold">
+                  <span className="block text-[15px] font-normal text-texto-2">{SLOTS[r.slot].nome}</span>
+                  {r.nome}
+                </span>
+                <BotaoTexto aria-label={`Comi: ${SLOTS[r.slot].nome}`} disabled={ocupado} onClick={() => void executar(() => comer(data, r.slot))}>
+                  Comi
+                </BotaoTexto>
+              </li>
+            ))}
+          </ul>
+          {erro && <Aviso>{erro}</Aviso>}
+        </>
+      )}
       <BotaoSecundario className="mt-3 w-full" onClick={() => setExtra(true)}>
         Acrescentar comida
       </BotaoSecundario>

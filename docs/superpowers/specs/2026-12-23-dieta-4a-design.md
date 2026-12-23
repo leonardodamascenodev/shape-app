@@ -52,3 +52,10 @@ Banco na versão 4: `dieta`, `cardapio`, `refeicoes`, `alimentos`. Cada registro
 - 8 semanas simuladas: nenhum dia fora da meta com 5 refeições, em manutenção e em ganho.
 - **Condição para publicar:** cada alergia e restrição, sozinha e combinada, sem vazamento em cardápio, trocas, sobras, complementos, favoritos e busca.
 - Telas em 390 × 844, claro e escuro. Revisão independente feita e problemas corrigidos.
+
+## Depois da revisão independente
+- Onde a receita muda com a marca, vale a mais comum: macarrão conta como feito com ovos, pão francês como feito com soja, pão de forma como feito com soja e leite.
+- Restaurar um backup nunca tira do aparelho uma alergia, uma restrição ou um cuidado de saúde.
+- Reforço de proteína no almoço e no jantar só sai de uma panela que já está na semana, e toda proteína desses pratos aparece em "O que cozinhar".
+- Mudar a meta mantém as trocas "só desta vez".
+- Alimento do rótulo pode ser corrigido e apagado; calorias que parecem estar em kJ pedem confirmação.

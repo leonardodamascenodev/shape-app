@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test } from 'vitest'
 import { banco } from '../../db/banco'
@@ -72,4 +72,41 @@ test('comer o que tem em casa: diz quanto pôr e sugere o complemento', async ()
   await tocar('Comi isso')
   await waitFor(async () => expect((await banco.refeicoes.toArray())[0]).toMatchObject({ slot: 'jantar', origem: 'casa' }))
   expect((await banco.refeicoes.toArray())[0]!.itens).toHaveLength(3)
+})
+
+test('rótulo em kJ: o app desconfia, e só aceita se a pessoa confirmar', async () => {
+  await comDieta()
+  abrirApp('#/dieta')
+  await tocar('Acrescentar comida')
+  await tocar('Criar pelo rótulo')
+  await escrever('Nome', 'Iogurte da feira')
+  for (const [c, v] of [['Porção do rótulo', '170'], ['Calorias', '427'], ['Proteína', '6'], ['Carboidrato', '8'], ['Gordura total', '5']] as const) await escrever(new RegExp(`^${c}`), v)
+  await tocar('Salvar alimento')
+  await screen.findByText(/parece ser o valor em kJ: em kcal, dá 102/)
+  expect(await banco.alimentos.count()).toBe(0)
+  await tocar(/^Conferi: é kcal mesmo/)
+  await tocar('Salvar alimento')
+  await waitFor(async () => expect(await banco.alimentos.count()).toBe(1))
+})
+
+test('corrigir e apagar um alimento criado', async () => {
+  await comDieta({ restricoes: ['amendoim'] })
+  await criarAlimento({ nome: 'Barra', por100: { kcal: 400, prot: 20, gord: 10, carbo: 50 }, marcas: [] })
+  abrirApp('#/dieta/respostas')
+  await tocar('Corrigir Barra')
+  await tocar('Amendoim')
+  await tocar('Salvar alimento')
+  await screen.findByText('Contém algo das suas restrições')
+  expect((await banco.alimentos.toArray())[0]).toMatchObject({ marcas: ['amendoim'], por100: { kcal: 400 } })
+  await tocar('Corrigir Barra')
+  await tocar('Apagar alimento')
+  await waitFor(async () => expect(await banco.alimentos.count()).toBe(0))
+})
+
+test('toque duplo em "Comi" na tela da refeição não desfaz', async () => {
+  await comDieta()
+  abrirApp(`#/dieta/refeicao/${HOJE}/jantar`)
+  await tocar('Comi')
+  fireEvent.click(await screen.findByRole('button', { name: 'Desfazer' }))
+  expect(await banco.refeicoes.count()).toBe(1)
 })

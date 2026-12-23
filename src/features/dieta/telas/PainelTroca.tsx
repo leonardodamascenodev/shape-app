@@ -1,13 +1,15 @@
+import { useLiveQuery } from 'dexie-react-hooks'
 import { useMemo, useState } from 'react'
 import { Aviso, BotaoSecundario, BotaoTexto } from '../../../components/controles'
 import { Painel } from '../../../components/Painel'
+import { banco } from '../../../db/banco'
 import { trocarRefeicao, trocarUmAlimento } from '../../../db/dieta'
 import type { Dieta } from '../../../db/tipos'
 import { useAcao } from '../../../lib/acao'
-import type { DataLocal } from '../../../lib/datas'
+import { somarDias, type DataLocal } from '../../../lib/datas'
 import { ingrediente, rotulo, type IngredienteId } from '../ingredientes'
 import type { Refeicao } from '../semana'
-import { diferencaDe, opcoesDeAlimento, opcoesDeTroca, trocarAlimento } from '../trocas'
+import { diferencaDe, opcoesDeAlimento, opcoesDeTroca, pratosPerto, trocarAlimento } from '../trocas'
 import { ListaDeItens, Nota } from './partes'
 
 const comSinal = (n: number) => (n > 0 ? `+${n}` : `−${Math.abs(n)}`)
@@ -25,11 +27,15 @@ export function PainelTroca({ data, refeicao, dieta, aoFechar }: { data: DataLoc
   const [de, setDe] = useState<IngredienteId | null>(null)
   const [escolha, setEscolha] = useState<Escolha | null>(null)
   const { executar, ocupado, erro } = useAcao()
-  const refeicoes = useMemo(() => opcoesDeTroca(refeicao, dieta), [refeicao, dieta])
+  const perto = useLiveQuery(async () => pratosPerto(await banco.cardapio.where('data').between(somarDias(data, -1), somarDias(data, 1), true, true).toArray(), data, refeicao.slot), [data, refeicao.slot])
+  const refeicoes = useMemo(() => perto && opcoesDeTroca(refeicao, dieta, 10, perto), [refeicao, dieta, perto])
   const trocaveis = refeicao.itens.filter((i) => opcoesDeAlimento(refeicao, i.id, dieta).length)
 
   const gravar = (sempre: boolean) =>
     void executar(() => escolha!.gravar(sempre)).then((ok) => ok && aoFechar())
+
+  // Os pratos de perto chegam num instante: sem eles, a lista mudaria sob o dedo.
+  if (!refeicoes) return null
 
   if (escolha) {
     return (

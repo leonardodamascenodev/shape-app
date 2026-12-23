@@ -89,6 +89,14 @@ test('subiu e a 1ª série saiu 3 abaixo da meta: oferece voltar à carga anteri
   expect(ofereceVoltar(supino(62.5, 3), [supino(60, 8, 8, 8)], {})).toEqual({ kg: 60, n: 8 })
 })
 
+test('tentou antes da hora: pode voltar mesmo se parou no meio do caminho', () => {
+  const antes = [triceps(10, 12, 12, 12)]
+  const tentou = (kg: number): ItemSessao => ({ ...triceps(kg, 6), tentar: true })
+  expect(ofereceVoltar(tentou(15), antes, {})?.kg).toBe(10)
+  expect(ofereceVoltar(tentou(12.5), antes, {})?.kg).toBe(10)
+  expect(ofereceVoltar(tentou(10), antes, {})).toBeNull()
+})
+
 test('voltou: as séries restantes usam a carga anterior, e ela é a base do próximo treino', () => {
   const antes = [flexora(20, 14, 14, 14)]
   const hoje: ItemSessao = { ...flexora(25, 6), voltar: { kg: 20, n: 12, desde: em(1) } }

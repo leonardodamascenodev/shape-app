@@ -1,7 +1,7 @@
 import { somarDias, type DataLocal } from '../../lib/datas'
 import { alimentoDe, cabe, ingrediente, macrosDe, somar, ZERO, type Filtro, type IngredienteId, type Macros } from './ingredientes'
 import { falta, fechou, resolver, type Alvo, type Falta } from './porcoes'
-import { carneVermelha, comExtra, prepararPrato, PRATO, PRATOS, PREPAROS, temFruta, type PratoPronto, type PreparoId, type TipoPrato, type TrocasDeAlimento } from './pratos'
+import { carneVermelha, comExtra, equivalente, itemPronto, prepararPrato, PRATO, PRATOS, PREPAROS, temFruta, type PratoPronto, type PreparoId, type TipoPrato, type TrocasDeAlimento } from './pratos'
 
 export const SLOTS = {
   cafe: { nome: 'Café da manhã', curto: 'Café', tipo: 'cafe', hora: '07:00' },
@@ -105,6 +105,9 @@ const querida = (id: string, p: Preferencias) => p.favoritas.includes(id) || Obj
 
 // ---- Almoços e jantares do bloco ----
 
+/** De 14 almoços e jantares: menos de um terço. */
+export const VERMELHAS_NA_SEMANA = 4
+
 const LIMITE = {
   equilibrado: { preparos: 5, pratos: 9 },
   simples: { preparos: 4, pratos: 5 },
@@ -164,7 +167,7 @@ function custoDosPrincipais(s: PratoPronto[], p: Preferencias, antes: string[]):
     if (querida(x.prato.id, p)) c -= 1.2
     if (antes.includes(x.prato.id)) c += 0.5
   })
-  c += 40 * Math.max(0, vermelhas - 4)
+  c += 40 * Math.max(0, vermelhas - VERMELHAS_NA_SEMANA)
   if (!peixe) c += 2.5
   const { preparos, pratos: quantosPratos } = LIMITE[p.modo]
   let vezes = 0
@@ -181,10 +184,14 @@ function custoDosPrincipais(s: PratoPronto[], p: Preferencias, antes: string[]):
   return c
 }
 
+type Reforco = [PreparoId, dia: number]
+/** O que, no almoço e no jantar, sai de uma panela. */
+const PANELA_DO_REFORCO: Partial<Record<IngredienteId, PreparoId>> = { frango: 'frango', sardinha: 'sardinha', tofu: 'tofu' }
+
 /** Quantas vezes se cozinha, e quantas delas servem uma refeição só. */
-function contarPanelas(s: PratoPronto[]): { vezes: number; sozinhas: number } {
+function contarPanelas(s: PratoPronto[], reforcos: Reforco[]): { vezes: number; sozinhas: number } {
   const dias = new Map<PreparoId, number[]>()
-  s.forEach((x, i) => dias.set(x.prato.preparo!, [...(dias.get(x.prato.preparo!) ?? []), Math.floor(i / 2)]))
+  for (const [preparo, dia] of [...s.map((x, i): Reforco => [x.prato.preparo!, Math.floor(i / 2)]), ...reforcos].sort((a, b) => a[1] - b[1])) dias.set(preparo, [...(dias.get(preparo) ?? []), dia])
   const todas = [...dias].flatMap(([preparo, d]) => levas(preparo, d))
   return { vezes: todas.length, sozinhas: todas.filter((n) => n < 2).length }
 }
@@ -265,6 +272,7 @@ export function gerarBloco(inicio: DataLocal, p: Preferencias, alvo: Alvo, { ant
   const uso = new Map<string, number>()
   const maximo = p.modo === 'simples' ? 4 : 2
   const dias: DiaPlano[] = []
+  const reforcos: Reforco[] = []
   let ontem: Partial<Record<Slot, string>> = {}
   // Dois dias sem fechar: com estas respostas não dá, e insistir só faria a pessoa esperar.
   let semFechar = 0
@@ -324,29 +332,31 @@ export function gerarBloco(inicio: DataLocal, p: Preferencias, alvo: Alvo, { ant
     tentar(TENTATIVAS)
     // Ainda não fechou: outro prato no almoço ou no jantar, sem bagunçar as panelas da semana.
     const custo = principais.length ? custoDosPrincipais(principais, p, antes) : 0
-    const panelas = contarPanelas(principais)
-    const semBagunca = () => {
-      const { vezes, sozinhas } = contarPanelas(principais)
+    const panelas = contarPanelas(principais, reforcos)
+    const semBagunca = (novos: Reforco[] = []) => {
+      const { vezes, sozinhas } = contarPanelas(principais, [...reforcos, ...novos])
       return p.modo === 'variado' || (vezes <= Math.max(panelas.vezes, LIMITE[p.modo].preparos) && sozinhas <= panelas.sozinhas)
     }
-    for (let t = 0; t < (semFechar > 1 ? 15 : 160) && !pronto() && principais.length; t++) {
+    for (let t = 0; t < (semFechar > 1 ? 15 : 260) && !pronto() && principais.length; t++) {
       const lugar = 2 * d + inteiro(r, 2)
       const antigo = principais[lugar]!
       const novo = porTipo.principal[inteiro(r, porTipo.principal.length)]!
       principais[lugar] = novo
       const nota = (melhor as Tentativa | null)?.nota ?? Infinity
-      if (novo !== antigo && semBagunca() && custoDosPrincipais(principais, p, antes) <= custo + (t < 45 ? 4 : 12)) tentar(4)
+      if (novo !== antigo && semBagunca() && custoDosPrincipais(principais, p, antes) <= custo + (t < 45 ? 4 : t < 160 ? 12 : 24)) tentar(4)
       if (((melhor as Tentativa | null)?.nota ?? Infinity) >= nota) principais[lugar] = antigo
     }
-    // Por fim, um reforço de proteína numa das refeições. Frango, só da panela que já existe.
-    const temFrango = principais.some((x) => x.prato.preparo === 'frango')
+    // Por fim, um reforço de proteína numa das refeições. No almoço e no jantar, só de uma panela que já existe.
+    const panelasDoDia = (dia: Dia): Reforco[] => dia.flatMap((x) => (x.extras ?? []).flatMap((e): Reforco[] => (PANELA_DO_REFORCO[e] ? [[PANELA_DO_REFORCO[e], d]] : [])))
     for (let vez = 0; vez < 3; vez++) {
       const atual = melhor as Tentativa | null
       if (!atual || atual.falta.prot >= 0) break
-      for (const id of REFORCOS.filter((x) => cabe(x, p) && (x !== 'frango' || temFrango) && !(p.orcamento === 'apertado' && ingrediente(x).caro && p.restricoes.length === 0))) {
+      for (const id of REFORCOS.filter((x) => cabe(x, p) && !(p.orcamento === 'apertado' && ingrediente(x).caro && p.restricoes.length === 0))) {
         for (const [n, x] of atual.dia.entries()) {
-          if (x.pronto.itens.some((i) => i.id === id) || x.extras?.length || (SLOTS[x.slot].tipo === 'principal') !== (id === 'frango' || id === 'sardinha' || id === 'tofu')) continue
-          const nova = avaliar(atual.dia.map((y, m) => (m === n ? { ...y, extras: [id] } : y)), 0.02)
+          if (x.pronto.itens.some((i) => i.id === id) || x.extras?.length || (SLOTS[x.slot].tipo === 'principal') !== id in PANELA_DO_REFORCO) continue
+          const dia = atual.dia.map((y, m) => (m === n ? { ...y, extras: [id] } : y))
+          if (id in PANELA_DO_REFORCO && !semBagunca(panelasDoDia(dia))) continue
+          const nova = avaliar(dia, 0.02)
           if (nova.nota < (melhor as Tentativa | null)!.nota) melhor = nova
         }
       }
@@ -354,6 +364,7 @@ export function gerarBloco(inicio: DataLocal, p: Preferencias, alvo: Alvo, { ant
     }
     const escolhido = melhor as Tentativa | null
     const refeicoes = escolhido?.refeicoes ?? []
+    if (escolhido) reforcos.push(...panelasDoDia(escolhido.dia))
     semFechar = escolhido && fechou(escolhido.falta) ? 0 : semFechar + 1
     ontem = {}
     for (const x of refeicoes) {
@@ -365,16 +376,30 @@ export function gerarBloco(inicio: DataLocal, p: Preferencias, alvo: Alvo, { ant
   return dias
 }
 
-/** Mudou a meta: os pratos ficam, as porções mudam. Null quando algum prato não serve mais. */
+/** A refeição como está no dia, com as trocas que valem só desta vez. Null quando já não dá para refazer. */
+function comoEsta({ slot, prato, nome, passos, extras = [], itens }: Refeicao, p: Preferencias): { slot: Slot; pronto: PratoPronto } | null {
+  const receita = PRATO.get(prato)
+  const base = receita && prepararPrato(receita, p)
+  if (!base || base.itens.length + extras.length !== itens.length || itens.some((i) => !cabe(i.id, p))) return null
+  const mesmos = base.itens.map((i, n) => i.id === itens[n]!.id)
+  const prontos = itens.map(({ id }, n) => {
+    const i = base.itens[n]
+    if (!i) return itemPronto(id, ingrediente(id).min)
+    return mesmos[n] ? i : itemPronto(id, equivalente(i.id, id, i.g), i.fixo ? { fixo: true } : {})
+  })
+  return { slot, pronto: { prato: receita, nome, passos, itens: prontos, proporcoes: base.proporcoes.filter(([a, b]) => mesmos[a] && mesmos[b]) } }
+}
+
+/** Mudou a meta: os pratos e as trocas ficam, as porções mudam. Null quando algum prato não serve mais. */
 export function reporcionar(dia: DiaPlano, p: Preferencias, alvo: Alvo): DiaPlano | null {
   const prontos: Dia = []
-  for (const { slot, prato, extras } of dia.refeicoes) {
-    const x = PRATO.get(prato)
-    const pronto = x && prepararPrato(x, p, p.trocasDeAlimento)
-    if (!pronto || extras?.some((e) => !cabe(e, p))) return null
-    prontos.push({ slot, pronto, extras })
+  for (const r of dia.refeicoes) {
+    const pronto = comoEsta(r, p)
+    if (!pronto) return null
+    prontos.push(pronto)
   }
-  return { ...dia, alvo, ...porcionar(prontos, alvo, p.quantas) }
+  const { refeicoes, falta } = porcionar(prontos, alvo, p.quantas)
+  return { ...dia, alvo, falta, refeicoes: refeicoes.map((r, n) => ({ ...r, ...(dia.refeicoes[n]!.extras && { extras: dia.refeicoes[n]!.extras }) })) }
 }
 
 /** Confere uma refeição guardada contra as respostas de agora. É a trava antes de mostrar. */

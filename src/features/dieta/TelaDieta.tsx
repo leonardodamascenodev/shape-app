@@ -39,12 +39,12 @@ export function TelaDieta({ perfil, sub }: { perfil: Perfil; sub: string | null 
   const [tela, a = '', b = ''] = sub?.split('/') ?? []
   if (tela === 'respostas') {
     const pergunta = PERGUNTAS_DIETA.find((p) => p.campo === a)
-    return pergunta ? <EditarResposta key={a} dieta={dieta} campo={pergunta.campo} /> : <Respostas dieta={dieta} />
+    return pergunta ? <EditarResposta key={a} dieta={dieta} campo={pergunta.campo} /> : <Respostas dieta={dieta} proprios={proprios} />
   }
   if (tela === 'semana') return <Semana dieta={dieta} dias={dias} hoje={hoje} />
   if (tela === 'cozinhar') return <OQueCozinhar dias={[...passados, ...dias]} hoje={hoje} />
   if (tela === 'numeros') return <Numeros perfil={perfil} dieta={dieta} />
-  if (tela === 'dia' && dataValida(a) && a < hoje) return <DiaPassado key={a} data={a} dieta={dieta} proprios={proprios} />
+  if (tela === 'dia' && dataValida(a) && a < hoje) return <DiaPassado key={a} data={a} hoje={hoje} plano={passados.find((d) => d.data === a)} dieta={dieta} proprios={proprios} />
   const slot = SLOT_IDS.find((s) => s === b)
   const dia = tela === 'refeicao' && dias.find((d) => d.data === a)
   if (dia && slot) {

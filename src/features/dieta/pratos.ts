@@ -224,7 +224,9 @@ export function prepararPrato(prato: Prato, filtro: Filtro, trocas: TrocasDeAlim
 export function comExtra(pronto: PratoPronto, extras: readonly IngredienteId[]): PratoPronto {
   if (!extras.length) return pronto
   const nomes = extras.map((id) => ingrediente(id).curto).join(' e ')
-  return { ...pronto, nome: `${pronto.nome} + ${nomes}`, itens: [...pronto.itens, ...extras.map((id) => itemPronto(id, ingrediente(id).min))] }
+  // No último passo: a receita continua com três.
+  const passos = pronto.passos.map((x, n) => (n === pronto.passos.length - 1 ? `${x} Junte ${nomes}.` : x))
+  return { ...pronto, nome: `${pronto.nome} + ${nomes}`, passos, itens: [...pronto.itens, ...extras.map((id) => itemPronto(id, ingrediente(id).min))] }
 }
 
 /** Gramas de `para` com a mesma energia, ou a mesma proteína quando esse é o papel dele. */

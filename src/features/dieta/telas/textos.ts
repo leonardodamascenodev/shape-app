@@ -24,7 +24,7 @@ export function avisoDoDia({ falta, refeicoes }: Pick<DiaPlano, 'falta' | 'refei
   if (falta.gord) partes.push(`${falta.gord} g de gordura a mais`)
   if (!partes.length) return ''
   const conta = `Este dia fica com ${partes.join(' e ')} que a meta.`
-  if ((falta.kcal < 0 || falta.prot < 0) && dieta.quantas === 3) return `${conta} Com 3 refeições, os pratos teriam de ser grandes demais. Com 4 ou 5, fica mais fácil fechar.`
+  if ((falta.kcal < 0 || falta.prot < 0) && dieta.quantas < 5) return `${conta} Com ${dieta.quantas} refeições, os pratos teriam de ser grandes demais. Com ${dieta.quantas === 3 ? '4 ou 5' : '5'}, fica mais fácil fechar.`
   if (falta.prot < 0 && dieta.restricoes.includes('vegana')) return `${conta} Sem carne, ovo e leite, a proteína fica difícil só com comida. Uma pessoa nutricionista pode ajudar.`
   if (falta.prot < 0 && dieta.restricoes.length) return `${conta} Com as suas restrições, não achei combinação melhor em pratos de tamanho normal.`
   return conta
