@@ -1,5 +1,5 @@
 import { diaDaSemana, somarDias, type DataLocal } from '../../lib/datas'
-import { alimentoDe, cabe, ingrediente, macrosDe, somar, type IngredienteId, type Macros } from './ingredientes'
+import { alimentoDe, cabe, ingrediente, macrosDe, somar, type Filtro, type IngredienteId, type Macros } from './ingredientes'
 import { falta, fechou, MAXIMO_NO_PRATO, resolver, type Alvo, type Falta } from './porcoes'
 import { carneVermelha, idDaMarmita, itemPronto, PARTES, prepararPrato, PRATO, PRATOS, PRATOS_DA_MARMITA, temFruta, type ItemPronto, type PratoPronto, type TipoPrato } from './pratos'
 import { comoEsta, COTAS, DIAS_NA_GELADEIRA, gerarBloco, macrosDaRefeicao, montarRefeicao, OVOS_NO_DIA, slotsDe, SLOTS, sortear, VERMELHAS_NA_SEMANA, type DiaPlano, type EscolhaMarmita, type Preferencias, type Refeicao, type Slot } from './semana'
@@ -40,10 +40,10 @@ export function simplificar(x: PratoPronto): PratoPronto {
 
 // ---- O que a pessoa escolhe ----
 
-const semGosto = (id: IngredienteId, p: Preferencias) => p.naoGosto.includes(idDaMarmita(id))
+type ParaEscolher = Filtro & { marmita?: EscolhaMarmita; naoGosto?: readonly string[] }
 
 /** O que dá para escolher em cada parte, com as respostas de agora. */
-export function opcoesDaEscolha(p: Preferencias): { carbo: IngredienteId[]; proteina: IngredienteId[]; legume: IngredienteId[] } {
+export function opcoesDaEscolha(p: Filtro): { carbo: IngredienteId[]; proteina: IngredienteId[]; legume: IngredienteId[] } {
   const podem = (parte: readonly IngredienteId[]) => parte.filter((id) => cabe(id, p))
   const reserva: IngredienteId[] = ['tofu', 'lentilha']
   const comuns = podem(PARTES.proteina).filter((id) => !reserva.includes(id))
@@ -51,10 +51,10 @@ export function opcoesDaEscolha(p: Preferencias): { carbo: IngredienteId[]; prot
 }
 
 /** A escolha guardada, sem o que deixou de servir. Null quando nenhuma proteína serve. */
-export function escolhaPossivel(p: Preferencias): EscolhaMarmita | null {
+export function escolhaPossivel(p: ParaEscolher): EscolhaMarmita | null {
   const e = p.marmita ?? MARMITA_PADRAO
   const { carbo, proteina, legume } = opcoesDaEscolha(p)
-  const gosta = proteina.filter((id) => !semGosto(id, p))
+  const gosta = proteina.filter((id) => !p.naoGosto?.includes(idDaMarmita(id)))
   const proteinas = e.proteinas.filter((id) => gosta.includes(id)).slice(0, 2)
   if (!proteinas.length && gosta[0]) proteinas.push(gosta[0])
   if (!proteinas.length) return null

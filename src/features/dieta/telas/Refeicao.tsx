@@ -132,10 +132,10 @@ export function TelaRefeicao({ slot, refeicao, feita, voltar, ...base }: Base & 
             ))}
           </ol>
           <div className="mt-7 flex gap-2">
-            <BotaoSecundario aria-pressed={favorita} className="flex flex-1 items-center justify-center gap-2" disabled={ocupado} onClick={() => void executar(() => favoritar(refeicao.prato, !favorita))}>
+            {!refeicao.prato.startsWith('marmita-') && <BotaoSecundario aria-pressed={favorita} className="flex flex-1 items-center justify-center gap-2" disabled={ocupado} onClick={() => void executar(() => favoritar(refeicao.prato, !favorita))}>
               <Heart aria-hidden size={20} className={favorita ? 'fill-acento text-acento' : ''} />
               Favorita
-            </BotaoSecundario>
+            </BotaoSecundario>}
             <BotaoSecundario aria-pressed={fora} className={`flex-1 ${fora ? 'ring-3 ring-acento ring-inset' : ''}`} disabled={ocupado} onClick={() => void executar(() => naoGostar(refeicao.prato, !fora))}>
               Não gosto
             </BotaoSecundario>

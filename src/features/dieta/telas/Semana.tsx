@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
-import { Aviso, BotaoSecundario, BotaoTexto } from '../../../components/controles'
+import { Aviso, BotaoSecundario, BotaoTexto, Cartao } from '../../../components/controles'
 import { Tela } from '../../../components/Tela'
 import { banco } from '../../../db/banco'
 import { comer, outraSemana } from '../../../db/dieta'
@@ -17,7 +17,7 @@ import { MODOS } from './Perguntas'
 import { avisoDoDia } from './textos'
 
 const VOLTAR = { href: '#/dieta', nome: 'Dieta' }
-const nomeDoDia = (data: DataLocal, hoje: DataLocal) => {
+export const nomeDoDia = (data: DataLocal, hoje: DataLocal) => {
   if (data === hoje) return 'Hoje'
   if (data === somarDias(hoje, 1)) return 'Amanhã'
   const nome = dataPorExtenso(data)
@@ -27,9 +27,25 @@ const nomeDoDia = (data: DataLocal, hoje: DataLocal) => {
 export function Semana({ dieta, dias, hoje }: { dieta: Dieta; dias: DiaPlano[]; hoje: DataLocal }) {
   const { executar, ocupado, erro } = useAcao()
   const passados = useLiveQuery(() => banco.refeicoes.where('data').between(somarDias(hoje, -7), hoje).toArray(), [hoje])
+  const marmita = dieta.modo === 'marmita'
+  // No modo Marmita a semana que vem chega antes: aqui, só os próximos 7 dias.
+  const visiveis = marmita ? dias.slice(0, 7) : dias
+  const potes = [...new Map(visiveis.flatMap((d) => d.refeicoes.filter((r) => r.marmita)).map((r) => [r.itens.map((i) => i.id + i.g).join(), r])).values()]
+  const receitas = [...new Set(potes.map((r) => r.itens.map((i) => i.g).join()))].map((g) => potes.filter((r) => r.itens.map((i) => i.g).join() === g))
   return (
     <Tela titulo="Cardápio da semana" voltar={VOLTAR}>
-      {dias.map((d) => (
+      {receitas.length > 0 && (
+        <Cartao aria-label="Todas as marmitas" className="mt-5">
+          <h2 className="text-[19px] font-semibold">{receitas.length === 1 ? 'Todas as marmitas têm' : 'Cada marmita tem'}</h2>
+          {receitas.map((iguais, n) => (
+            <p key={n} className="mt-1 text-[17px] leading-snug">
+              {n > 0 && 'As próximas: '}
+              {emLista(iguais[0]!.itens.map((i, m) => `${i.g} g de ${[...new Set(iguais.map((r) => ingrediente(r.itens[m]!.id).curto))].join(' ou ')}`))}.
+            </p>
+          ))}
+        </Cartao>
+      )}
+      {visiveis.map((d) => (
         <section key={d.data} aria-label={nomeDoDia(d.data, hoje)}>
           <Subtitulo>{nomeDoDia(d.data, hoje)}</Subtitulo>
           <Lista>
@@ -47,12 +63,21 @@ export function Semana({ dieta, dias, hoje }: { dieta: Dieta; dias: DiaPlano[]; 
         </section>
       ))}
       <BotaoSecundario className="mt-8 w-full" disabled={ocupado} onClick={() => void executar(outraSemana)}>
-        Montar outra semana
+        {marmita ? 'Trocar café, lanche e ceia' : 'Montar outra semana'}
       </BotaoSecundario>
-      <Nota>O dia de hoje fica como está. As trocas que valem só um dia se perdem.</Nota>
+      <Nota>{marmita ? 'As marmitas e o dia de hoje ficam como estão.' : 'O dia de hoje fica como está. As trocas que valem só um dia se perdem.'}</Nota>
       {erro && <Aviso>{erro}</Aviso>}
       <Nota>
-        Modo {MODOS[dieta.modo].nome.toLowerCase()}. Para mudar, abra{' '}
+        Modo {MODOS[dieta.modo].nome.toLowerCase()}.{' '}
+        {marmita && (
+          <>
+            <a href="#/dieta/respostas/marmita" className="font-medium text-acento-texto">
+              Mudar as marmitas
+            </a>
+            .{' '}
+          </>
+        )}
+        Para mudar o modo, abra{' '}
         <a href="#/dieta/respostas/modo" className="font-medium text-acento-texto">
           Modo da semana
         </a>
@@ -126,7 +151,7 @@ const DIA_CURTO = (data: DataLocal, hoje: DataLocal) => (data === hoje ? 'hoje' 
 const usoCurto = (u: Uso, hoje: DataLocal) => `${SLOTS[u.slot].curto.toLowerCase()} de ${DIA_CURTO(u.data, hoje)}`
 const emLista = (partes: string[]) => (partes.length > 1 ? `${partes.slice(0, -1).join(', ')} e ${partes.at(-1)}` : (partes[0] ?? ''))
 
-function Preparo({ p, hoje }: { p: Panela; hoje: DataLocal }) {
+export function ItemDaPanela({ p, hoje }: { p: Panela; hoje: DataLocal }) {
   const cru = ingrediente(p.ingrediente).cru
   return (
     <li className="py-3">
@@ -172,7 +197,7 @@ export function OQueCozinhar({ dias, hoje }: { dias: DiaPlano[]; hoje: DataLocal
             {panelas
               .filter((p) => p.dia === data)
               .map((p) => (
-                <Preparo key={`${p.nome}${p.dia}`} p={p} hoje={hoje} />
+                <ItemDaPanela key={`${p.nome}${p.dia}`} p={p} hoje={hoje} />
               ))}
           </ul>
         </section>

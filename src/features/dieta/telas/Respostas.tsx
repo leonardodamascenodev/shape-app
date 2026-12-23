@@ -5,15 +5,18 @@ import { Tela } from '../../../components/Tela'
 import { desfazerTrocas, favoritar, naoGostar } from '../../../db/dieta'
 import type { AlimentoProprio, Dieta } from '../../../db/tipos'
 import { useAcao } from '../../../lib/acao'
+import { cabe, rotulo } from '../ingredientes'
 import { permitido } from '../marcas'
-import { prepararPrato, PRATO } from '../pratos'
+import { idDaMarmita, PARTES, prepararPrato, PRATO } from '../pratos'
 import { NovoAlimento } from './NovoAlimento'
 import { Linha, Lista, Nota, Subtitulo } from './partes'
-import { PERGUNTAS_DIETA } from './Perguntas'
+import { perguntasDe } from './Perguntas'
 
 /** Vazio quando as restrições de agora não deixam o prato aparecer. */
 const nomeDoPrato = (id: string, dieta: Dieta): string => {
   const prato = PRATO.get(id)
+  const proteina = id.startsWith('marmita-') && PARTES.proteina.find((x) => idDaMarmita(x) === id)
+  if (proteina) return cabe(proteina, dieta) ? `Marmita de ${rotulo(proteina).toLowerCase()}` : ''
   return (prato && prepararPrato(prato, dieta)?.nome) ?? ''
 }
 
@@ -45,14 +48,14 @@ export function Respostas({ dieta, proprios }: { dieta: Dieta; proprios: Aliment
     <Tela titulo="Respostas" voltar={{ href: '#/dieta', nome: 'Dieta' }}>
       <div className="mt-5">
         <Lista>
-          {PERGUNTAS_DIETA.map((p) => (
+          {perguntasDe(dieta).map((p) => (
             <Linha key={p.campo} href={`#/dieta/respostas/${p.campo}`} detalhe={p.resumo(dieta)}>
               {p.nome}
             </Linha>
           ))}
         </Lista>
       </div>
-      <Nota>Mudou uma resposta que afeta a comida, o cardápio de hoje em diante é refeito na hora. O que você já registrou fica.</Nota>
+      <Nota>Mudou uma resposta que afeta a comida, o cardápio de hoje em diante é refeito na hora. O que você já registrou fica{dieta.modo === 'marmita' && ', e as marmitas guardadas também'}.</Nota>
       {pratos('Favoritas', dieta.favoritas, (id) => favoritar(id, false))}
       {pratos('Não gosto', dieta.naoGosto, (id) => naoGostar(id, false))}
       {proprios.length > 0 && (

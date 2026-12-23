@@ -7,12 +7,14 @@ import { useAcao } from '../../../lib/acao'
 import { Escolha, Varias } from '../../onboarding/perguntas'
 import { INGREDIENTE_IDS, ingrediente, rotulo, type IngredienteId } from '../ingredientes'
 import { RESTRICAO_IDS, RESTRICOES, type Restricao } from '../marcas'
+import { escolhaPossivel, MARMITA_PADRAO } from '../marmita'
 import { slotsDe, SLOTS, type Modo } from '../semana'
+import { DIAS, EscolhaDasMarmitas } from './EscolhaMarmita'
 import { Ficha } from './partes'
 import { B12, horaDe, LEIA_O_ROTULO, NUTRICIONISTA } from './textos'
 
 export const RESPOSTAS_INICIAIS: RespostasDieta = {
-  quantas: 5, horarios: {}, restricoes: [], naoComo: [], saude: [], orcamento: 'normal', cozinha: 'eu', tempo: 40, modo: 'equilibrado',
+  quantas: 5, horarios: {}, restricoes: [], naoComo: [], saude: [], orcamento: 'normal', cozinha: 'eu', tempo: 40, modo: 'marmita', marmita: MARMITA_PADRAO,
 }
 export const SAUDE_TEXTO: Record<Saude, string> = { doenca: 'Doença em tratamento', gravidez: 'Gravidez ou amamentação', remedio: 'Remédio de uso contínuo' }
 export const MODOS: Record<Modo, { nome: string; detalhe: string }> = {
@@ -32,7 +34,7 @@ export const ALIMENTOS_DE_ESCOLHA: { nome: string; ids: IngredienteId[] }[] = [
 ].sort((a, b) => a.nome.localeCompare(b.nome))
 
 type Props = { r: RespostasDieta; mudar: (p: Partial<RespostasDieta>) => void }
-export type CampoDieta = 'refeicoes' | 'restricoes' | 'nao-como' | 'saude' | 'modo' | 'cozinha' | 'orcamento'
+export type CampoDieta = 'refeicoes' | 'restricoes' | 'nao-como' | 'saude' | 'modo' | 'cozinha' | 'orcamento' | 'marmita'
 
 function Restricoes({ r, mudar }: Props) {
   const tocar = (x: Restricao) => mudar({ restricoes: r.restricoes.includes(x) ? r.restricoes.filter((y) => y !== x) : [...r.restricoes, x] })
@@ -173,12 +175,25 @@ export const PERGUNTAS_DIETA: { campo: CampoDieta; nome: string; titulo: string;
     titulo: 'Como você quer a semana?',
     resumo: (d) => MODOS[d.modo].nome,
     Resposta: ({ r, mudar }) => (
-      <Escolha valor={r.modo} aoEscolher={(modo) => mudar({ modo })} opcoes={(['equilibrado', 'variado', 'simples'] as const).map((valor) => ({ valor, ...MODOS[valor] }))} />
+      <Escolha valor={r.modo} aoEscolher={(modo) => mudar({ modo })} opcoes={(['marmita', 'equilibrado', 'variado', 'simples'] as const).map((valor) => ({ valor, ...MODOS[valor] }))} />
     ),
   },
+  {
+    campo: 'marmita',
+    nome: 'Marmitas',
+    titulo: 'Como serão as marmitas?',
+    ajuda: 'Todas levam os mesmos gramas, no almoço e no jantar. Só muda a proteína.',
+    resumo: (d) => {
+      const e = escolhaPossivel(d)
+      return e ? `${e.quantas} por semana, ${e.dias.map((x) => DIAS[x]!.toLowerCase()).join(' e ')}` : 'Sem opção com as suas respostas'
+    },
+    Resposta: EscolhaDasMarmitas,
+  },
 ]
+/** A escolha das marmitas só interessa a quem usa esse modo. */
+export const perguntasDe = (r: Pick<RespostasDieta, 'modo'>) => PERGUNTAS_DIETA.filter((p) => p.campo !== 'marmita' || r.modo === 'marmita')
 
-type PropsPagina = { titulo: string; voltar?: { href: string; nome: string }; campo: CampoDieta; inicial: RespostasDieta; botao: string; aoSalvar: (r: RespostasDieta) => Promise<void>; aoVoltar?: () => void }
+type PropsPagina = { titulo: string; voltar?: { href: string; nome: string }; campo: CampoDieta; inicial: RespostasDieta; botao: (r: RespostasDieta) => string; aoSalvar: (r: RespostasDieta) => Promise<void>; aoVoltar?: () => void }
 
 function Pagina({ titulo, voltar, campo, inicial, botao, aoSalvar, aoVoltar }: PropsPagina) {
   const pergunta = PERGUNTAS_DIETA.find((p) => p.campo === campo)!
@@ -223,7 +238,7 @@ function Pagina({ titulo, voltar, campo, inicial, botao, aoSalvar, aoVoltar }: P
           </div>
         )}
         <BotaoPrincipal type="submit" disabled={ocupado}>
-          {botao}
+          {botao(r)}
         </BotaoPrincipal>
         {aoVoltar && (
           <BotaoTexto className="mt-2 w-full" onClick={aoVoltar}>
@@ -240,7 +255,7 @@ export function PrimeirasPerguntas({ aoSair }: { aoSair: () => void }) {
   const [passo, setPasso] = useState(0)
   const [r, setR] = useState(RESPOSTAS_INICIAIS)
   const { campo, titulo } = PERGUNTAS_DIETA[passo]!
-  const ultima = passo === PERGUNTAS_DIETA.length - 1
+  const ultima = (x: RespostasDieta) => passo === perguntasDe(x).length - 1
   const ir = (n: number) => {
     window.scrollTo(0, 0)
     setPasso(n)
@@ -251,11 +266,11 @@ export function PrimeirasPerguntas({ aoSair }: { aoSair: () => void }) {
       campo={campo}
       titulo={titulo}
       inicial={r}
-      botao={ultima ? 'Montar meu cardápio' : `Continuar (${passo + 1} de ${PERGUNTAS_DIETA.length})`}
+      botao={(x) => (ultima(x) ? 'Montar meu cardápio' : `Continuar (${passo + 1} de ${perguntasDe(x).length})`)}
       aoVoltar={() => (passo ? ir(passo - 1) : aoSair())}
       aoSalvar={async (novas) => {
         setR(novas)
-        if (ultima) await salvarRespostas(novas)
+        if (ultima(novas)) await salvarRespostas(novas)
         else ir(passo + 1)
       }}
     />
@@ -266,18 +281,27 @@ const DAS_RESPOSTAS = Object.keys(RESPOSTAS_INICIAIS) as (keyof RespostasDieta)[
 
 export function EditarResposta({ dieta, campo }: { dieta: Dieta; campo: CampoDieta }) {
   const { nome } = PERGUNTAS_DIETA.find((p) => p.campo === campo)!
-  const inicial = Object.fromEntries(DAS_RESPOSTAS.map((c) => [c, dieta[c]])) as RespostasDieta
+  const salvas = Object.fromEntries(DAS_RESPOSTAS.map((c) => [c, dieta[c]])) as RespostasDieta
+  const daMarmita = campo === 'marmita'
+  // O que saiu por alergia ou "não gosto" já não aparece marcado.
+  const inicial = daMarmita ? { ...salvas, modo: 'marmita' as const, marmita: escolhaPossivel(dieta) ?? MARMITA_PADRAO } : salvas
+  // Antes de trocar a semana, a pessoa escolhe o que vai nela.
+  const faltaEscolher = (r: RespostasDieta) => campo === 'modo' && r.modo === 'marmita' && dieta.modo !== 'marmita'
   return (
     <Pagina
       campo={campo}
       titulo={nome}
-      voltar={{ href: '#/dieta/respostas', nome: 'Respostas' }}
+      voltar={daMarmita && dieta.modo !== 'marmita' ? { href: '#/dieta', nome: 'Dieta' } : { href: '#/dieta/respostas', nome: 'Respostas' }}
       inicial={inicial}
-      botao="Salvar"
+      botao={(r) => (faltaEscolher(r) ? 'Escolher as marmitas' : daMarmita ? 'Montar minha semana' : 'Salvar')}
       aoSalvar={async (r) => {
+        if (faltaEscolher(r)) {
+          window.location.hash = '#/dieta/respostas/marmita'
+          return
+        }
         await salvarRespostas(r)
         // Quem já foi para outra tela não é puxado de volta.
-        if (window.location.hash === `#/dieta/respostas/${campo}`) window.location.hash = '#/dieta/respostas'
+        if (window.location.hash === `#/dieta/respostas/${campo}`) window.location.hash = daMarmita ? '#/dieta' : '#/dieta/respostas'
       }}
     />
   )

@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
 import { banco } from '../../../db/banco'
-import { alvoDe, garantirCardapio } from '../../../db/dieta'
+import { alvoDe, garantirCardapio, restantes } from '../../../db/dieta'
 import type { AlimentoProprio, Dieta, Perfil, RefeicaoFeita } from '../../../db/tipos'
 import { somarDias, type DataLocal } from '../../../lib/datas'
 import { refeicaoPermitida, type DiaPlano } from '../semana'
@@ -16,6 +16,8 @@ export type Cardapio = {
   /** As de hoje. */
   feitas: RefeicaoFeita[]
   proprios: AlimentoProprio[]
+  /** As marmitas prontas que ainda não foram comidas. */
+  guardadas: ReturnType<typeof restantes>
   erro: boolean
 }
 
@@ -29,9 +31,12 @@ export function useCardapio(perfil: Perfil, hoje: DataLocal): Cardapio | undefin
       banco.refeicoes.where('data').equals(hoje).sortBy('em'),
       banco.alimentos.toArray(),
     ])
+    const primeira = dieta?.levas?.map((l) => l.dia).sort()[0]
+    const saidas = primeira ? await banco.refeicoes.where('data').aboveOrEqual(primeira).toArray() : []
+    const guardadas = restantes(dieta?.levas, saidas)
     const seguros = dieta ? guardados.map((d) => ({ ...d, refeicoes: d.refeicoes.filter((r) => refeicaoPermitida(r, dieta)) })) : []
     const escondeu = seguros.some((d, i) => d.data >= hoje && d.refeicoes.length < guardados[i]!.refeicoes.length)
-    return { hoje, dieta: dieta ?? null, dias: seguros.filter((d) => d.data >= hoje), passados: seguros.filter((d) => d.data < hoje), feitas, proprios, escondeu }
+    return { hoje, dieta: dieta ?? null, dias: seguros.filter((d) => d.data >= hoje), passados: seguros.filter((d) => d.data < hoje), feitas, proprios, guardadas, escondeu }
   }, [hoje])
   const alvo = dados?.dieta ? JSON.stringify(alvoDe(perfil, dados.dieta)) : null
   const escondeu = dados?.escondeu

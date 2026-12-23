@@ -19,7 +19,7 @@ const comparar = (nova: Refeicao, atual: Refeicao): string => {
   return `${comSinal(kcal)} kcal, ${comSinal(prot)} g de proteína`
 }
 
-type Escolha = { nova: Refeicao; titulo: string; gravar: (sempre: boolean) => Promise<void> }
+type Escolha = { nova: Refeicao; titulo: string; /** Prato comum no lugar da marmita: a semana continua igual. */ soUma?: boolean; gravar: (sempre: boolean) => Promise<void> }
 
 const BOTAO = 'block min-h-14 w-full rounded-[20px] bg-superficie px-4 py-3 text-left ring-1 ring-linha transition-transform ring-inset active:scale-[0.98]'
 
@@ -47,10 +47,13 @@ export function PainelTroca({ data, refeicao, dieta, aoFechar }: { data: DataLoc
           <BotaoSecundario className="flex-1" disabled={ocupado} onClick={() => gravar(false)}>
             Só desta vez
           </BotaoSecundario>
-          <BotaoSecundario className="flex-1" disabled={ocupado} onClick={() => gravar(true)}>
-            Trocar sempre
-          </BotaoSecundario>
+          {!escolha.soUma && (
+            <BotaoSecundario className="flex-1" disabled={ocupado} onClick={() => gravar(true)}>
+              Trocar sempre
+            </BotaoSecundario>
+          )}
         </div>
+        {refeicao.marmita && !escolha.soUma && <Nota>"Trocar sempre" muda todas as marmitas que ainda não foram cozinhadas.</Nota>}
         <BotaoTexto className="mt-2 w-full" onClick={() => setEscolha(null)}>
           Ver outras opções
         </BotaoTexto>
@@ -63,7 +66,7 @@ export function PainelTroca({ data, refeicao, dieta, aoFechar }: { data: DataLoc
       <Painel key="alimento" protegido titulo={`No lugar de ${ingrediente(de).curto}`} aoFechar={aoFechar}>
         <div className="space-y-2">
           {opcoesDeAlimento(refeicao, de, dieta).map((para) => {
-            const nova = trocarAlimento(refeicao, de, para)
+            const nova = trocarAlimento(refeicao, de, para, dieta.modo === 'marmita')
             const g = nova.itens.find((i) => i.id === para)!.g
             return (
               <button key={para} type="button" className={BOTAO} onClick={() => setEscolha({ nova, titulo: nova.nome, gravar: (sempre) => trocarUmAlimento(data, refeicao.slot, de, para, sempre) })}>
@@ -88,7 +91,7 @@ export function PainelTroca({ data, refeicao, dieta, aoFechar }: { data: DataLoc
       {refeicoes.length ? (
         <div className="space-y-2">
           {refeicoes.map((nova) => (
-            <button key={nova.prato} type="button" className={BOTAO} onClick={() => setEscolha({ nova, titulo: nova.nome, gravar: (sempre) => trocarRefeicao(data, refeicao.slot, nova.prato, sempre) })}>
+            <button key={nova.prato} type="button" className={BOTAO} onClick={() => setEscolha({ nova, titulo: nova.nome, soUma: !!refeicao.marmita && !nova.marmita, gravar: (sempre) => trocarRefeicao(data, refeicao.slot, nova.prato, sempre) })}>
               <span className="block text-[18px] leading-snug font-semibold">{nova.nome}</span>
               <span className="block text-[15px] text-texto-2">{comparar(nova, refeicao)}</span>
             </button>

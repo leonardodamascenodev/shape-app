@@ -21,7 +21,7 @@ const fotografar = async (a: Aparelho, nome: string) => {
   if (process.env.E2E_FOTOS) await a.page.screenshot({ path: join(process.env.E2E_FOTOS, `${a.tema}-${nome}.png`), fullPage: !(await a.page.getByRole('dialog').count()) })
 }
 
-async function responder(a: Aparelho, { restricoes = [] as string[] } = {}) {
+async function responder(a: Aparelho, { restricoes = [] as string[], modo = 'Equilibrado' } = {}) {
   await a.ir('#/dieta')
   await a.tocar('Começar')
   await fotografar(a, 'pergunta-refeicoes')
@@ -39,6 +39,12 @@ async function responder(a: Aparelho, { restricoes = [] as string[] } = {}) {
   await a.tocar(/^Continuar/)
   await a.tocar(/^Continuar/)
   await fotografar(a, 'pergunta-modo')
+  await a.tocar(new RegExp(`^${modo}`))
+  if (modo === 'Marmita') {
+    await a.tocar(/^Continuar/)
+    await titulo(a, 'Como serão as marmitas?')
+    await fotografar(a, 'pergunta-marmita')
+  }
   await a.tocar('Montar meu cardápio')
   await titulo(a, 'Dieta')
   await a.page.getByRole('button', { name: 'Comi', exact: true }).waitFor()
@@ -89,6 +95,50 @@ for (const tema of ['dark', 'light'] as const) {
     await fotografar(a, 'hoje')
   })
 }
+
+for (const tema of ['dark', 'light'] as const) {
+  test(`marmitas, sem internet, no tema ${tema}`, async ({ aparelho: a }) => {
+    a.tema = tema
+    await a.reabrir()
+    await comecar(a)
+    await a.internet(false)
+    await responder(a, { modo: 'Marmita' })
+    await fotografar(a, 'marmita-dia')
+    const principais = (await cardapio(a)).flatMap((d) => d.refeicoes.filter((r) => r.marmita))
+    expect(new Set(principais.map((r) => r.itens.map((i) => i.g).join())).size).toBe(1)
+    await a.page.getByRole('link', { name: /^Dia de cozinhar/ }).click()
+    await titulo(a, 'Dia de cozinhar')
+    await fotografar(a, 'marmita-cozinhar')
+    await a.tocar(/^Guardei/)
+    const guardadas = a.page.getByRole('region', { name: 'Marmitas guardadas' })
+    await guardadas.waitFor()
+    await fotografar(a, 'marmita-guardadas')
+    const antes = Number((await guardadas.innerText()).match(/\d+/)![0])
+    await a.ir('#/dieta')
+    await a.tocar('Comi')
+    const restam = a.page.getByRole('region', { name: 'Marmitas', exact: true })
+    await expect(restam).toContainText(`${antes - 1} marmita`)
+    await a.reabrir()
+    await a.ir('#/dieta')
+    await expect(restam).toContainText(`${antes - 1} marmita`)
+    await a.ir('#/dieta/semana')
+    await titulo(a, 'Cardápio da semana')
+    await fotografar(a, 'marmita-semana')
+  })
+}
+
+test('quem usa outro modo muda para Marmita quando quiser', async ({ aparelho: a }) => {
+  await comecar(a)
+  await responder(a)
+  const antes = await cardapio(a)
+  await a.page.getByRole('link', { name: 'Mudar para Marmita' }).click()
+  await titulo(a, 'Marmitas')
+  await fotografar(a, 'marmita-oferta')
+  expect(await cardapio(a)).toEqual(antes)
+  await a.tocar('Montar minha semana')
+  await titulo(a, 'Dieta')
+  await expect.poll(async () => (await dieta(a)).modo).toBe('marmita')
+})
 
 test.describe('na hora do almoço', () => {
   test.use({ inicio: '2026-01-05T12:00:00' })

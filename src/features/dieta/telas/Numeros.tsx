@@ -16,7 +16,8 @@ export function Numeros({ perfil, dieta }: { perfil: Perfil; dieta: Dieta }) {
       <div className="space-y-3 text-[17px] leading-snug">
         <p>O app escolhe receitas prontas e ajusta os gramas até o dia ficar a menos de 5% da meta de calorias e a menos de 10% da de proteína.</p>
         <p>A gordura pode passar da meta, até {alvoDe(perfil, dieta).gord} g: 1,2 g por quilo ou 35% das calorias, o que for menor.</p>
-        <p>Almoço e jantar têm legume ou verdura, todo dia tem fruta, e carne vermelha fica em até 4 das 14 refeições principais, como no Guia Alimentar para a População Brasileira.</p>
+        {dieta.modo === 'marmita' && <p>No modo Marmita, os potes têm todos os mesmos gramas. Café, lanches e ceia fecham a conta de cada dia. Se não bastar, a marmita muda, igual em todas.</p>}
+        <p>Almoço e jantar têm legume ou verdura, todo dia tem fruta, e carne vermelha fica em até 4 das 14 refeições principais, como no Guia Alimentar para a População Brasileira.{dieta.modo === 'marmita' && ' Nas marmitas, isso vale quando o frango está entre as proteínas: sem ele, segue a sua escolha.'}</p>
         <p>Quando um dia não fecha, o app diz o que falta. Ele não corta comida para compensar o que passou.</p>
       </div>
       <Subtitulo>De onde vêm os valores</Subtitulo>

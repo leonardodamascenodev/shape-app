@@ -1,15 +1,18 @@
 import { Check, ChevronRight } from 'lucide-react'
 import { useState } from 'react'
-import { BotaoSecundario, Cartao } from '../../../components/controles'
+import { BotaoSecundario, BotaoTexto, Cartao } from '../../../components/controles'
 import { Tela } from '../../../components/Tela'
-import { metasVigentes } from '../../../db/dieta'
+import { dispensarMarmita, metasVigentes } from '../../../db/dieta'
 import type { Perfil } from '../../../db/tipos'
+import { useAcao } from '../../../lib/acao'
 import { useMinuto } from '../../../lib/relogio'
 import { dataPorExtenso } from '../../../lib/datas'
 import { formatar } from '../../../lib/numeros'
 import { usePausa } from '../../../lib/pausa'
 import { somar } from '../ingredientes'
+import { semMarmita } from '../marmita'
 import { macrosDaRefeicao, SLOTS } from '../semana'
+import { AvisoVetadas, ondeEstao, preparosAbertos } from './DiaDeCozinhar'
 import { PainelDiferente } from './PainelDiferente'
 import { kcal, Linha, Lista, ListaDeItens, Nota, Subtitulo, Totais } from './partes'
 import { AcoesDaRefeicao, Registrada } from './Refeicao'
@@ -34,8 +37,25 @@ function Medidor({ nome, tem, meta, unidade }: { nome: string; tem: number; meta
   )
 }
 
+/** Quem já tinha uma semana decide se quer trocar: o app não troca sozinho. */
+function OfertaMarmita() {
+  const { executar, ocupado } = useAcao()
+  return (
+    <Cartao aria-label="Modo Marmita" className="mt-5">
+      <h2 className="text-[21px] leading-tight font-bold tracking-tight">Quer cozinhar menos?</h2>
+      <p className="mt-1 text-[17px] leading-snug text-texto-2">No modo Marmita, os potes são todos iguais e saem em um ou dois dias de cozinha. Sua semana só muda se você quiser.</p>
+      <a href="#/dieta/respostas/marmita" className="mt-4 flex min-h-12 items-center justify-center rounded-xl bg-controle px-4 text-[17px] font-semibold active:scale-95">
+        Mudar para Marmita
+      </a>
+      <BotaoTexto className="mt-1 w-full" disabled={ocupado} onClick={() => void executar(dispensarMarmita)}>
+        Agora não
+      </BotaoTexto>
+    </Cartao>
+  )
+}
+
 export function Dia({ perfil, cardapio }: { perfil: Perfil; cardapio: Cardapio & { dieta: NonNullable<Cardapio['dieta']> } }) {
-  const { hoje, dieta, dias, feitas, proprios, erro } = cardapio
+  const { hoje, dieta, dias, feitas, proprios, erro, passados, guardadas } = cardapio
   const [extra, setExtra] = useState(false)
   const { pausar, segurar } = usePausa()
   const agora = useMinuto()
@@ -44,6 +64,10 @@ export function Dia({ perfil, cardapio }: { perfil: Perfil; cardapio: Cardapio &
   const vez = dia && proxima(dia.refeicoes, dieta, feitas, new Date(agora))
   const comido = somar(feitas.flatMap((f) => f.itens))
   const aviso = dia ? avisoDoDia(dia, dieta) : ''
+  const marmita = dieta.modo === 'marmita' && !semMarmita(dias)
+  const prontas = guardadas.geladeira + guardadas.freezer
+  const proximo = marmita ? preparosAbertos([...passados, ...dias], hoje, dieta)[0] : undefined
+  const quando = proximo && (proximo.dia <= hoje ? 'Hoje' : dataPorExtenso(proximo.dia).split(',')[0]!)
   const base = { data: hoje, hoje, dieta, proprios }
   return (
     <Tela titulo="Dieta">
@@ -57,6 +81,7 @@ export function Dia({ perfil, cardapio }: { perfil: Perfil; cardapio: Cardapio &
           <p className="mt-2 text-[15px] text-texto-2">{feitas.length ? 'Soma só o que você marcou.' : 'Sem registro ainda.'}</p>
         </section>
 
+        <AvisoVetadas dieta={dieta} />
         {!dia && <Nota>{erro ? 'Não consegui montar o cardápio. Feche e abra o Shape.' : 'Montando seu cardápio…'}</Nota>}
         {vez && (
           <Cartao aria-label="Próxima refeição" className="mt-5">
@@ -72,6 +97,15 @@ export function Dia({ perfil, cardapio }: { perfil: Perfil; cardapio: Cardapio &
               <ListaDeItens itens={vez.itens} panelas={dieta.panelas} />
             </div>
             <AcoesDaRefeicao key={vez.slot} {...base} refeicao={vez} aoComer={pausar} />
+          </Cartao>
+        )}
+
+        {marmita && prontas > 0 && (
+          <Cartao aria-label="Marmitas" className="mt-3 py-4">
+            <p className="text-[19px] font-semibold">
+              {prontas === 1 ? 'Resta 1 marmita' : `Restam ${prontas} marmitas`}
+            </p>
+            <p className="text-[16px] leading-snug text-texto-2">{ondeEstao(guardadas)}</p>
           </Cartao>
         )}
 
@@ -130,9 +164,12 @@ export function Dia({ perfil, cardapio }: { perfil: Perfil; cardapio: Cardapio &
           </a>
         </p>
       )}
+      {dieta.modo !== 'marmita' && !dieta.dispensouMarmita && <OfertaMarmita />}
       <Subtitulo>Sua semana</Subtitulo>
       <Lista>
-        <Linha href="#/dieta/cozinhar">O que cozinhar</Linha>
+        <Linha href="#/dieta/cozinhar" detalhe={quando && <span className="inline-block first-letter:uppercase">{quando}</span>}>
+          {marmita ? 'Dia de cozinhar' : 'O que cozinhar'}
+        </Linha>
         <Linha href="#/dieta/semana">Cardápio da semana</Linha>
         <Linha href="#/dieta/respostas">Respostas</Linha>
         <Linha href="#/dieta/numeros">Por que esses números?</Linha>

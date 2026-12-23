@@ -3,10 +3,12 @@ import { BotaoPrincipal } from '../../components/controles'
 import { Tela } from '../../components/Tela'
 import type { Perfil } from '../../db/tipos'
 import { dataValida, useHoje } from '../../lib/datas'
+import { semMarmita } from './marmita'
 import { SLOT_IDS } from './semana'
 import { Dia } from './telas/Dia'
+import { DiaDeCozinhar } from './telas/DiaDeCozinhar'
 import { Numeros } from './telas/Numeros'
-import { EditarResposta, PERGUNTAS_DIETA, PrimeirasPerguntas } from './telas/Perguntas'
+import { EditarResposta, PERGUNTAS_DIETA, perguntasDe, PrimeirasPerguntas, RESPOSTAS_INICIAIS } from './telas/Perguntas'
 import { TelaRefeicao } from './telas/Refeicao'
 import { Respostas } from './telas/Respostas'
 import { DiaPassado, OQueCozinhar, Semana } from './telas/Semana'
@@ -18,7 +20,7 @@ function Abertura({ aoComecar }: { aoComecar: () => void }) {
     <Tela titulo="Dieta">
       <p className="mt-4 text-[28px] leading-tight font-bold tracking-tight text-balance">Você não monta nada: o cardápio já vem calculado.</p>
       <p className="mt-4 text-[19px] leading-snug text-texto-2">
-        Responda {PERGUNTAS_DIETA.length} perguntas. O app monta a semana com comida comum, diz os gramas de cada prato e o que cozinhar em cada dia. Você segue e marca o que comeu.
+        Responda {perguntasDe(RESPOSTAS_INICIAIS).length} perguntas. O app monta a semana com comida comum, diz os gramas de cada prato e o que cozinhar em cada dia. Você segue e marca o que comeu.
       </p>
       <BotaoPrincipal className="mt-8" onClick={aoComecar}>
         Começar
@@ -42,6 +44,7 @@ export function TelaDieta({ perfil, sub }: { perfil: Perfil; sub: string | null 
     return pergunta ? <EditarResposta key={a} dieta={dieta} campo={pergunta.campo} /> : <Respostas dieta={dieta} proprios={proprios} />
   }
   if (tela === 'semana') return <Semana dieta={dieta} dias={dias} hoje={hoje} />
+  if (tela === 'cozinhar' && dieta.modo === 'marmita' && !semMarmita(dias)) return <DiaDeCozinhar key={a} cardapio={{ ...cardapio, dieta }} qual={a} />
   if (tela === 'cozinhar') return <OQueCozinhar dias={[...passados, ...dias]} hoje={hoje} />
   if (tela === 'numeros') return <Numeros perfil={perfil} dieta={dieta} />
   if (tela === 'dia' && dataValida(a) && a < hoje) return <DiaPassado key={a} data={a} hoje={hoje} plano={passados.find((d) => d.data === a)} dieta={dieta} proprios={proprios} />
