@@ -2,7 +2,9 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { escolhaPossivel, MARMITA_PADRAO } from '../features/dieta/marmita'
 import { fechou } from '../features/dieta/porcoes'
 import { refeicaoPermitida, type Refeicao } from '../features/dieta/semana'
+import { preparosAbertos } from '../features/dieta/preparo'
 import { opcoesDeTroca } from '../features/dieta/trocas'
+import { dataLocal } from '../lib/datas'
 import { concluirOnboarding } from './acoes'
 import { banco } from './banco'
 import { lerBackup, montarBackup, restaurarBackup } from './backup'
@@ -262,5 +264,100 @@ test('backup 8 sem pausa, restaurado num aparelho em pausa: vale o arquivo, que 
     await restaurarBackup(lerBackup(JSON.stringify({ ...b, formato })))
     expect((await banco.perfil.get('eu'))!.pausa, String(formato)).toBeUndefined()
     await pausar('sentado', null)
+  }
+})
+
+// ---- Achados da revisão ----
+
+const abertos = async () => preparosAbertos(await dias(), dataLocal(), await dieta(), await banco.refeicoes.toArray())
+
+test('sem nenhum carboidrato permitido: a marmita sai sem ele, a meta muda e o backup volta', async () => {
+  await salvarRespostas({ ...respostas, naoComo: ['arroz', 'arroz-integral', 'batata-doce', 'mandioca'] })
+  const conferir = async () => {
+    const m = await marmitas()
+    expect(m.length).toBeGreaterThanOrEqual(14)
+    expect(new Set(m.map(({ r }) => gramas(r))).size).toBe(1)
+    for (const { r } of m) {
+      expect(r.itens.map((i) => i.id)).toEqual(['feijao', expect.any(String), 'cenoura'])
+      expect(refeicaoPermitida(r, await dieta())).toBe(true)
+    }
+    lerBackup(JSON.stringify(await montarBackup()))
+  }
+  await conferir()
+  await pausar('sentado', null)
+  await conferir()
+  await comer(HOJE, 'almoco')
+})
+
+test('guardou e mudou os dias: o que falta cozinhar continua aberto', async () => {
+  await guardarMarmitas(HOJE)
+  expect((await abertos()).some((p) => p.dia === HOJE)).toBe(false)
+  await salvarRespostas({ ...respostas, marmita: { ...MARMITA_PADRAO, dias: [0] } })
+  expect((await abertos()).find((p) => p.dia === HOJE)!.potes).toHaveLength(8)
+  await guardarMarmitas(HOJE)
+  expect(await restam()).toEqual([8, 6])
+})
+
+test('alergia com potes prontos: as que entram no lugar aparecem para cozinhar', async () => {
+  await salvarRespostas({ ...respostas, marmita: { ...MARMITA_PADRAO, proteinas: ['frango', 'ovo-cozido'] } })
+  await guardarMarmitas(HOJE)
+  await salvarRespostas({ ...(await dieta()), restricoes: ['ovo'] })
+  expect(await restam()).toEqual([3, 0])
+  expect((await abertos()).find((p) => p.dia === HOJE)!.potes).toHaveLength(3)
+})
+
+test.each([4, 5])('outro modo e de volta (dia %i): o plano traz o que está no pote', async (dia) => {
+  await guardarMarmitas(HOJE)
+  const antes = await marmitas('2026-01-05')
+  await salvarRespostas({ ...respostas, modo: 'equilibrado' })
+  em(dia)
+  expect(await restam()).toEqual([6, 0])
+  await salvarRespostas({ ...respostas, marmita: { ...MARMITA_PADRAO, proteinas: ['panela'] } })
+  const prontas = (x: typeof antes) => x.filter((m) => m.data <= '2026-01-06')
+  expect(prontas(await marmitas('2026-01-05'))).toEqual(prontas(antes))
+  em(5)
+  await comer('2026-01-05', 'almoco')
+  expect(await restam()).toEqual([5, 0])
+})
+
+test('trocar só desta vez tem volta: pelo pote, ou pela receita da semana', async () => {
+  await guardarMarmitas(HOJE)
+  const pote = await refeicao('2026-01-05', 'almoco')
+  const futura = await refeicao('2026-01-08', 'almoco')
+  const outra = async (data: string) => opcoesDeTroca(await refeicao(data, 'almoco'), await dieta(), Infinity).find((r) => !r.marmita)!.prato
+  for (const para of ['marmita-panela', await outra('2026-01-05')]) {
+    await trocarRefeicao('2026-01-05', 'almoco', para, false)
+    await trocarRefeicao('2026-01-05', 'almoco', pote.prato, true)
+    expect(await refeicao('2026-01-05', 'almoco')).toEqual(pote)
+  }
+  await trocarRefeicao('2026-01-08', 'almoco', await outra('2026-01-08'), false)
+  await trocarRefeicao('2026-01-08', 'almoco', futura.prato, false)
+  expect(await refeicao('2026-01-08', 'almoco')).toEqual(futura)
+  await trocarUmAlimento('2026-01-08', 'almoco', 'cenoura', 'abobora', false)
+  await trocarRefeicao('2026-01-08', 'almoco', futura.prato, false)
+  expect(await refeicao('2026-01-08', 'almoco')).toEqual(futura)
+  expect((await dieta()).marmita!.proteinas).toEqual(['frango', 'moida'])
+})
+
+test('comeu antes de guardar: desfazer devolve o pote', async () => {
+  await comer(HOJE, 'almoco')
+  await guardarMarmitas(HOJE)
+  expect(await restam()).toEqual([5, 0])
+  await apagarRegistro(`${HOJE}:almoco`)
+  expect(await restam()).toEqual([6, 0])
+})
+
+test('tirou uma: aquela refeição passa a ser feita na hora', async () => {
+  await guardarMarmitas(HOJE)
+  await tirarMarmita(HOJE, 'geladeira')
+  expect((await refeicao('2026-01-06', 'jantar')).marmita).toEqual({ cozinhar: null })
+  expect((await refeicao('2026-01-06', 'almoco')).marmita).toEqual({ cozinhar: HOJE })
+  expect(new Set((await marmitas()).map(({ r }) => gramas(r))).size).toBe(1)
+})
+
+test('trocar café, lanche e ceia: de hoje em diante, no máximo 2 de cada', async () => {
+  for (let n = 0; n < 5; n++) {
+    await outraSemana()
+    for (const slot of ['cafe', 'lanche', 'ceia']) expect(new Set((await dias()).map((d) => d.refeicoes.find((r) => r.slot === slot)!.prato)).size, `${n} ${slot}`).toBeLessThanOrEqual(2)
   }
 })

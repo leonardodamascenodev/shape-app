@@ -1,8 +1,9 @@
+import type { Dieta, RefeicaoFeita } from '../../db/tipos'
 import type { DataLocal } from '../../lib/datas'
 import { alimentoDe, ALIMENTOS, ingrediente, type IngredienteId } from './ingredientes'
-import { entraNaHora, vaiAoFreezer } from './marmita'
+import { chaveDo, entraNaHora, vaiAoFreezer } from './marmita'
 import { PARTES } from './pratos'
-import type { DiaPlano, ItemPlano, Slot } from './semana'
+import type { DiaPlano, ItemPlano, Refeicao, Slot } from './semana'
 
 /**
  * O mesmo alimento cru na TACO. Grão só ganha água: a energia é a mesma antes e depois. Carne perde água e gordura:
@@ -20,7 +21,7 @@ export function cruAproximado(id: IngredienteId, g: number): number | null {
   return cru ? Math.round((g * alimentoDe(id).por100[c.por]) / cru.por100[c.por] / 10) * 10 : null
 }
 
-export type Pote = { data: DataLocal; slot: Slot; onde: 'geladeira' | 'freezer'; prato: string; nome: string; itens: ItemPlano[] }
+export type Pote = { data: DataLocal; slot: Slot; onde: 'geladeira' | 'freezer'; nome: string; itens: ItemPlano[]; refeicao: Refeicao }
 export type Preparo = {
   dia: DataLocal
   potes: Pote[]
@@ -60,10 +61,10 @@ function ordemDe(ids: IngredienteId[]): string[] {
   ]
 }
 
-/** Tudo o que se cozinha num dia. Null quando nenhum pote sai dele. */
-export function preparoDoDia(dias: readonly DiaPlano[], dia: DataLocal): Preparo | null {
+/** Tudo o que se cozinha num dia, menos as de `fora`. Null quando nenhum pote sai dele. */
+export function preparoDoDia(dias: readonly DiaPlano[], dia: DataLocal, fora: ReadonlySet<string> = new Set()): Preparo | null {
   const potes = dias.flatMap((d) =>
-    d.refeicoes.filter((r) => r.marmita?.cozinhar === dia).map((r): Pote => ({ data: d.data, slot: r.slot, onde: vaiAoFreezer(d.data, dia) ? 'freezer' : 'geladeira', prato: r.prato, nome: r.nome, itens: r.itens })),
+    d.refeicoes.filter((r) => r.marmita?.cozinhar === dia && !fora.has(chaveDo(d.data, r.slot))).map((r): Pote => ({ data: d.data, slot: r.slot, onde: vaiAoFreezer(d.data, dia) ? 'freezer' : 'geladeira', nome: r.nome, itens: r.itens, refeicao: r })),
   )
   if (!potes.length) return null
   const total = new Map<IngredienteId, number>()
@@ -82,3 +83,14 @@ export function preparoDoDia(dias: readonly DiaPlano[], dia: DataLocal): Preparo
 }
 
 export const diasDePreparo = (dias: readonly DiaPlano[]): DataLocal[] => [...new Set(dias.flatMap((d) => d.refeicoes.flatMap((r) => (r.marmita?.cozinhar ? [r.marmita.cozinhar] : []))))].sort()
+
+/** O que ainda não foi guardado, do mais antigo ao mais novo. */
+export function preparosAbertos(todos: readonly DiaPlano[], hoje: DataLocal, dieta: Pick<Dieta, 'levas'>, feitas: readonly RefeicaoFeita[]): Preparo[] {
+  // Quem comeu outra coisa não precisa mais daquele pote.
+  const outraCoisa = feitas.filter((f) => f.slot && f.origem !== 'plano').map((f) => f.id)
+  return diasDePreparo(todos).flatMap((dia) => {
+    const guardados = (dieta.levas ?? []).filter((l) => l.dia === dia).flatMap((l) => l.potes.map((x) => chaveDo(x.data, x.slot)))
+    // Ficou para trás sem guardar: só conta o que ainda dá para comer.
+    return preparoDoDia(dia < hoje ? todos.filter((d) => d.data >= hoje) : todos, dia, new Set([...guardados, ...outraCoisa])) ?? []
+  })
+}

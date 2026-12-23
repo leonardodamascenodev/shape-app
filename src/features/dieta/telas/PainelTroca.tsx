@@ -6,8 +6,9 @@ import { banco } from '../../../db/banco'
 import { trocarRefeicao, trocarUmAlimento } from '../../../db/dieta'
 import type { Dieta } from '../../../db/tipos'
 import { useAcao } from '../../../lib/acao'
-import { somarDias, type DataLocal } from '../../../lib/datas'
+import { useHoje, type DataLocal } from '../../../lib/datas'
 import { ingrediente, rotulo, type IngredienteId } from '../ingredientes'
+import { marmitasPara } from '../marmita'
 import type { Refeicao } from '../semana'
 import { diferencaDe, opcoesDeAlimento, opcoesDeTroca, pratosPerto, trocarAlimento } from '../trocas'
 import { ListaDeItens, Nota } from './partes'
@@ -19,7 +20,7 @@ const comparar = (nova: Refeicao, atual: Refeicao): string => {
   return `${comSinal(kcal)} kcal, ${comSinal(prot)} g de proteína`
 }
 
-type Escolha = { nova: Refeicao; titulo: string; /** Prato comum no lugar da marmita: a semana continua igual. */ soUma?: boolean; gravar: (sempre: boolean) => Promise<void> }
+type Escolha = { nova: Refeicao; titulo: string; /** Prato comum no lugar da marmita, ou a volta: a semana continua igual. */ soUma?: boolean; gravar: (sempre: boolean) => Promise<void> }
 
 const BOTAO = 'block min-h-14 w-full rounded-[20px] bg-superficie px-4 py-3 text-left ring-1 ring-linha transition-transform ring-inset active:scale-[0.98]'
 
@@ -27,8 +28,12 @@ export function PainelTroca({ data, refeicao, dieta, aoFechar }: { data: DataLoc
   const [de, setDe] = useState<IngredienteId | null>(null)
   const [escolha, setEscolha] = useState<Escolha | null>(null)
   const { executar, ocupado, erro } = useAcao()
-  const perto = useLiveQuery(async () => pratosPerto(await banco.cardapio.where('data').between(somarDias(data, -1), somarDias(data, 1), true, true).toArray(), data, refeicao.slot), [data, refeicao.slot])
-  const refeicoes = useMemo(() => perto && opcoesDeTroca(refeicao, dieta, 10, perto), [refeicao, dieta, perto])
+  const hoje = useHoje()
+  const dias = useLiveQuery(() => banco.cardapio.toArray(), [])
+  const refeicoes = useMemo(
+    () => dias && opcoesDeTroca(refeicao, dieta, 10, pratosPerto(dias, data, refeicao.slot), dieta.modo === 'marmita' ? marmitasPara(dias.filter((d) => d.data >= hoje), data, refeicao.slot, dieta, hoje) : []),
+    [refeicao, dieta, dias, data, hoje],
+  )
   const trocaveis = refeicao.itens.filter((i) => opcoesDeAlimento(refeicao, i.id, dieta).length)
 
   const gravar = (sempre: boolean) =>
@@ -91,7 +96,7 @@ export function PainelTroca({ data, refeicao, dieta, aoFechar }: { data: DataLoc
       {refeicoes.length ? (
         <div className="space-y-2">
           {refeicoes.map((nova) => (
-            <button key={nova.prato} type="button" className={BOTAO} onClick={() => setEscolha({ nova, titulo: nova.nome, soUma: !!refeicao.marmita && !nova.marmita, gravar: (sempre) => trocarRefeicao(data, refeicao.slot, nova.prato, sempre) })}>
+            <button key={nova.prato} type="button" className={BOTAO} onClick={() => setEscolha({ nova, titulo: nova.nome, soUma: !!refeicao.marmita !== !!nova.marmita, gravar: (sempre) => trocarRefeicao(data, refeicao.slot, nova.prato, sempre) })}>
               <span className="block text-[18px] leading-snug font-semibold">{nova.nome}</span>
               <span className="block text-[15px] text-texto-2">{comparar(nova, refeicao)}</span>
             </button>

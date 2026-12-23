@@ -1,10 +1,10 @@
 import { carneVermelha, idDaMarmita, PARTES } from '../features/dieta/pratos'
 import { cabe, ingrediente, type IngredienteId } from '../features/dieta/ingredientes'
 import { panelaValida } from '../features/dieta/casa'
-import { chaveDo, escolhaPossivel, gerarMarmitas, outrasMarmitas, reporcionarMarmitas, semMarmita } from '../features/dieta/marmita'
+import { chaveDo, escolhaPossivel, gerarMarmitas, marmitasPara, outrasMarmitas, reporcionarMarmitas, semMarmita, semPote } from '../features/dieta/marmita'
 import { preparoDoDia } from '../features/dieta/preparo'
 import { falta, fechou, tetoDeGordura, type Alvo } from '../features/dieta/porcoes'
-import { gerarBloco, macrosDoDia, refeicaoPermitida, reporcionar, SLOTS, VERMELHAS_NA_SEMANA, type DiaPlano, type Preferencias, type Refeicao, type Slot } from '../features/dieta/semana'
+import { gerarBloco, macrosDoDia, refeicaoPermitida, reporcionar, SLOTS, slotsDe, VERMELHAS_NA_SEMANA, type DiaPlano, type Preferencias, type Refeicao, type Slot } from '../features/dieta/semana'
 import { opcoesDeTroca, trocarAlimento } from '../features/dieta/trocas'
 import { dataLocal, somarDias, type DataLocal } from '../lib/datas'
 import { metasSemTreinar, type Metas, type Movimento } from '../lib/metas'
@@ -33,14 +33,16 @@ const ehPrincipal = (r: Refeicao) => r.slot === 'almoco' || r.slot === 'jantar'
 
 // ---- Marmitas guardadas ----
 
-const daLeva = (l: Leva, feitas: readonly Pick<RefeicaoFeita, 'id' | 'leva'>[]) => {
-  const comidas = new Set(feitas.filter((f) => f.leva === l.dia).map((f) => f.id))
-  const sobram = l.potes.filter((x) => !comidas.has(idDe(x.data, x.slot)))
-  const em = (onde: Lugar) => Math.max(0, sobram.filter((x) => x.onde === onde).length - l.tiradas[onde])
+type Pote = Leva['potes'][number]
+type Saida = Pick<RefeicaoFeita, 'id' | 'leva'>
+/** Os potes que ainda não foram comidos. */
+const cheios = (l: Leva, feitas: readonly Saida[]): Pote[] => l.potes.filter((x) => !feitas.some((f) => f.leva === l.dia && f.id === idDe(x.data, x.slot)))
+const daLeva = (l: Leva, feitas: readonly Saida[]) => {
+  const em = (onde: Lugar) => cheios(l, feitas).filter((x) => x.onde === onde).length
   return { dia: l.dia, geladeira: em('geladeira'), freezer: em('freezer') }
 }
 /** Quantas marmitas ainda há, no total e por dia de preparo. */
-export function restantes(levas: readonly Leva[] | undefined, feitas: readonly Pick<RefeicaoFeita, 'id' | 'leva'>[]): Record<Lugar, number> & { levas: ReturnType<typeof daLeva>[] } {
+export function restantes(levas: readonly Leva[] | undefined, feitas: readonly Saida[]): Record<Lugar, number> & { levas: ReturnType<typeof daLeva>[] } {
   const lista = (levas ?? []).map((l) => daLeva(l, feitas)).filter((l) => l.geladeira + l.freezer > 0)
   return { geladeira: lista.reduce((n, l) => n + l.geladeira, 0), freezer: lista.reduce((n, l) => n + l.freezer, 0), levas: lista }
 }
@@ -51,7 +53,7 @@ const saidasDasLevas = async (d: Dieta): Promise<RefeicaoFeita[]> => {
 
 /** O que está no pote com algo que não pode mais sai da conta, e a tela avisa. */
 async function vetarPotes(dieta: Dieta): Promise<Dieta> {
-  const pode = (x: Leva['potes'][number]) => refeicaoPermitida({ itens: x.itens.map((id) => ({ id, g: 0, kcal: 0, prot: 0, gord: 0, carbo: 0 })) }, dieta)
+  const pode = (x: Pote) => refeicaoPermitida(x.refeicao, dieta)
   const { levas = [] } = dieta
   if (levas.every((l) => l.potes.every(pode))) return dieta
   const feitas = await saidasDasLevas(dieta)
@@ -65,22 +67,21 @@ async function vetarPotes(dieta: Dieta): Promise<Dieta> {
 }
 export const entendiVetadas = (): Promise<void> => mudarDieta(({ vetadas: _, ...d }) => d)
 
-/** As refeições que não mudam de hoje em diante: as que já estão no pote e as que já foram registradas. */
+/** O pote cheio guardado para esta refeição. */
+const poteDe = async (dieta: Dieta, data: DataLocal, slot: Slot): Promise<Pote | undefined> => {
+  const feitas = await saidasDasLevas(dieta)
+  return (dieta.levas ?? []).flatMap((l) => cheios(l, feitas)).find((x) => x.data === data && x.slot === slot && refeicaoPermitida(x.refeicao, dieta))
+}
+
+/** As refeições que não mudam de hoje em diante: as que já estão no pote, com o que há nele, e as que já foram registradas. */
 async function fixosDe(dias: readonly DiaPlano[], dieta: Dieta): Promise<Map<string, Refeicao>> {
   const hoje = dataLocal()
   const feitas = await saidasDasLevas(dieta)
-  const deHoje = await banco.refeicoes.where('data').equals(hoje).toArray()
-  const restam = new Set(restantes(dieta.levas, feitas).levas.map((l) => l.dia))
-  const potes = new Map((dieta.levas ?? []).filter((l) => restam.has(l.dia)).flatMap((l) => l.potes.map((x) => [idDe(x.data, x.slot), l.dia] as const)))
-  const fixos = new Map<string, Refeicao>()
-  for (const { data, refeicoes } of dias) {
-    for (const r of refeicoes) {
-      const chave = idDe(data, r.slot)
-      const noPote = !!r.marmita?.cozinhar && potes.get(chave) === r.marmita.cozinhar
-      const comida = data === hoje && deHoje.some((f) => f.slot === r.slot)
-      if ((noPote || comida) && refeicaoPermitida(r, dieta)) fixos.set(chave, r)
-    }
-  }
+  const slots = slotsDe(dieta.quantas)
+  const potes = (dieta.levas ?? []).flatMap((l) => cheios(l, feitas)).filter((x) => x.data >= hoje && slots.includes(x.slot) && refeicaoPermitida(x.refeicao, dieta))
+  const fixos = new Map(potes.map((x) => [idDe(x.data, x.slot), x.refeicao]))
+  const registrados = new Set((await banco.refeicoes.where('data').equals(hoje).toArray()).map((f) => f.id))
+  for (const { data, refeicoes } of dias) for (const r of refeicoes) if (registrados.has(idDe(data, r.slot)) && refeicaoPermitida(r, dieta)) fixos.set(idDe(data, r.slot), r)
   return fixos
 }
 
@@ -95,7 +96,7 @@ function passouHoje(dieta: Dieta): Set<string> {
 }
 
 /** Do dia `inicio` em diante, tudo de novo. Só chamar dentro de uma transação. */
-async function refazer(inicio: DataLocal, perfil: Perfil, dieta: Dieta, { manterMarmitas = false } = {}): Promise<void> {
+async function refazer(inicio: DataLocal, perfil: Perfil, dieta: Dieta, { manterMarmitas = false, ontem = [] as Refeicao[] } = {}): Promise<void> {
   const eram = await banco.cardapio.where('data').aboveOrEqual(inicio).sortBy('data')
   await banco.cardapio.where('data').aboveOrEqual(inicio).delete()
   const alvo = alvoDe(perfil, dieta)
@@ -103,7 +104,7 @@ async function refazer(inicio: DataLocal, perfil: Perfil, dieta: Dieta, { manter
   if (dieta.modo === 'marmita') {
     const fixos = await fixosDe(eram, dieta)
     if (manterMarmitas) for (const d of eram) for (const r of d.refeicoes) if (ehPrincipal(r) && refeicaoPermitida(r, dieta)) fixos.set(idDe(d.data, r.slot), r)
-    await banco.cardapio.bulkPut(gerarMarmitas(inicio, dieta, alvo, { semente, fixos, passou: passouHoje(dieta) }))
+    await banco.cardapio.bulkPut(gerarMarmitas(inicio, dieta, alvo, { semente, fixos, passou: passouHoje(dieta), ontem }))
     return
   }
   const antes = (await banco.cardapio.where('data').between(somarDias(inicio, -7), inicio).sortBy('data')).flatMap((d) => d.refeicoes.filter(ehPrincipal).map((r) => r.prato))
@@ -119,7 +120,10 @@ async function comOutraMeta(dias: DiaPlano[], perfil: Perfil, dieta: Dieta): Pro
     return novos.some((d) => !d) ? null : (novos as DiaPlano[])
   }
   const fixos = await fixosDe(dias, dieta)
-  const novos = reporcionarMarmitas(dias, dieta, alvo, new Set(fixos.keys()))
+  // Pote trocado por outro prato: o prato do dia muda com a meta, e o pote espera.
+  const iguais = (r: Refeicao, x: Refeicao | undefined) => !!x && r.prato === x.prato && JSON.stringify([r.marmita, r.itens]) === JSON.stringify([x.marmita, x.itens])
+  const paradas = new Set(dias.flatMap((d) => d.refeicoes.filter((r) => iguais(r, fixos.get(idDe(d.data, r.slot)))).map((r) => idDe(d.data, r.slot))))
+  const novos = reporcionarMarmitas(dias, dieta, alvo, paradas)
   if (!novos || !abertos(novos)) return novos
   // Com estes cafés e lanches não fecha: vale trocar por outros, se com eles fechar mais dias.
   const outros = gerarMarmitas(dias[0]!.data, dieta, alvo, { semente: String(dieta.semente), fixos, passou: passouHoje(dieta) })
@@ -161,13 +165,22 @@ export async function guardarMarmitas(dia: DataLocal): Promise<void> {
     const preparo = preparoDoDia(await banco.cardapio.where('data').aboveOrEqual(dia).sortBy('data'), dia)
     const levas = dieta.levas ?? []
     const antiga = levas.find((l) => l.dia === dia)
-    const ja = new Set([...(antiga?.potes ?? []).map((x) => idDe(x.data, x.slot)), ...(await banco.refeicoes.where('data').aboveOrEqual(hoje).toArray()).map((f) => f.id)])
-    const potes = (preparo?.potes ?? []).filter((x) => x.data >= hoje && !ja.has(idDe(x.data, x.slot))).map(({ data, slot, onde, itens }) => ({ data, slot, onde, itens: itens.map((i) => i.id) }))
+    const ja = new Set((antiga?.potes ?? []).map((x) => idDe(x.data, x.slot)))
+    const feitas = new Map((await banco.refeicoes.where('data').aboveOrEqual(dia).toArray()).map((f) => [f.id, f]))
+    // Comeu antes de guardar: o pote existiu, e desfazer o registro o devolve.
+    const comeu = (x: { data: DataLocal; slot: Slot }, prato: string) => {
+      const f = feitas.get(idDe(x.data, x.slot))
+      return f && (f.leva === dia || (!f.leva && f.origem === 'plano' && f.prato === prato)) ? f : undefined
+    }
+    const potes = (preparo?.potes ?? [])
+      .filter((x) => !ja.has(idDe(x.data, x.slot)) && (comeu(x, x.refeicao.prato) || (x.data >= hoje && !feitas.has(idDe(x.data, x.slot)))))
+      .map(({ data, slot, onde, refeicao }) => ({ data, slot, onde, refeicao }))
     if (!potes.length) {
       if (antiga) return
       throw new ErroRegistro('Não há marmitas deste dia no cardápio.')
     }
-    const leva: Leva = { dia, potes: [...(antiga?.potes ?? []), ...potes], tiradas: antiga?.tiradas ?? { geladeira: 0, freezer: 0 } }
+    for (const x of potes) if (comeu(x, x.refeicao.prato)) await banco.refeicoes.update(idDe(x.data, x.slot), { leva: dia })
+    const leva: Leva = { dia, potes: [...(antiga?.potes ?? []), ...potes] }
     // Preparos vazios e velhos não servem para mais nada.
     const uteis = new Set(restantes(levas, await saidasDasLevas(dieta)).levas.map((l) => l.dia))
     await banco.dieta.put({ ...dieta, levas: [...levas.filter((l) => l.dia !== dia && (uteis.has(l.dia) || l.dia >= somarDias(hoje, -30))), leva] })
@@ -176,13 +189,19 @@ export async function guardarMarmitas(dia: DataLocal): Promise<void> {
 /** Foi engano: as marmitas daquele dia ainda não existem. */
 export const esquecerPreparo = (dia: DataLocal): Promise<void> => mudarDieta((d) => ({ ...d, levas: (d.levas ?? []).filter((l) => l.dia !== dia) }))
 
-/** Uma a menos, sem registrar comida: dada, perdida ou jogada fora. */
+/** Uma a menos, sem registrar comida: dada, perdida ou jogada fora. A refeição dela passa a ser feita na hora. */
 export async function tirarMarmita(dia: DataLocal, onde: Lugar): Promise<void> {
   await banco.transaction('rw', TABELAS, async () => {
     const dieta = await dietaAtual()
-    const agora = restantes(dieta.levas, await saidasDasLevas(dieta)).levas.find((l) => l.dia === dia)
-    if (!agora?.[onde]) return
-    await banco.dieta.put({ ...dieta, levas: dieta.levas!.map((l) => (l.dia === dia ? { ...l, tiradas: { ...l.tiradas, [onde]: l.tiradas[onde] + 1 } } : l)) })
+    const leva = dieta.levas?.find((l) => l.dia === dia)
+    const sobram = leva ? cheios(leva, await saidasDasLevas(dieta)).filter((x) => x.onde === onde).sort((a, b) => idDe(a.data, a.slot).localeCompare(idDe(b.data, b.slot))) : []
+    // Primeiro as de dias que já passaram, que o cardápio não espera mais. Depois, a última.
+    const sai = sobram.find((x) => x.data < dataLocal()) ?? sobram.at(-1)
+    if (!sai) return
+    await banco.dieta.put({ ...dieta, levas: dieta.levas!.map((l) => (l === leva ? { ...l, potes: l.potes.filter((x) => x !== sai) } : l)) })
+    const plano = await banco.cardapio.get(sai.data)
+    const r = plano?.refeicoes.find((x) => x.slot === sai.slot)
+    if (plano && sai.data >= dataLocal() && r?.marmita?.cozinhar === dia) await banco.cardapio.put(comRefeicao(plano, semPote(r, sai.data)))
   })
 }
 
@@ -226,7 +245,8 @@ export async function outraSemana(): Promise<void> {
     const [dieta, perfil] = [await dietaAtual(), (await banco.perfil.get('eu'))!]
     const nova = { ...dieta, semente: dieta.semente + 1 }
     await banco.dieta.put(nova)
-    await refazer(somarDias(dataLocal(), 1), perfil, nova, { manterMarmitas: true })
+    const ontem = (await banco.cardapio.get(dataLocal()))?.refeicoes.filter((r) => !ehPrincipal(r)) ?? []
+    await refazer(somarDias(dataLocal(), 1), perfil, nova, { manterMarmitas: true, ontem })
   })
 }
 
@@ -274,15 +294,17 @@ export async function trocarRefeicao(data: DataLocal, slot: Slot, prato: string,
   await banco.transaction('rw', TABELAS, async () => {
     const dieta = await dietaAtual()
     const { dia, atual } = await diaDe(data, slot)
-    const opcao = opcoesDeTroca(atual, dieta, Infinity).find((r) => r.prato === prato)
+    const pote = await poteDe(dieta, data, slot)
+    const volta = pote?.refeicao.prato === prato && dieta.modo === 'marmita' ? pote.refeicao : undefined
+    const daSemana = atual.marmita ? [] : marmitasPara(await banco.cardapio.where('data').aboveOrEqual(dataLocal()).toArray(), data, slot, dieta, dataLocal(), !!pote)
+    const opcao = volta ?? opcoesDeTroca(atual, dieta, Infinity, [], daSemana).find((r) => r.prato === prato)
     if (!opcao) throw new ErroRegistro('Essa refeição não combina com as suas respostas.')
     const [antiga, outra] = [atual, opcao].map((r) => PARTES.proteina.find((id) => idDaMarmita(id) === r.prato))
-    if (atual.marmita && antiga && outra && sempre) return mudarEscolha(dieta, antiga, outra)
-    const pronta = (await fixosDe([dia], dieta)).has(idDe(data, slot))
-    const nova = (atual.marmita && outrasMarmitas(atual, dieta, data, pronta).find((r) => r.prato === prato)) || opcao
+    if (atual.marmita && antiga && outra && sempre && !(volta && escolhaPossivel(dieta)?.proteinas.includes(outra))) return mudarEscolha(dieta, antiga, outra)
+    const nova = volta ?? ((atual.marmita && outrasMarmitas(atual, dieta, data, !!pote).find((r) => r.prato === prato)) || opcao)
     await banco.cardapio.put(comRefeicao(dia, nova))
-    // Prato comum no lugar da marmita é exceção de um dia: a semana continua igual.
-    if (!sempre || atual.marmita) return
+    // Prato comum no lugar da marmita é exceção de um dia, e a volta também: a semana continua igual.
+    if (!sempre || atual.marmita || nova.marmita) return
     const { [prato]: _, ...outras } = dieta.trocasDeRefeicao
     // Quem apontava para o prato que saiu passa a apontar para o novo.
     const trocasDeRefeicao = { ...Object.fromEntries(Object.entries(outras).map(([de, para]) => [de, para === atual.prato ? prato : para])), [atual.prato]: prato }
@@ -335,7 +357,7 @@ export const itensDoPlano = (r: Pick<Refeicao, 'itens'>): ItemComido[] =>
 
 /** O preparo de onde sai esta marmita, se ela foi guardada. */
 const levaDe = (dieta: Dieta | undefined, r: Refeicao, data: DataLocal): DataLocal | undefined =>
-  dieta?.levas?.find((l) => l.dia === r.marmita?.cozinhar && l.potes.some((x) => x.data === data && x.slot === r.slot))?.dia
+  dieta?.levas?.find((l) => l.dia === r.marmita?.cozinhar && l.potes.some((x) => x.data === data && x.slot === r.slot && x.refeicao.prato === r.prato))?.dia
 
 /** "Comi": grava a refeição do plano. Um segundo toque não grava de novo. */
 export async function comer(data: DataLocal, slot: Slot): Promise<void> {

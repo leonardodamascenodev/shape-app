@@ -8,8 +8,8 @@ import { dataPorExtenso, somarDias, type DataLocal } from '../../../lib/datas'
 import { formatar } from '../../../lib/numeros'
 import { cozinhar } from '../cozinhar'
 import { ingrediente, medidaCaseira, rotulo } from '../ingredientes'
-import { diasDePreparo, preparoDoDia, type Pote, type Preparo } from '../preparo'
-import { DIAS_NA_GELADEIRA, SLOTS, type DiaPlano } from '../semana'
+import { preparosAbertos, type Pote, type Preparo } from '../preparo'
+import { DIAS_NA_GELADEIRA, SLOTS } from '../semana'
 import { Linha, ListaDeItens, Lista, Nota, Subtitulo } from './partes'
 import { ItemDaPanela, nomeDoDia } from './Semana'
 import type { Cardapio } from './useCardapio'
@@ -17,13 +17,6 @@ import type { Cardapio } from './useCardapio'
 const plural = (n: number) => `${n} ${n === 1 ? 'marmita' : 'marmitas'}`
 const ONDE: Record<Lugar, string> = { geladeira: 'na geladeira', freezer: 'no freezer' }
 export const ondeEstao = (g: Record<Lugar, number>): string => (['geladeira', 'freezer'] as const).filter((x) => g[x]).map((x) => `${g[x]} ${ONDE[x]}`).join(' e ')
-
-/** O preparo que interessa agora: o que ainda não foi guardado, ou o próximo. */
-export function preparosAbertos(todos: DiaPlano[], hoje: DataLocal, dieta: Dieta): Preparo[] {
-  const feitos = new Set((dieta.levas ?? []).map((l) => l.dia))
-  // Ficou para trás sem guardar: só conta o que ainda dá para comer.
-  return diasDePreparo(todos).flatMap((dia) => (feitos.has(dia) ? [] : (preparoDoDia(dia < hoje ? todos.filter((d) => d.data >= hoje) : todos, dia) ?? [])))
-}
 
 function Secao({ nome, children }: { nome: string; children: ReactNode }) {
   return (
@@ -156,7 +149,7 @@ export function AvisoVetadas({ dieta }: { dieta: Dieta }) {
   )
 }
 
-function Guardadas({ guardadas, hoje }: { guardadas: Cardapio['guardadas']; hoje: DataLocal }) {
+export function Guardadas({ guardadas, hoje }: { guardadas: Cardapio['guardadas']; hoje: DataLocal }) {
   const { executar, ocupado, erro } = useAcao()
   const total = guardadas.geladeira + guardadas.freezer
   if (!total) return null
@@ -183,7 +176,7 @@ function Guardadas({ guardadas, hoje }: { guardadas: Cardapio['guardadas']; hoje
                     </BotaoSecundario>
                   ),
               )}
-              {l.dia === hoje && (
+              {ate >= hoje && (
                 <BotaoTexto disabled={ocupado} onClick={() => void executar(() => esquecerPreparo(l.dia))}>
                   Ainda não cozinhei
                 </BotaoTexto>
@@ -192,17 +185,19 @@ function Guardadas({ guardadas, hoje }: { guardadas: Cardapio['guardadas']; hoje
           </div>
         )
       })}
-      <Nota>"Comi" já tira uma. Use "Tirar uma" se deu ou jogou fora.</Nota>
+      <Nota>"Comi" já tira uma. Use "Tirar uma" se deu ou jogou fora: aquela refeição passa a ser feita na hora.</Nota>
       {erro && <Aviso>{erro}</Aviso>}
     </Cartao>
   )
 }
 
 export function DiaDeCozinhar({ cardapio, qual }: { cardapio: Cardapio & { dieta: Dieta }; qual: string }) {
-  const { dieta, dias, passados, hoje, guardadas } = cardapio
+  const { dieta, dias, passados, hoje, feitas, guardadas } = cardapio
   const { executar, ocupado, erro } = useAcao()
-  const abertos = preparosAbertos([...passados, ...dias], hoje, dieta)
+  const abertos = preparosAbertos([...passados, ...dias], hoje, dieta, feitas)
   const p = abertos.find((x) => x.dia === qual) ?? abertos[0]
+  // Já comida, a marmita entrou no total, mas não vai ser guardada.
+  const guardar = p?.potes.filter((x) => x.data !== hoje || !feitas.some((f) => f.slot === x.slot)).length ?? 0
   const outros = abertos.filter((x) => x !== p)
   // Prato comum trocado, ou marmita que a pessoa prefere fazer na hora.
   const fora = cozinhar(dias.slice(0, 7).map((d) => ({ ...d, refeicoes: d.refeicoes.filter((r) => SLOTS[r.slot].tipo === 'principal' && !r.marmita?.cozinhar) })))
@@ -225,9 +220,9 @@ export function DiaDeCozinhar({ cardapio, qual }: { cardapio: Cardapio & { dieta
           </Secao>
           <CadaPote p={p} />
           <OndeGuardar p={p} hoje={hoje} />
-          {p.dia <= hoje ? (
+          {p.dia <= hoje ? guardar > 0 && (
             <BotaoPrincipal className="mt-6" disabled={ocupado} onClick={() => void executar(() => guardarMarmitas(p.dia))}>
-              Guardei {p.potes.length === 1 ? 'a marmita' : `as ${p.potes.length} marmitas`}
+              Guardei {guardar === 1 ? 'a marmita' : `as ${guardar} marmitas`}
             </BotaoPrincipal>
           ) : (
             <Nota>No dia, toque aqui em "Guardei" para o app contar quantas restam.</Nota>

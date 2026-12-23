@@ -16,14 +16,17 @@ export function pratosPerto(dias: readonly DiaPlano[], data: DataLocal, slot: Sl
   return dias.flatMap((d) => d.refeicoes.filter((r) => (d.data === data ? r.slot !== slot : r.slot === slot && slot === 'almoco' && vizinhos.includes(d.data))).map((r) => r.prato))
 }
 
-/** Outras refeições no lugar desta, já com as porções para dar a mesma energia. As mais parecidas primeiro. */
-export function opcoesDeTroca(atual: Refeicao, p: Preferencias, limite = 10, evitar: readonly string[] = []): Refeicao[] {
+/**
+ * Outras refeições no lugar desta, já com as porções para dar a mesma energia. As mais parecidas primeiro.
+ * `marmitasDaSemana` é a volta de um prato comum para a marmita.
+ */
+export function opcoesDeTroca(atual: Refeicao, p: Preferencias, limite = 10, evitar: readonly string[] = [], marmitasDaSemana: readonly Refeicao[] = []): Refeicao[] {
   const alvo = alvoDaRefeicao(atual)
   const { tipo } = SLOTS[atual.slot]
   // Um prato trocado "sempre" continua na lista: é por ela que a pessoa volta atrás.
   const livre = { ...p, trocasDeRefeicao: {} }
   const lista = p.modo !== 'marmita' ? opcoes(tipo, livre) : tipo === 'principal' ? opcoes(tipo, livre).map(simplificar) : opcoesSimples(tipo, livre)
-  const marmitas = p.modo === 'marmita' ? outrasMarmitas(atual, p) : []
+  const marmitas = p.modo !== 'marmita' ? [] : atual.marmita ? outrasMarmitas(atual, p) : tipo === 'principal' ? marmitasDaSemana : []
   const pratos = lista
     .filter((x) => x.prato.id !== atual.prato && !evitar.includes(x.prato.id))
     .map((pronto) => {

@@ -153,6 +153,16 @@ const slot = um(...SLOT_IDS)
 const MACROS = { kcal: numero, prot: numero, gord: numero, carbo: numero }
 
 const LUGAR = um('geladeira', 'freezer')
+const REFEICAO = forma({
+  slot,
+  prato: texto,
+  nome: texto,
+  passos: lista(texto),
+  preparo: ou(texto, undefined),
+  extras: ou(lista(texto), undefined),
+  marmita: ou(forma({ cozinhar: ou(dataValida, null) }), undefined),
+  itens: lista(forma({ id: texto, g: positivo, ...MACROS }), 1),
+})
 
 const TABELAS_DA_DIETA: Record<string, { chave: string; linha: Regra }> = {
   dieta: {
@@ -179,7 +189,7 @@ const TABELAS_DA_DIETA: Record<string, { chave: string; linha: Regra }> = {
         undefined,
       ),
       levas: ou(
-        lista(forma({ dia: dataValida, potes: lista(forma({ data: dataValida, slot, onde: LUGAR, itens: lista(texto) })), tiradas: forma({ geladeira: numero, freezer: numero }) })),
+        lista(forma({ dia: dataValida, potes: lista(forma({ data: dataValida, slot, onde: LUGAR, refeicao: REFEICAO })) })),
         undefined,
       ),
       vetadas: ou(numero, undefined),
@@ -191,18 +201,7 @@ const TABELAS_DA_DIETA: Record<string, { chave: string; linha: Regra }> = {
     linha: forma({
       data: dataValida,
       bloco: dataValida,
-      refeicoes: lista(
-        forma({
-          slot,
-          prato: texto,
-          nome: texto,
-          passos: lista(texto),
-          preparo: ou(texto, undefined),
-          extras: ou(lista(texto), undefined),
-          marmita: ou(forma({ cozinhar: ou(dataValida, null) }), undefined),
-          itens: lista(forma({ id: texto, g: positivo, ...MACROS }), 1),
-        }),
-      ),
+      refeicoes: lista(REFEICAO),
       alvo: forma({ kcal: positivo, prot: positivo, gord: positivo }),
       falta: forma({ kcal: sinal, prot: sinal, gord: sinal }),
       semOpcao: lista(slot),

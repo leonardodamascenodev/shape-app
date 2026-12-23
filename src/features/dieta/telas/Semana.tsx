@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { Aviso, BotaoSecundario, BotaoTexto, Cartao } from '../../../components/controles'
@@ -63,9 +64,9 @@ export function Semana({ dieta, dias, hoje }: { dieta: Dieta; dias: DiaPlano[]; 
         </section>
       ))}
       <BotaoSecundario className="mt-8 w-full" disabled={ocupado} onClick={() => void executar(outraSemana)}>
-        {marmita ? 'Trocar café, lanche e ceia' : 'Montar outra semana'}
+        {potes.length > 0 ? 'Trocar café, lanche e ceia' : 'Montar outra semana'}
       </BotaoSecundario>
-      <Nota>{marmita ? 'As marmitas e o dia de hoje ficam como estão.' : 'O dia de hoje fica como está. As trocas que valem só um dia se perdem.'}</Nota>
+      <Nota>{potes.length > 0 ? 'As marmitas e o dia de hoje ficam como estão.' : 'O dia de hoje fica como está. As trocas que valem só um dia se perdem.'}</Nota>
       {erro && <Aviso>{erro}</Aviso>}
       <Nota>
         Modo {MODOS[dieta.modo].nome.toLowerCase()}.{' '}
@@ -167,7 +168,7 @@ export function ItemDaPanela({ p, hoje }: { p: Panela; hoje: DataLocal }) {
   )
 }
 
-export function OQueCozinhar({ dias, hoje }: { dias: DiaPlano[]; hoje: DataLocal }) {
+export function OQueCozinhar({ dias, hoje, children }: { dias: DiaPlano[]; hoje: DataLocal; children?: ReactNode }) {
   const todas = cozinhar(dias)
   const panelas = todas.filter((p) => p.dia >= hoje)
   const prontas = todas.filter((p) => p.dia < hoje).map((p) => ({ ...p, usos: p.usos.filter((u) => u.data >= hoje) })).filter((p) => p.usos.length)
@@ -175,6 +176,7 @@ export function OQueCozinhar({ dias, hoje }: { dias: DiaPlano[]; hoje: DataLocal
   return (
     <Tela titulo="O que cozinhar" voltar={VOLTAR}>
       <p className="mt-2 text-[17px] leading-snug text-texto-2">Peso já pronto, só a sua parte. O resto da semana é esquentar e montar o prato.</p>
+      {children}
       {prontas.length > 0 && (
         <section aria-label="Já cozinhado">
           <Subtitulo>Já cozinhado</Subtitulo>

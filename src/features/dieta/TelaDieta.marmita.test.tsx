@@ -147,3 +147,46 @@ test('com 7 marmitas, o jantar fora do pote aparece no dia de cozinhar', async (
   await regiao('Fora das marmitas')
   await tocar('Guardei as 3 marmitas')
 })
+
+test('em outro modo, os potes prontos continuam à vista', async () => {
+  await comMarmita()
+  await guardarMarmitas(HOJE)
+  await comDieta({ modo: 'equilibrado' })
+  abrirApp('#/dieta')
+  ;(await regiao('Marmitas')).getByText(/5 marmitas/)
+  window.location.hash = '#/dieta/cozinhar'
+  await regiao('Marmitas guardadas')
+  await tocar('Tirar uma da geladeira')
+  await waitFor(async () => (await regiao('Marmitas guardadas')).getByText('4'))
+})
+
+test('prato comum no lugar da marmita: a volta está na lista', async () => {
+  await comMarmita()
+  abrirApp('#/dieta')
+  await cartao()
+  const antes = await doDia('jantar')
+  const escolher = async (marmita: boolean) => {
+    await tocar('Trocar')
+    const p = await painel()
+    const opcoes = p.getAllByRole('button').filter((b) => /kcal|Mesma energia/.test(b.textContent!))
+    await userEvent.click(opcoes.find((b) => /^Marmita/.test(b.textContent!) === marmita)!)
+    await tocar('Só desta vez')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  }
+  await escolher(false)
+  expect((await doDia('jantar')).marmita).toBeUndefined()
+  await escolher(true)
+  expect((await doDia('jantar')).marmita).toEqual({ cozinhar: HOJE })
+  expect((await doDia('jantar')).itens.map((i) => i.g)).toEqual(antes.itens.map((i) => i.g))
+})
+
+test('comeu antes de guardar: o botão conta só o que vai para a geladeira', async () => {
+  await comMarmita()
+  abrirApp('#/dieta')
+  await cartao()
+  await tocar('Comi')
+  await waitFor(async () => expect(await banco.refeicoes.count()).toBe(1))
+  window.location.hash = '#/dieta/cozinhar'
+  await tocar('Guardei as 4 marmitas')
+  ;(await regiao('Marmitas guardadas')).getByText('4')
+})

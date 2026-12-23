@@ -11,8 +11,9 @@ import { formatar } from '../../../lib/numeros'
 import { usePausa } from '../../../lib/pausa'
 import { somar } from '../ingredientes'
 import { semMarmita } from '../marmita'
+import { preparosAbertos } from '../preparo'
 import { macrosDaRefeicao, SLOTS } from '../semana'
-import { AvisoVetadas, ondeEstao, preparosAbertos } from './DiaDeCozinhar'
+import { AvisoVetadas, ondeEstao } from './DiaDeCozinhar'
 import { PainelDiferente } from './PainelDiferente'
 import { kcal, Linha, Lista, ListaDeItens, Nota, Subtitulo, Totais } from './partes'
 import { AcoesDaRefeicao, Registrada } from './Refeicao'
@@ -66,7 +67,7 @@ export function Dia({ perfil, cardapio }: { perfil: Perfil; cardapio: Cardapio &
   const aviso = dia ? avisoDoDia(dia, dieta) : ''
   const marmita = dieta.modo === 'marmita' && !semMarmita(dias)
   const prontas = guardadas.geladeira + guardadas.freezer
-  const proximo = marmita ? preparosAbertos([...passados, ...dias], hoje, dieta)[0] : undefined
+  const proximo = marmita ? preparosAbertos([...passados, ...dias], hoje, dieta, feitas)[0] : undefined
   const quando = proximo && (proximo.dia <= hoje ? 'Hoje' : dataPorExtenso(proximo.dia).split(',')[0]!)
   const base = { data: hoje, hoje, dieta, proprios }
   return (
@@ -100,7 +101,7 @@ export function Dia({ perfil, cardapio }: { perfil: Perfil; cardapio: Cardapio &
           </Cartao>
         )}
 
-        {marmita && prontas > 0 && (
+        {prontas > 0 && (
           <Cartao aria-label="Marmitas" className="mt-3 py-4">
             <p className="text-[19px] font-semibold">
               {prontas === 1 ? 'Resta 1 marmita' : `Restam ${prontas} marmitas`}

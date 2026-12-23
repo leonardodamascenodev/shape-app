@@ -156,3 +156,27 @@ test('prato comum no lugar da marmita, só daquela vez: sobrevive à mudança de
 test('a escolha padrão', () => {
   expect(MARMITA_PADRAO).toEqual({ carbo: 'arroz', proteinas: ['frango', 'moida'], legumes: ['cenoura'], quantas: 14, dias: [0, 3] })
 })
+
+test.each([7, 5] as const)('com %i, as duas proteínas vão para os potes, e o jantar repete o almoço', (quantas) => {
+  for (const proteinas of [['frango', 'moida'], ['frango', 'sardinha']] as const) {
+    const dias = gerarMarmitas('2026-01-04', comMarmita({ quantas, proteinas: [...proteinas] }), MANTER)
+    const potes = daReceita(dias).filter((r) => r.marmita!.cozinhar)
+    expect(new Set(potes.map((r) => r.prato)).size).toBe(2)
+    for (const d of dias) expect(new Set(daReceita([d]).map((r) => r.prato)).size).toBe(1)
+    expect(daReceita(dias).filter((r) => carneVermelha(r.itens)).length).toBeLessThanOrEqual(4)
+  }
+  const ovo = gerarMarmitas('2026-01-04', comMarmita({ quantas, proteinas: ['ovo-cozido', 'moida'] }), MANTER)
+  for (const d of ovo) expect(d.refeicoes.filter((r) => r.prato === 'marmita-ovo-cozido').length).toBeLessThanOrEqual(1)
+})
+
+test('ovo trocado só uma vez continua em unidades quando a meta muda', () => {
+  const com = structuredClone(semana)
+  const i = com[0]!.refeicoes.findIndex((r) => r.slot === 'almoco')
+  com[0]!.refeicoes[i] = opcoesDeTroca(com[0]!.refeicoes[i]!, comMarmita(), Infinity).find((r) => r.prato === 'marmita-ovo-cozido')!
+  for (const meta of [MANTER, GANHAR]) {
+    const novos = reporcionarMarmitas(com, comMarmita(), meta)!
+    const ovo = novos[0]!.refeicoes[i]!
+    expect([50, 90, 130]).toContain(ovo.itens.find((x) => x.id === 'ovo-cozido')!.g)
+    expect(new Set(daReceita(novos).filter((r) => r !== ovo).map((r) => r.itens.map((x) => x.g).join())).size).toBe(1)
+  }
+})

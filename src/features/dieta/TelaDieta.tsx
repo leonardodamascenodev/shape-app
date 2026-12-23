@@ -6,7 +6,7 @@ import { dataValida, useHoje } from '../../lib/datas'
 import { semMarmita } from './marmita'
 import { SLOT_IDS } from './semana'
 import { Dia } from './telas/Dia'
-import { DiaDeCozinhar } from './telas/DiaDeCozinhar'
+import { DiaDeCozinhar, Guardadas } from './telas/DiaDeCozinhar'
 import { Numeros } from './telas/Numeros'
 import { EditarResposta, PERGUNTAS_DIETA, perguntasDe, PrimeirasPerguntas, RESPOSTAS_INICIAIS } from './telas/Perguntas'
 import { TelaRefeicao } from './telas/Refeicao'
@@ -45,7 +45,11 @@ export function TelaDieta({ perfil, sub }: { perfil: Perfil; sub: string | null 
   }
   if (tela === 'semana') return <Semana dieta={dieta} dias={dias} hoje={hoje} />
   if (tela === 'cozinhar' && dieta.modo === 'marmita' && !semMarmita(dias)) return <DiaDeCozinhar key={a} cardapio={{ ...cardapio, dieta }} qual={a} />
-  if (tela === 'cozinhar') return <OQueCozinhar dias={[...passados, ...dias]} hoje={hoje} />
+  if (tela === 'cozinhar') return (
+    <OQueCozinhar dias={[...passados, ...dias]} hoje={hoje}>
+      <Guardadas guardadas={cardapio.guardadas} hoje={hoje} />
+    </OQueCozinhar>
+  )
   if (tela === 'numeros') return <Numeros perfil={perfil} dieta={dieta} />
   if (tela === 'dia' && dataValida(a) && a < hoje) return <DiaPassado key={a} data={a} hoje={hoje} plano={passados.find((d) => d.data === a)} dieta={dieta} proprios={proprios} />
   const slot = SLOT_IDS.find((s) => s === b)

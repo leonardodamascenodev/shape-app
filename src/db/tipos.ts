@@ -2,7 +2,7 @@ import type { MedidaDaPanela } from '../features/dieta/casa'
 import type { Alimento, IngredienteId, Macros } from '../features/dieta/ingredientes'
 import type { TrocasDeAlimento } from '../features/dieta/pratos'
 import type { Restricao } from '../features/dieta/marcas'
-import type { EscolhaMarmita, Modo, Preferencias, Quantas, Slot } from '../features/dieta/semana'
+import type { EscolhaMarmita, Modo, Preferencias, Quantas, Refeicao, Slot } from '../features/dieta/semana'
 import type { ItemSessao } from '../features/treino/cargas'
 import type { Experiencia, Limitacao, Minutos, Preferencia, Treino, TreinoId } from '../features/treino/plano'
 import type { DataLocal } from '../lib/datas'
@@ -114,12 +114,11 @@ export type RespostasDieta = {
 }
 
 export type Lugar = 'geladeira' | 'freezer'
-/** As marmitas feitas num dia. As que restam são os potes, menos os registros que saíram deles, menos as tiradas. */
+/** As marmitas feitas num dia. As que restam são os potes menos os registros que saíram deles. */
 export type Leva = {
   dia: DataLocal
-  potes: { data: DataLocal; slot: Slot; onde: Lugar; itens: IngredienteId[] }[]
-  /** Dadas, perdidas ou jogadas fora. */
-  tiradas: Record<Lugar, number>
+  /** O que há de verdade em cada pote: mudar o cardápio não muda a comida pronta. */
+  potes: { data: DataLocal; slot: Slot; onde: Lugar; refeicao: Refeicao }[]
 }
 export type Dieta = RespostasDieta & {
   id: 'eu'

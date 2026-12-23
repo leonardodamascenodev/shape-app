@@ -2,7 +2,7 @@ import { diaDaSemana, somarDias, type DataLocal } from '../../lib/datas'
 import { alimentoDe, cabe, ingrediente, macrosDe, somar, type Filtro, type IngredienteId, type Macros } from './ingredientes'
 import { falta, fechou, MAXIMO_NO_PRATO, resolver, type Alvo, type Falta } from './porcoes'
 import { carneVermelha, idDaMarmita, itemPronto, PARTES, prepararPrato, PRATO, PRATOS, PRATOS_DA_MARMITA, temFruta, type ItemPronto, type PratoPronto, type TipoPrato } from './pratos'
-import { comoEsta, COTAS, DIAS_NA_GELADEIRA, gerarBloco, macrosDaRefeicao, montarRefeicao, OVOS_NO_DIA, slotsDe, SLOTS, sortear, VERMELHAS_NA_SEMANA, type DiaPlano, type EscolhaMarmita, type Preferencias, type Refeicao, type Slot } from './semana'
+import { comoEsta, COTAS, DIAS_NA_GELADEIRA, gerarBloco, macrosDaRefeicao, montarRefeicao, refeicaoPermitida, OVOS_NO_DIA, slotsDe, SLOTS, sortear, VERMELHAS_NA_SEMANA, type DiaPlano, type EscolhaMarmita, type Preferencias, type Refeicao, type Slot } from './semana'
 
 export type { EscolhaMarmita }
 export const MARMITA_PADRAO: EscolhaMarmita = { carbo: 'arroz', proteinas: ['frango', 'moida'], legumes: ['cenoura'], quantas: 14, dias: [0, 3] }
@@ -93,11 +93,22 @@ const ehPote = (data: DataLocal, slot: Slot, quantas: EscolhaMarmita['quantas'])
 
 const vermelha = (id: IngredienteId) => carneVermelha([{ id }])
 /** Almoço e jantar de cada dia. */
-function distribuir(e: EscolhaMarmita, quantos: number): [IngredienteId, IngredienteId][] {
+function distribuir(e: EscolhaMarmita, datas: readonly DataLocal[]): [IngredienteId, IngredienteId][] {
+  const quantos = datas.length
   const [a, b = a] = e.proteinas as [IngredienteId, IngredienteId?]
   const [primeira, segunda] = b === 'ovo-cozido' || vermelha(b) ? [a, b] : [b, a]
   // Frango com carne vermelha: ela fica em menos de um terço das refeições.
   const poucas = primeira === 'frango' && vermelha(segunda) ? Math.max(1, Math.round((VERMELHAS_NA_SEMANA * quantos) / 7)) : quantos
+  if (e.quantas <= 7) {
+    // Só o almoço vai para o pote: as duas proteínas se revezam nele, e o jantar repete a do dia. Ovo, uma vez só.
+    const potes = datas.filter((d) => ehPote(d, 'almoco', e.quantas))
+    const n = potes.length < 2 ? 0 : poucas < quantos ? Math.max(1, Math.round(poucas / 2)) : Math.floor(potes.length / 2)
+    return datas.map((d) => {
+      const i = potes.indexOf(d)
+      const doDia = i >= 0 && Math.floor(((i + 1) * n) / potes.length) > Math.floor((i * n) / potes.length) ? segunda : primeira
+      return [doDia, doDia !== 'ovo-cozido' ? doDia : doDia === primeira ? segunda : primeira]
+    })
+  }
   return Array.from({ length: quantos }, (_, i) => [primeira, Math.floor(((i + 1) * poucas) / quantos) > Math.floor((i * poucas) / quantos) ? segunda : primeira])
 }
 
@@ -106,7 +117,7 @@ function distribuir(e: EscolhaMarmita, quantos: number): [IngredienteId, Ingredi
 /** Carboidrato, feijão, proteína e legume. */
 type Gramas = { carbo: number; feijao: number; proteina: number; legume: number }
 
-type Marmita = { slot: Slot; proteina: IngredienteId; legume: IngredienteId | undefined; carbo: IngredienteId; feijao: IngredienteId | undefined; cozinhar: DataLocal | null }
+type Marmita = { slot: Slot; proteina: IngredienteId; legume: IngredienteId | undefined; carbo: IngredienteId | undefined; feijao: IngredienteId | undefined; cozinhar: DataLocal | null }
 type Lugar = { fixa: Refeicao } | { marmita: Marmita } | { slot: Slot; pronto: PratoPronto }
 type DiaMontado = Pick<DiaPlano, 'data' | 'bloco' | 'semOpcao'> & { lugares: Lugar[] }
 
@@ -125,7 +136,8 @@ export function montarMarmita({ slot, proteina, legume, carbo, feijao, cozinhar 
   const itens = receita.itens.flatMap((i, n) => (escolhidos[n] ? [{ ...i, de: [escolhidos[n]] }] : []))
   const nome = ['{0}', '{1}', '{2}', '{3}'].slice(0, itens.length).join(', ').replace(/, (\{\d\})$/, ' e $1')
   const pronto = prepararPrato({ ...receita, itens, nome }, { restricoes: [], naoComo: [] })!
-  const r = montarRefeicao(slot, pronto, pronto.itens.map((i) => g[papelDe(i.id, proteina)]))
+  // Ovo é por unidade: vale a quantidade mais próxima.
+  const r = montarRefeicao(slot, pronto, pronto.itens.map((i) => (i.id === 'ovo-cozido' ? emDezenas(itemPronto(i.id, g.proteina, { max: 200 })).g : g[papelDe(i.id, proteina)])))
   if (!cozinhar) return { ...r, marmita: { cozinhar } }
   const freezer = vaiAoFreezer(data, cozinhar)
   const naHora = entraNaHora(proteina, freezer) ? PASSO_NA_HORA[proteina] : undefined
@@ -150,7 +162,7 @@ function candidatos(marmitas: Marmita[], alvo: Alvo, p: Preferencias): Gramas[] 
   const daProteina = comOvo ? [50, 90, 130] : sequencia(50, maxProteina)
   const legumes = legume ? [alvo.kcal < 1700 ? 80 : 100] : [0]
   const lista: { g: Gramas; custo: number }[] = []
-  for (const c of cabe(carbo, p) ? sequencia(80, topo(carbo)) : [0]) {
+  for (const c of carbo ? sequencia(80, topo(carbo)) : [0]) {
     for (const f of feijao ? sequencia(60, Math.floor((210 * grande) / 10) * 10) : [0]) {
       for (const proteina of daProteina) {
         for (const l of legumes) {
@@ -233,11 +245,13 @@ export const chaveDo = (data: DataLocal, slot: Slot): string => `${data}:${slot}
 /**
  * De `inicio` até o fim da próxima semana inteira. A semana começa no primeiro dia de cozinhar; se `inicio` cai
  * no meio, vem antes uma semana curta. `fixos` são refeições que ficam como estão: o que já foi para o pote.
+ * `ontem` são as da véspera, que não muda: o café, o lanche e a ceia dela contam entre as 2 opções.
  * `passou` são as de hoje cuja hora já foi: não vale cozinhar um pote para elas.
  */
-export function gerarMarmitas(inicio: DataLocal, p: Preferencias, alvo: Alvo, { semente = '', fixos = new Map(), passou = new Set() }: { semente?: string; fixos?: ReadonlyMap<string, Refeicao>; passou?: ReadonlySet<string> } = {}): DiaPlano[] {
+export function gerarMarmitas(inicio: DataLocal, p: Preferencias, alvo: Alvo, { semente = '', fixos = new Map(), passou = new Set(), ontem = [] }: { semente?: string; fixos?: ReadonlyMap<string, Refeicao>; passou?: ReadonlySet<string>; ontem?: readonly Refeicao[] } = {}): DiaPlano[] {
   const e = escolhaPossivel(p)
   if (!e) return gerarBloco(inicio, p, alvo, { semente })
+  const carbo = cabe(e.carbo, p) ? e.carbo : undefined
   const feijao = [e.feijao, ...PARTES.feijao].find((id) => id !== undefined && PARTES.feijao.includes(id) && cabe(id, p))
   const curta = (Math.min(...e.dias) - diaDaSemana(inicio) + 7) % 7
   const semanas = [...(curta ? [{ bloco: inicio, n: curta }] : []), { bloco: somarDias(inicio, curta), n: 7 }]
@@ -247,15 +261,22 @@ export function gerarMarmitas(inicio: DataLocal, p: Preferencias, alvo: Alvo, { 
   const semOpcao = slots.filter((s) => SLOTS[s].tipo !== 'principal' && !porTipo[SLOTS[s].tipo as 'cafe'].length)
   const queridos = (id: string) => p.favoritas.includes(id) || Object.values(p.trocasDeRefeicao).includes(id)
   /** Duas opções de cada: uma nos dias pares, outra nos ímpares. */
-  const sortearPares = () => {
-    const par = (lista: PratoPronto[]) => lista.map((x) => [r() - (queridos(x.prato.id) ? 0.4 : 0), x] as const).sort((a, b) => a[0] - b[0]).slice(0, 2).map((x) => x[1])
+  const fica = new Set([...ontem, ...slots.flatMap((s) => fixos.get(chaveDo(inicio, s)) ?? [])].map((x) => x.prato))
+  const sortearPares = (livre = false) => {
+    const par = (lista: PratoPronto[]) => {
+      const sorteados = lista.map((x) => [r() - (queridos(x.prato.id) ? 0.4 : 0), x] as const).sort((a, b) => a[0] - b[0]).map((x) => x[1])
+      const ja = livre ? undefined : sorteados.find((x) => fica.has(x.prato.id))
+      const nova = sorteados.find((x) => x !== ja)
+      if (!ja || !nova) return sorteados.slice(0, 2)
+      return ontem.length ? [nova, ja] : [ja, nova]
+    }
     return { cafe: par(porTipo.cafe), lanche: par(porTipo.lanche), ceia: par(porTipo.ceia) }
   }
   type Pares = ReturnType<typeof sortearPares>
 
   const montar = (pares: Pares): DiaMontado[] =>
     semanas.flatMap(({ bloco, n }) =>
-      distribuir(e, n).map((proteinas, i) => {
+      distribuir(e, Array.from({ length: n }, (_, i) => somarDias(bloco, i))).map((proteinas, i) => {
         const data = somarDias(bloco, i)
         const lugares = slots.flatMap((slot): Lugar[] => {
           const fixa = fixos.get(chaveDo(data, slot))
@@ -270,7 +291,7 @@ export function gerarMarmitas(inicio: DataLocal, p: Preferencias, alvo: Alvo, { 
           const proteina = proteinas[slot === 'almoco' ? 0 : 1]
           const legume = e.legumes[(e.proteinas.length > 1 ? e.proteinas.indexOf(proteina) : slot === 'almoco' ? 0 : 1) % (e.legumes.length || 1)]
           const cozinhar = ehPote(data, slot, e.quantas) && !passou.has(chaveDo(data, slot)) ? diaDeCozinhar(data, e.dias, inicio) : null
-          return [{ marmita: { slot, proteina, legume, carbo: e.carbo, feijao, cozinhar } }]
+          return [{ marmita: { slot, proteina, legume, carbo, feijao, cozinhar } }]
         })
         return { data, bloco, semOpcao, lugares }
       }),
@@ -303,7 +324,8 @@ export function gerarMarmitas(inicio: DataLocal, p: Preferencias, alvo: Alvo, { 
   }
   for (let t = 0; t < 3 && !pronta(); t++) {
     tentar(dias, aosPoucos(lista))
-    dias = montar(sortearPares())
+    // Fechar a conta vale mais do que repetir o café da véspera.
+    dias = montar(sortearPares(true))
   }
   return melhor!.dias
 }
@@ -319,7 +341,7 @@ function lerMarmita(r: Refeicao): Marmita | null {
   const ids = r.itens.map((i) => i.id)
   const proteina = ids.find((id) => idDaMarmita(id) === r.prato)
   const carbo = ids.find((id) => PARTES.carbo.includes(id))
-  if (!r.marmita || !proteina || !carbo) return null
+  if (!r.marmita || !proteina) return null
   return { slot: r.slot, proteina, carbo, feijao: ids.find((id) => PARTES.feijao.includes(id)), legume: ids.find((id) => PARTES.legume.includes(id)), cozinhar: r.marmita.cozinhar }
 }
 
@@ -330,6 +352,7 @@ function lerMarmita(r: Refeicao): Marmita | null {
 export function reporcionarMarmitas(dias: readonly DiaPlano[], p: Preferencias, alvo: Alvo, cozidas: ReadonlySet<string> = new Set()): DiaPlano[] | null {
   const montados: DiaMontado[] = []
   let atual = null as Gramas | null
+  let deOvo = false
   for (const { data, bloco, semOpcao, refeicoes } of dias) {
     const lugares: Lugar[] = []
     for (const r of refeicoes) {
@@ -339,7 +362,11 @@ export function reporcionarMarmitas(dias: readonly DiaPlano[], p: Preferencias, 
       }
       const marmita = lerMarmita(r)
       if (marmita) {
-        atual ??= gramasDe(r)
+        // O ovo anda por unidade: só dá o exemplo se não houver outra.
+        if (!atual || (deOvo && marmita.proteina !== 'ovo-cozido')) {
+          atual = gramasDe(r)
+          deOvo = marmita.proteina === 'ovo-cozido'
+        }
         lugares.push({ marmita })
         continue
       }
@@ -364,11 +391,30 @@ export function outrasMarmitas(atual: Refeicao, p: Preferencias, data: DataLocal
   if (!m) return []
   const g = gramasDe(atual)
   const cozinhar = pronta ? null : m.cozinhar
-  return opcoesDaEscolha(p).proteina.filter((id) => id !== m.proteina).map((proteina) => {
-    // Ovo é por unidade: vale a quantidade mais próxima.
-    const certa = emDezenas(itemPronto(proteina, g.proteina, { max: 200 })).g
-    return montarMarmita({ ...m, proteina, cozinhar }, { ...g, proteina: proteina === 'ovo-cozido' ? certa : g.proteina }, data)
-  })
+  return opcoesDaEscolha(p).proteina.filter((id) => id !== m.proteina).map((proteina) => montarMarmita({ ...m, proteina, cozinhar }, g, data))
+}
+
+/** O mesmo prato sem o pote: feito na hora. */
+export function semPote(r: Refeicao, data: DataLocal): Refeicao {
+  const m = lerMarmita(r)
+  return m ? montarMarmita({ ...m, cozinhar: null }, gramasDe(r), data) : r
+}
+
+/** As marmitas que cabem onde há um prato comum, com a receita das outras da semana. Com `pronta`, o pote já existe: a nova é feita na hora. */
+export function marmitasPara(dias: readonly DiaPlano[], data: DataLocal, slot: Slot, p: Preferencias, hoje: DataLocal, pronta = false): Refeicao[] {
+  const e = escolhaPossivel(p)
+  const outras = dias.flatMap((d) => d.refeicoes.flatMap((r) => (lerMarmita(r) && (d.data !== data || r.slot !== slot) ? [{ longe: Math.abs(Date.parse(d.data) - Date.parse(data)), r }] : []))).sort((a, b) => a.longe - b.longe).map((x) => x.r)
+  const modelo = outras.find((r) => r.prato !== idDaMarmita('ovo-cozido')) ?? outras[0]
+  if (!e || !modelo) return []
+  const dia = diaDeCozinhar(data, e.dias, hoje)
+  const cozinha = e.dias.includes(diaDaSemana(dia)) || outras.some((r) => r.marmita!.cozinhar === dia)
+  const cozinhar = !pronta && ehPote(data, slot, e.quantas) && cozinha ? dia : null
+  const m = lerMarmita(modelo)!
+  const { proteina } = opcoesDaEscolha(p)
+  return [...e.proteinas, ...proteina.filter((id) => !e.proteinas.includes(id))].map((id) => {
+    const igual = outras.find((r) => r.prato === idDaMarmita(id))
+    return montarMarmita({ ...m, ...(igual && { legume: lerMarmita(igual)!.legume }), proteina: id, slot, cozinhar }, gramasDe(modelo), data)
+  }).filter((r) => refeicaoPermitida(r, p))
 }
 
 export const semMarmita = (dias: readonly DiaPlano[]): boolean => !dias.some((d) => d.refeicoes.some((r) => r.marmita))

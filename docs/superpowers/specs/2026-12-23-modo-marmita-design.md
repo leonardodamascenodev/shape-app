@@ -32,7 +32,8 @@ Começa no primeiro dia de cozinhar. Entre hoje e esse dia, uma semana curta, co
 ## Dia de cozinhar
 - Uma tela: total pronto, cru aproximado, ordem do preparo, "coloque em cada pote", o que vai para a geladeira e para o freezer.
 - **Peso cru:** conta com a TACO, que traz o mesmo alimento cru e cozido. Grãos pela energia, carnes pela proteína. Legumes e raízes ficam sem peso cru: ali os valores da tabela não permitem a conta.
-- **Guardei as marmitas** cria o contador. "Comi" tira uma; desfazer devolve. "Tirar uma" serve para a que foi dada ou jogada fora.
+- **Guardei as marmitas** cria o contador, e cada pote guarda a refeição que há nele: mudar a semana, a meta ou o modo não muda a comida pronta. "Comi" tira uma; desfazer devolve. "Tirar uma" serve para a que foi dada ou jogada fora, e aquela refeição passa a ser feita na hora.
+- Com 7 ou 5 marmitas, as duas proteínas se revezam no pote do almoço, e o jantar repete a do dia.
 
 ## O que continua
 - Os outros três modos não mudam. Quem já usa a dieta vê "Mudar para Marmita" e pode dispensar.
