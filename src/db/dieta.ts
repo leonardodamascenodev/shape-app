@@ -174,7 +174,7 @@ export async function trocarUmAlimento(data: DataLocal, slot: Slot, de: Ingredie
 
 const idDe = (data: DataLocal, slot: Slot) => `${data}:${slot}`
 
-export const itensDoPlano = (r: Refeicao): ItemComido[] =>
+export const itensDoPlano = (r: Pick<Refeicao, 'itens'>): ItemComido[] =>
   r.itens.map(({ id, ...i }) => ({ ...i, alimento: ingrediente(id).alimento, nome: ingrediente(id).nome }))
 
 /** "Comi": grava a refeição do plano. Um segundo toque não grava de novo. */
@@ -200,7 +200,7 @@ export async function apagarRegistro(id: string): Promise<void> {
 }
 
 export async function criarAlimento(a: Omit<AlimentoProprio, 'id' | 'fonte'>): Promise<AlimentoProprio> {
-  const novo: AlimentoProprio = { ...a, id: `meu:${Date.now()}`, fonte: 'Rótulo' }
+  const novo: AlimentoProprio = { ...a, id: `meu:${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, fonte: 'Rótulo' }
   await banco.alimentos.add(novo)
   return novo
 }
@@ -227,5 +227,5 @@ export function perguntarVolta(perfil: Perfil, hoje: DataLocal, ultimoTreino: Da
   const { pausa } = perfil
   if (!pausa) return false
   if (pausa.volta) return hoje >= pausa.volta
-  return !!ultimoTreino && ultimoTreino >= pausa.desde
+  return !!ultimoTreino && ultimoTreino > pausa.desde
 }

@@ -146,6 +146,15 @@ export const INGREDIENTE_IDS = Object.keys(INGREDIENTES) as IngredienteId[]
 export const ingrediente = (id: IngredienteId): Ingrediente => INGREDIENTES[id]
 export const ehIngrediente = (id: unknown): id is IngredienteId => typeof id === 'string' && Object.hasOwn(INGREDIENTES, id)
 
+const ROTULOS: Partial<Record<IngredienteId, string>> = {
+  minas: 'queijo minas', mussarela: 'muçarela', tapioca: 'tapioca com manteiga', goma: 'tapioca', 'pao-integral': 'pão de forma integral', ovo: 'ovos', panela: 'carne de panela', merluza: 'peixe',
+}
+/** Nome solto, para listas de escolha. */
+export const rotulo = (id: IngredienteId): string => {
+  const nome = ROTULOS[id] ?? ingrediente(id).curto
+  return nome.charAt(0).toUpperCase() + nome.slice(1)
+}
+
 export function alimentoDe(id: IngredienteId): Alimento {
   return ALIMENTOS.get(INGREDIENTES[id].alimento)!
 }

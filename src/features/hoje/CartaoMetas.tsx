@@ -1,8 +1,9 @@
+import type { ReactNode } from 'react'
 import { Cartao } from '../../components/controles'
 import type { Metas } from '../../lib/metas'
 import { formatar } from '../../lib/numeros'
 
-export function CartaoMetas({ metas }: { metas: Metas }) {
+export function CartaoMetas({ metas, children }: { metas: Metas; children?: ReactNode }) {
   const macros = [
     { nome: 'Proteína', g: metas.proteina },
     { nome: 'Carboidrato', g: metas.carbo },
@@ -23,6 +24,7 @@ export function CartaoMetas({ metas }: { metas: Metas }) {
           </div>
         ))}
       </dl>
+      {children}
     </Cartao>
   )
 }

@@ -48,7 +48,7 @@ export const PREFERENCIAS: Record<Preferencia, { nome: string; detalhe: string }
   misto: { nome: 'Misto', detalhe: 'Barra, halteres e máquinas.' },
 }
 
-function Escolha<T extends string | number>(p: {
+export function Escolha<T extends string | number>(p: {
   opcoes: { valor: T; nome: string; detalhe?: string }[]
   valor: T | null
   aoEscolher: (v: T) => void
@@ -65,7 +65,7 @@ function Escolha<T extends string | number>(p: {
   )
 }
 
-function Varias<T extends string>(p: { textos: Record<T, string>; valor: T[]; aoMudar: (v: T[]) => void }) {
+export function Varias<T extends string>(p: { textos: Record<T, string>; valor: T[]; aoMudar: (v: T[]) => void }) {
   return (
     <div className="space-y-3">
       {(Object.keys(p.textos) as T[]).map((v) => {

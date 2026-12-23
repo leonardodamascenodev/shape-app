@@ -5,6 +5,7 @@ import { Aviso, BotaoSecundario } from '../../components/controles'
 import { Tela } from '../../components/Tela'
 import { recalcularMetas } from '../../db/acoes'
 import { banco } from '../../db/banco'
+import { metasVigentes } from '../../db/dieta'
 import type { Perfil } from '../../db/tipos'
 import { useAcao } from '../../lib/acao'
 import { dataPorExtenso, paraDate } from '../../lib/datas'
@@ -54,9 +55,10 @@ export function TelaAjustes({ perfil, sub }: { perfil: Perfil; sub: string | nul
   const dados = useLiveQuery(async () => ({
     pesoKg: (await banco.pesos.orderBy('data').last())?.kg ?? perfil.metas.pesoBase,
     config: await banco.config.get('eu'),
+    dieta: await banco.dieta.get('eu'),
   }))
   if (!dados) return null
-  const { pesoKg, config } = dados
+  const { pesoKg, config, dieta } = dados
 
   if (sub === 'guia') return <GuiaIniciante perfil={perfil} voltar={{ href: '#/ajustes', nome: 'Ajustes' }} />
   if (sub === 'backup') return <TelaBackup config={config} />
@@ -86,7 +88,7 @@ export function TelaAjustes({ perfil, sub }: { perfil: Perfil; sub: string | nul
       </ul>
 
       <h2 className="mt-9 mb-4 text-[22px] font-bold tracking-tight">Suas metas</h2>
-      <ContaDasMetas perfil={perfil} metas={perfil.metas} />
+      <ContaDasMetas perfil={perfil} metas={metasVigentes(perfil, dieta)} gravidez={dieta?.saude.includes('gravidez')} />
       {pesoKg !== perfil.metas.pesoBase && (
         <BotaoSecundario className="mt-4 w-full" disabled={ocupado} onClick={() => void executar(recalcularMetas)}>
           Recalcular com {formatar(pesoKg)} kg

@@ -1,21 +1,66 @@
-import { Peca } from '../../components/Peca'
-import { TelaEmBreve } from '../../components/TelaEmBreve'
+import { useState } from 'react'
+import { BotaoPrincipal } from '../../components/controles'
+import { Tela } from '../../components/Tela'
+import type { Perfil } from '../../db/tipos'
+import { dataValida, useHoje } from '../../lib/datas'
+import { SLOT_IDS } from './semana'
+import { Dia } from './telas/Dia'
+import { Numeros } from './telas/Numeros'
+import { EditarResposta, PERGUNTAS_DIETA, PrimeirasPerguntas } from './telas/Perguntas'
+import { TelaRefeicao } from './telas/Refeicao'
+import { Respostas } from './telas/Respostas'
+import { DiaPassado, OQueCozinhar, Semana } from './telas/Semana'
+import { SUGESTAO } from './telas/textos'
+import { useCardapio } from './telas/useCardapio'
 
-export function TelaDieta() {
+function Abertura({ aoComecar }: { aoComecar: () => void }) {
   return (
-    <TelaEmBreve titulo="Dieta" frase="Pese a comida, digite os gramas e veja as calorias e os macros na hora.">
-      <rect x="69" y="212" width="220" height="60" rx="18" className="fill-peca-2" />
-      <rect x="134" y="228" width="90" height="28" rx="8" className="fill-superficie" />
-      <rect x="49" y="192" width="260" height="14" rx="7" className="fill-peca-1" />
-      <Peca de={{ y: -70 }}>
-        <path d="M79 100H279A100 86 0 0 1 79 100Z" className="fill-acento" />
-      </Peca>
-      <Peca ordem={2} de={{ y: -90 }}>
-        <path d="M100 92A36 36 0 0 1 172 92Z" className="fill-peca-1" />
-      </Peca>
-      <Peca ordem={3} de={{ y: -90 }}>
-        <path d="M180 92A40 52 0 0 1 260 92Z" className="fill-peca-2" />
-      </Peca>
-    </TelaEmBreve>
+    <Tela titulo="Dieta">
+      <p className="mt-4 text-[28px] leading-tight font-bold tracking-tight text-balance">Você não monta nada: o cardápio já vem calculado.</p>
+      <p className="mt-4 text-[19px] leading-snug text-texto-2">
+        Responda {PERGUNTAS_DIETA.length} perguntas. O app monta a semana com comida comum, diz os gramas de cada prato e o que cozinhar em cada dia. Você segue e marca o que comeu.
+      </p>
+      <BotaoPrincipal className="mt-8" onClick={aoComecar}>
+        Começar
+      </BotaoPrincipal>
+      <p className="mt-4 text-[16px] leading-snug text-texto-2">{SUGESTAO}</p>
+    </Tela>
   )
+}
+
+export function TelaDieta({ perfil, sub }: { perfil: Perfil; sub: string | null }) {
+  const hoje = useHoje()
+  const [respondendo, setRespondendo] = useState(false)
+  const cardapio = useCardapio(perfil, hoje)
+  if (!cardapio) return null
+  const { dieta, dias, feitas, proprios } = cardapio
+  if (!dieta) return respondendo ? <PrimeirasPerguntas aoSair={() => setRespondendo(false)} /> : <Abertura aoComecar={() => setRespondendo(true)} />
+
+  const [tela, a = '', b = ''] = sub?.split('/') ?? []
+  if (tela === 'respostas') {
+    const pergunta = PERGUNTAS_DIETA.find((p) => p.campo === a)
+    return pergunta ? <EditarResposta key={a} dieta={dieta} campo={pergunta.campo} /> : <Respostas dieta={dieta} />
+  }
+  if (tela === 'semana') return <Semana dieta={dieta} dias={dias} hoje={hoje} />
+  if (tela === 'cozinhar') return <OQueCozinhar dias={dias} hoje={hoje} />
+  if (tela === 'numeros') return <Numeros perfil={perfil} dieta={dieta} />
+  if (tela === 'dia' && dataValida(a) && a < hoje) return <DiaPassado key={a} data={a} dieta={dieta} proprios={proprios} />
+  const slot = SLOT_IDS.find((s) => s === b)
+  const dia = tela === 'refeicao' && dias.find((d) => d.data === a)
+  if (dia && slot) {
+    return (
+      <TelaRefeicao
+        key={`${a}${b}`}
+        data={dia.data}
+        hoje={hoje}
+        slot={slot}
+        dieta={dieta}
+        proprios={proprios}
+        refeicao={dia.refeicoes.find((r) => r.slot === slot)}
+        feita={dia.data === hoje ? feitas.find((f) => f.slot === slot) : undefined}
+        voltar={dia.data === hoje ? { href: '#/dieta', nome: 'Dieta' } : { href: '#/dieta/semana', nome: 'Semana' }}
+      />
+    )
+  }
+  return <Dia perfil={perfil} cardapio={{ ...cardapio, dieta }} />
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 
 /**
  * O instante atual, relido 4 vezes por segundo e ao voltar para o app. Quem conta
@@ -20,3 +20,17 @@ export function useAgora(): number {
   }, [])
   return agora
 }
+
+const minuto = () => Math.floor(Date.now() / 60_000) * 60_000
+function assinarMinuto(aoMudar: () => void) {
+  const timer = setInterval(aoMudar, 5_000)
+  document.addEventListener('visibilitychange', aoMudar)
+  window.addEventListener('pageshow', aoMudar)
+  return () => {
+    clearInterval(timer)
+    document.removeEventListener('visibilitychange', aoMudar)
+    window.removeEventListener('pageshow', aoMudar)
+  }
+}
+/** O minuto atual: só redesenha a tela quando ele vira. */
+export const useMinuto = (): number => useSyncExternalStore(assinarMinuto, minuto)
