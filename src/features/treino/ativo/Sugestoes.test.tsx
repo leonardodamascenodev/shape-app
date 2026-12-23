@@ -11,7 +11,7 @@ import { abrirApp, escrever, prepararApp, tocar } from '../../../testes'
 import type { ItemSessao } from '../cargas'
 import { trocarNaFicha } from '../edicao'
 import { EXERCICIOS, info } from '../exercicios'
-import { fazer, pularDescanso } from '../sessao'
+import { fazer, pularDescanso, tentar } from '../sessao'
 
 prepararApp()
 beforeEach(async () => {
@@ -77,6 +77,31 @@ test('no limite de 20, dá para tentar mesmo assim, com a meta da estimativa', a
   await tocar('Tentar 15 kg')
   // Intermediário: sobram 1 ou 2 no fim da série.
   await screen.findByText(/^15 kg × \d$/)
+  await semCartao()
+})
+
+test('menos de 4 na estimativa: avisa que ainda está pesada e recomenda trocar ou continuar', async () => {
+  await comHistorico('elevacao-lateral-polia', '12–15', 5, [20, 20, 20])
+  await banco.guias.update('elevacao-lateral-polia', { semIntermediario: true })
+  abrirApp()
+  const c = await cartao()
+  c.getByText(/10 kg ainda está pesado.*O melhor é trocar de exercício ou continuar com 5 kg/)
+  c.getByRole('button', { name: 'Trocar exercício' })
+  c.getByRole('button', { name: 'Tentar 10 kg' })
+  await tocar('Continuar com 5 kg')
+  await semCartao()
+  screen.getByText('5 kg × 20')
+})
+
+test('depois da tentativa, voltar à carga anterior está sempre à mão', async () => {
+  await comHistorico('triceps-corda', '10–12', 10, [20, 20, 20])
+  await banco.guias.update('triceps-corda', { semIntermediario: true })
+  await mudarSessao(tentar)
+  await serie(15, 9)
+  abrirApp()
+  ;(await cartao()).getByText(/Se pesou, dá para voltar/)
+  await tocar('Voltar a 10 kg')
+  await screen.findByText('10 kg × 20')
   await semCartao()
 })
 

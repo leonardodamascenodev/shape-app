@@ -1,9 +1,9 @@
 import { BotaoSecundario } from '../../../components/controles'
 import type { Guiado } from '../../../db/tipos'
-import { daMesmaFaixa, meta, ofereceVoltar, perguntaIntermediario, sugerir, validas, type ItemSessao, type Regras } from '../cargas'
+import { daMesmaFaixa, estimativa, meta, ofereceVoltar, perguntaIntermediario, POUCAS_NA_TENTATIVA, sugerir, validas, type ItemSessao, type Regras } from '../cargas'
 import { subida } from '../degraus'
 import { info } from '../exercicios'
-import { recusarVolta, refazerTeste, tentar, voltarCarga, type Sessao } from '../sessao'
+import { naoTentar, recusarVolta, refazerTeste, tentar, voltarCarga, type Sessao } from '../sessao'
 import { cargaDeTrabalho } from '../series'
 import { inicioDoNovoTeste } from '../teste'
 import { motivoDaCarga, textoCarga, textoDaVolta, textoSerie } from '../textos'
@@ -27,7 +27,7 @@ export function sugestaoDaVez(item: ItemSessao, anteriores: ItemSessao[], regras
   if (voltar) {
     const faltaram = meta({ ...item, feitas: [] }, anteriores, regras).n - validas(item)[0]!.n
     return {
-      texto: `A carga nova pesou: saíram ${faltaram} repetições a menos que a meta.`,
+      texto: faltaram >= 3 ? `A carga nova pesou: saíram ${faltaram} repetições a menos que a meta.` : 'Como foi com a carga nova? Se pesou, dá para voltar à anterior.',
       acoes: [{ rotulo: `Voltar a ${carga(voltar.kg)}`, aoTocar: () => mudar((s) => voltarCarga(s, voltar.kg, voltar.n, new Date())) }],
     }
   }
@@ -57,10 +57,13 @@ export function sugestaoDaVez(item: ItemSessao, anteriores: ItemSessao[], regras
     }
   }
   if (motivo === 'limite') {
+    if (item.semTentar) return null
+    const pesada = estimativa(ultima, subida(id, cargaDeTrabalho(ultima), regras), regras) < POUCAS_NA_TENTATIVA
     return {
       texto: motivoDaCarga(item, anteriores, regras),
       acoes: [
         { rotulo: 'Trocar exercício', aoTocar: aoTrocar },
+        ...(pesada ? [{ rotulo: `Continuar com ${carga(cargaDeTrabalho(ultima))}`, aoTocar: () => mudar(naoTentar) }] : []),
         { rotulo: `Tentar ${carga(subida(id, cargaDeTrabalho(ultima), regras).kg)}`, aoTocar: () => mudar(tentar) },
       ],
     }
@@ -72,7 +75,7 @@ export function CartaoSugestao({ sugestao, ocupado }: { sugestao: Sugestao; ocup
   return (
     <section aria-label="Sugestão" data-pergunta className="mt-3 rounded-[20px] bg-superficie px-4 py-3">
       <p className="text-[17px] leading-snug font-semibold">{sugestao.texto}</p>
-      <div className="mt-2 flex gap-2">
+      <div className={`mt-2 flex gap-2 ${sugestao.acoes.length > 2 ? 'flex-col' : ''}`}>
         {sugestao.acoes.map(({ rotulo, aoTocar }) => (
           <BotaoSecundario key={rotulo} className="flex-1 py-1 leading-tight" disabled={ocupado} onClick={aoTocar}>
             {rotulo}

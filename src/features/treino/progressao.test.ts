@@ -223,3 +223,16 @@ test('menor carga ainda pesada: oferece a troca em todo treino', () => {
   expect(pedeTroca(volta(barra(3), 30), [barra(9, 9, 9)], {})).toBe(false)
   expect(pedeTroca(barra(), [volta(barra(3, 3, 3), 30)], {})).toBe(false)
 })
+
+// ---- Tentar mesmo assim ----
+
+test('tentou antes da hora: sempre dá para voltar, mesmo sem queda e depois de mais séries', () => {
+  const antes = [triceps(10, 20, 20, 20)]
+  const n = meta({ ...triceps(0), tentar: true }, antes).n
+  const hoje = (...ns: number[]): ItemSessao => ({ ...triceps(15, ...ns), tentar: true })
+  expect(ofereceVoltar(hoje(n), antes, {})).toEqual({ kg: 10, n: 20 })
+  expect(ofereceVoltar(hoje(n + 2), antes, {})).toEqual({ kg: 10, n: 20 })
+  expect(ofereceVoltar(hoje(n, n), antes, {})).toEqual({ kg: 10, n: 20 })
+  // Sem série para fazer, não há o que mudar.
+  expect(ofereceVoltar(hoje(n, n, n), antes, {})).toBeNull()
+})

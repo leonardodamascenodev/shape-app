@@ -36,6 +36,8 @@ export type ItemSessao = ItemFicha & {
   voltar?: { kg: number; n: number; desde: string }
   /** "Tentar mesmo assim": sobe hoje, embora a estimativa não recomende. */
   tentar?: true
+  /** Preferiu continuar com a carga de agora: a oferta não volta neste treino. */
+  semTentar?: true
 }
 
 /** "6–8", "12" ou "40–60 s". */

@@ -167,13 +167,22 @@ export function meta(item: ItemSessao, historico: ItemSessao[], regras: Regras =
 
 const QUEDA_NA_PRIMEIRA = 3
 
-/** A carga subiu e a 1ª série saiu 3 ou mais repetições abaixo da meta: a carga anterior para as que faltam. */
+/** Com menos que isso na conta, a carga nova ainda está pesada demais para valer a tentativa. */
+export const POUCAS_NA_TENTATIVA = 4
+
+/**
+ * A carga subiu e a 1ª série saiu 3 ou mais repetições abaixo da meta: a carga anterior para as que faltam.
+ * Quem tentou antes da hora pode voltar depois de qualquer série, tenha saído como for.
+ */
 export function ofereceVoltar(item: ItemSessao, historico: ItemSessao[], regras: Regras): { kg: number; n: number } | null {
-  const [primeira, ...outras] = validas(item)
-  if (!primeira || outras.length || voltaDeCarga(item) || item.series + (item.extras ?? 0) < 2) return null
+  const feitas = validas(item)
+  const primeira = feitas[0]
+  if (!primeira || voltaDeCarga(item) || item.series + (item.extras ?? 0) <= feitas.length) return null
+  if (feitas.length > 1 && !item.tentar) return null
   const antes = { ...item, feitas: [] }
   const alvo = meta(antes, historico, regras)
-  if (sugerir(antes, historico, regras).motivo !== 'subir' || primeira.kg !== alvo.kg || alvo.n - primeira.n < QUEDA_NA_PRIMEIRA) return null
+  if (sugerir(antes, historico, regras).motivo !== 'subir' || feitas.at(-1)!.kg !== alvo.kg) return null
+  if (!item.tentar && alvo.n - primeira.n < QUEDA_NA_PRIMEIRA) return null
   const ultima = daMesmaFaixa(item, historico)[0]!
   const kg = cargaDeTrabalho(ultima)
   const proxima = subida(item.exercicio, kg, regras)

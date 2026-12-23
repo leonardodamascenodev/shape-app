@@ -1,4 +1,4 @@
-import { daMesmaFaixa, estimativa, faixa, meta, sugerir, topoPara, validas, voltaDeCarga, type ItemSessao, type Meta, type Recorde, type Regras, type Serie } from './cargas'
+import { daMesmaFaixa, estimativa, faixa, meta, POUCAS_NA_TENTATIVA, sugerir, topoPara, validas, voltaDeCarga, type ItemSessao, type Meta, type Recorde, type Regras, type Serie } from './cargas'
 import { subida } from './degraus'
 import { info, type Limitacao } from './exercicios'
 import { avisoDeFaixa, inicioDoTesteMarcado } from './edicao'
@@ -127,7 +127,9 @@ export function motivoDaCarga(item: ItemSessao, anteriores: ItemSessao[], regras
   }
   if (motivo === 'limite') {
     const proxima = subida(id, kg!, regras)
-    return `Você chegou a ${topoPara(item, proxima)}, mas ${textoCarga(id, proxima.kg)} ainda parece pesado: pela estimativa, sairiam ${estimativa(ultima, proxima, regras)}.`
+    const sairiam = estimativa(ultima, proxima, regras)
+    if (sairiam < POUCAS_NA_TENTATIVA) return `Você chegou a ${topoPara(item, proxima)}, mas ${textoCarga(id, proxima.kg)} ainda está pesado: pela estimativa, ${sairiam === 1 ? 'sairia só 1 repetição' : `sairiam só ${sairiam} repetições`}. O melhor é trocar de exercício ou continuar com ${textoCarga(id, kg!)}.`
+    return `Você chegou a ${topoPara(item, proxima)}, mas ${textoCarga(id, proxima.kg)} ainda parece pesado: pela estimativa, sairiam ${sairiam}.`
   }
   if (motivo === 'descer') return 'Três treinos abaixo da faixa. Reduza a carga e volte a subir.'
   if (motivo === 'tecnica') return 'Você bateu as repetições. Acerte a posição antes de subir a carga.'

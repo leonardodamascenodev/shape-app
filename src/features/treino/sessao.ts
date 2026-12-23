@@ -201,6 +201,7 @@ export const voltarCarga = (s: Sessao, kg: number, n: number, agora: Date): Sess
 
 /** Sobe hoje, embora a estimativa não recomende. */
 export const tentar = (s: Sessao): Sessao => noAtual(s, (i) => ({ ...i, tentar: true }))
+export const naoTentar = (s: Sessao): Sessao => noAtual(s, (i) => ({ ...i, semTentar: true }))
 
 /** A série mais recente, em qualquer exercício. */
 export function ultimaSerie(s: Sessao): { serie: Serie; indice: number } | null {
