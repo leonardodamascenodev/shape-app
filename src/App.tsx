@@ -7,9 +7,11 @@ import { BarraAbas } from './components/BarraAbas'
 import { ProtecaoErro, TelaErro } from './components/TelaErro'
 import { banco } from './db/banco'
 import { revisarFichas } from './db/revisao'
-import type { Perfil } from './db/tipos'
+import { testeAberto } from './db/gps'
+import type { Perfil, TesteGps } from './db/tipos'
 import { TelaAjustes } from './features/ajustes/TelaAjustes'
 import { TelaCoach } from './features/coach/TelaCoach'
+import { TesteAberto } from './features/corrida/TesteAberto'
 import { TelaDieta } from './features/dieta/TelaDieta'
 import { TelaHoje } from './features/hoje/TelaHoje'
 import { PortaInstalacao } from './features/instalar/PortaInstalacao'
@@ -96,15 +98,17 @@ type PropsConteudo = {
   perfil: ReturnType<typeof usePerfil>
   treino: Treino | undefined
   viva: boolean
+  /** O teste de GPS aberto; undefined enquanto o banco responde. */
+  gps: TesteGps | null | undefined
   aoResponder: (r: boolean) => void
 }
 
-function Conteudo({ perfil, treino, viva, aoResponder }: PropsConteudo) {
-  if (perfil === undefined || (perfil && perfil !== 'erro' && !treino)) return null
+function Conteudo({ perfil, treino, viva, gps, aoResponder }: PropsConteudo) {
+  if (perfil === undefined || (perfil && perfil !== 'erro' && (!treino || gps === undefined))) return null
   if (perfil === 'erro') return <TelaErro />
   return perfil ? (
     <ProtecaoErro>
-      <Abas perfil={perfil} {...treino!} viva={viva} />
+      {gps ? <TesteAberto key={gps.id} teste={gps} /> : <Abas perfil={perfil} {...treino!} viva={viva} />}
     </ProtecaoErro>
   ) : (
     <Onboarding aoResponder={aoResponder} />
@@ -120,6 +124,7 @@ export function App() {
     const [sessao, config] = await Promise.all([banco.emAndamento.get('eu'), banco.config.get('eu')])
     return { sessao, comBipe: config?.bipe !== false }
   })
+  const gps = useLiveQuery(async () => (await testeAberto()) ?? null)
   const {
     needRefresh: [temVersaoNova],
     updateServiceWorker,
@@ -159,11 +164,11 @@ export function App() {
         <div aria-hidden className="fixed inset-x-0 top-0 z-30 h-[env(safe-area-inset-top)] bg-black" />
         <PortaInstalacao instalado={estaInstalado()}>
           <ContextoAtualizacao value={atualizacao}>
-            <Conteudo perfil={perfil} treino={treino} viva={viva} aoResponder={setRespondendo} />
+            <Conteudo perfil={perfil} treino={treino} viva={viva} gps={gps} aoResponder={setRespondendo} />
           </ContextoAtualizacao>
         </PortaInstalacao>
         <AvisoAtualizacao
-          visivel={temVersaoNova && !respondendo && !treinando && !emAjustes}
+          visivel={temVersaoNova && !respondendo && !treinando && !gps && !emAjustes}
           noTopo={perfil === null}
           aoAtualizar={atualizacao.atualizar}
         />

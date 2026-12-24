@@ -2,7 +2,8 @@ import type { PontoGps } from '../../db/tipos'
 
 /** Percursos inventados, só para os testes: no meio do oceano, longe de qualquer lugar de verdade. */
 const ORIGEM = { lat: -30, lon: -25 }
-const GRAU = 111_320
+/** Metros por grau, com o raio médio da Terra. */
+const GRAU = 111_195.08
 
 type Lugar = [x: number, y: number]
 export const INICIO = Date.UTC(2026, 0, 8, 12)

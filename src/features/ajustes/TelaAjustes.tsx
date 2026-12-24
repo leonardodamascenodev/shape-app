@@ -10,6 +10,8 @@ import type { Perfil } from '../../db/tipos'
 import { useAcao } from '../../lib/acao'
 import { dataPorExtenso, paraDate } from '../../lib/datas'
 import { formatar } from '../../lib/numeros'
+import { Relatorio } from '../corrida/Relatorio'
+import { TelaGps } from '../corrida/TelaGps'
 import { GuiaIniciante } from '../iniciante/GuiaIniciante'
 import { ContaDasMetas } from '../onboarding/ContaDasMetas'
 import { DIAS, LIBERACAO, LIMITACOES_TEXTO, OBJETIVOS, PERGUNTAS, PREFERENCIAS, SINAIS_TEXTO } from '../onboarding/perguntas'
@@ -62,6 +64,9 @@ export function TelaAjustes({ perfil, sub }: { perfil: Perfil; sub: string | nul
 
   if (sub === 'guia') return <GuiaIniciante perfil={perfil} voltar={{ href: '#/ajustes', nome: 'Ajustes' }} />
   if (sub === 'backup') return <TelaBackup config={config} />
+  if (sub === 'gps') return <TelaGps />
+  const testeGps = /^gps\/(\d+)$/.exec(sub ?? '')
+  if (testeGps) return <Relatorio key={sub} id={Number(testeGps[1])} />
   const pergunta = EDITAVEIS.find((p) => sub === `perfil/${p.campo}`)
   if (pergunta) return <EditarPerfil key={pergunta.campo} perfil={perfil} pesoKg={pesoKg} pergunta={pergunta} />
 
@@ -74,6 +79,9 @@ export function TelaAjustes({ perfil, sub }: { perfil: Perfil; sub: string | nul
         </Linha>
         <Linha href="#/ajustes/guia" nome="Guia do iniciante">
           6 cards
+        </Linha>
+        <Linha href="#/ajustes/gps" nome="Teste de GPS">
+          Experimental
         </Linha>
       </ul>
       <VersaoInstalada />
