@@ -77,6 +77,72 @@ test('se o aparelho recusar a tela acesa, nada quebra', async () => {
   await new Promise((r) => setTimeout(r, 10))
 })
 
+/** Uma tela acesa como a do Safari: avisa quando o sistema solta o pedido. */
+function travas() {
+  const feitas: (EventTarget & { released: boolean; release: () => Promise<void> })[] = []
+  const request = vi.fn(async () => {
+    const t = Object.assign(new EventTarget(), {
+      released: false,
+      release: async () => {
+        t.released = true
+        t.dispatchEvent(new Event('release'))
+      },
+    })
+    feitas.push(t)
+    return t
+  })
+  definir('wakeLock', { request })
+  return { feitas, request }
+}
+const visivel = (valor: 'visible' | 'hidden') => Object.defineProperty(document, 'visibilityState', { value: valor, configurable: true })
+
+test('a tela acesa conta quando foi negada, e volta a tentar quando o app volta à frente', async () => {
+  const { useTelaAcesa } = await import('./telaAcesa')
+  definir('wakeLock', { request: vi.fn().mockRejectedValue(new Error('bateria fraca')) })
+  const { result } = renderHook(() => useTelaAcesa(true))
+  await waitFor(() => expect(result.current).toBe('negada'))
+  travas()
+  voltar()
+  await waitFor(() => expect(result.current).toBe('acesa'))
+})
+
+test('a tela acesa conta quando o sistema a derruba com o app na frente', async () => {
+  const { useTelaAcesa } = await import('./telaAcesa')
+  const { feitas } = travas()
+  const { result } = renderHook(() => useTelaAcesa(true))
+  await waitFor(() => expect(result.current).toBe('acesa'))
+  await act(() => feitas[0]!.release())
+  expect(result.current).toBe('caiu')
+  voltar()
+  await waitFor(() => expect(result.current).toBe('acesa'))
+})
+
+test('sair do app ou refazer o pedido não conta como queda', async () => {
+  const { useTelaAcesa } = await import('./telaAcesa')
+  const { feitas, request } = travas()
+  const vistos: string[] = []
+  renderHook(() => vistos.push(useTelaAcesa(true)))
+  await waitFor(() => expect(vistos.at(-1)).toBe('acesa'))
+  try {
+    visivel('hidden')
+    await act(() => feitas[0]!.release())
+  } finally {
+    visivel('visible')
+  }
+  voltar()
+  await waitFor(() => expect(request).toHaveBeenCalledTimes(2))
+  voltar() // ainda acesa: o pedido novo substitui o velho
+  await waitFor(() => expect(request).toHaveBeenCalledTimes(3))
+  await waitFor(() => expect(vistos.at(-1)).toBe('acesa'))
+  expect(vistos).not.toContain('caiu')
+})
+
+test('sem suporte e desligada têm nome próprio', async () => {
+  const { useTelaAcesa } = await import('./telaAcesa')
+  expect(renderHook(() => useTelaAcesa(true)).result.current).toBe('sem-suporte')
+  expect(renderHook(() => useTelaAcesa(false)).result.current).toBe('desligada')
+})
+
 test('o relógio se acerta sozinho ao voltar para o app', async () => {
   vi.useFakeTimers()
   vi.setSystemTime(1000)

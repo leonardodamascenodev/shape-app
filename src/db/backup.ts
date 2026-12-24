@@ -6,7 +6,8 @@ import { TREINO_IDS } from '../features/treino/plano'
 import { RESPOSTAS } from '../features/treino/series'
 import { MOVIMENTOS } from '../lib/metas'
 import { dataLocal, dataValida, somarDias, type DataLocal } from '../lib/datas'
-import { banco } from './banco'
+import { enviarArquivo } from '../lib/arquivo'
+import { banco, tabelasDoBackup } from './banco'
 import { revisarFichas } from './revisao'
 import { SAUDE, SINAIS, type Config, type Dieta, type Perfil } from './tipos'
 
@@ -27,9 +28,9 @@ export class ErroBackup extends Error {}
 
 export async function montarBackup(): Promise<Backup> {
   // Uma transação só: o arquivo é um retrato de um único momento.
-  const dados = await banco.transaction('r', banco.tables, async () => {
+  const dados = await banco.transaction('r', tabelasDoBackup(), async () => {
     const saida: Record<string, Linha[]> = {}
-    for (const tabela of banco.tables) saida[tabela.name] = await tabela.toArray()
+    for (const tabela of tabelasDoBackup()) saida[tabela.name] = await tabela.toArray()
     return saida
   })
   return { app: 'shape', formato: FORMATO, exportadoEm: new Date().toISOString(), dados }
@@ -351,10 +352,10 @@ async function manterCuidados(antes: Dieta | undefined): Promise<void> {
 export async function restaurarBackup(b: Backup): Promise<void> {
   const hoje = dataLocal()
   const exportado = dataLocal(new Date(b.exportadoEm))
-  await banco.transaction('rw', banco.tables, async () => {
+  await banco.transaction('rw', tabelasDoBackup(), async () => {
     const degraus = b.origem === 4 ? (await banco.guias.toArray()).filter((g) => g.degrau) : []
     const [dieta, perfil] = [await banco.dieta.get('eu'), await banco.perfil.get('eu')]
-    for (const tabela of banco.tables) {
+    for (const tabela of tabelasDoBackup()) {
       const linhas = b.dados[tabela.name]
       if (!linhas) continue
       await tabela.clear()
@@ -372,29 +373,7 @@ export async function restaurarBackup(b: Backup): Promise<void> {
   })
 }
 
-function baixar(arquivo: File) {
-  const link = document.createElement('a')
-  const url = URL.createObjectURL(arquivo)
-  link.href = url
-  link.download = arquivo.name
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(url), 60_000)
-}
-
-/** Chamar direto no toque: o Safari recusa `share` se houver espera antes dele. */
-export async function enviarBackup(arquivo: File): Promise<'enviado' | 'baixado' | 'cancelado'> {
-  const dados = { files: [arquivo] }
-  if (navigator.canShare?.(dados)) {
-    try {
-      await navigator.share(dados)
-      return 'enviado'
-    } catch (erro) {
-      if (erro instanceof DOMException && erro.name === 'AbortError') return 'cancelado'
-    }
-  }
-  baixar(arquivo)
-  return 'baixado'
-}
+export const enviarBackup = enviarArquivo
 
 const DIAS_SEM_BACKUP = 30
 
