@@ -71,13 +71,14 @@ Ocupa a tela toda, sem abas. Voltar com o gesto da borda não sai da gravação,
 - **Permissão retirada no meio:** o teste continua guardado e a tela oferece Continuar ou Encerrar.
 - **Localização aproximada** (precisão pior que 1 km): diz para ligar a Localização Precisa.
 - **App fechado no meio:** ao abrir, o Shape vai direto para "Teste interrompido", com o que foi salvo. **Continuar** volta a gravar, e o intervalo entra como falha. **Encerrar** termina no último registro, não na hora atual. Gravar nunca recomeça sem toque.
-- **Banco sem espaço ou com erro:** avisa na hora que os pontos não estão sendo salvos.
+- **Banco sem espaço ou com erro:** avisa na hora que os pontos não estão sendo salvos, guarda na memória e tenta de novo. O modo bolso mostra o mesmo aviso ao tocar na tela.
 
 ### Relatório
 - Distância, tempo total, tempo com sinal, ritmo médio e traçado com as falhas.
 - Pontos gravados, usados e descartados, com o motivo.
 - Espera pelo primeiro sinal, número de falhas com o motivo e tempo somado.
 - Maior intervalo sem sinal **com o app na frente**, que é o que vale no resultado. Falha por tela apagada, troca de app ou app fechado aparece separada: a causada de propósito não conta contra.
+- Quanto o GPS demorou a voltar depois de uma saída, quando passou de 10 s. Fica numa linha própria: não conta contra o resultado, mas aparece.
 - De quanto em quanto tempo chega um ponto. Com um a cada 6 s, a conta perde cerca de 3% nas esquinas.
 - Precisão média (de todos os pontos recebidos) e a pior.
 - "Tela apagou ou o app saiu da frente": vezes e tempo. "App fechado": vezes, sem contar também como saída. O navegador não separa tela apagada de troca de app, e o relatório diz isso.

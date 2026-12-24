@@ -30,8 +30,8 @@ const anexar = (id: number, ...novos: EventoGps[]) =>
       if (t.fim === null) t.eventos.push(...novos)
     })
 
-export async function registrarEvento(id: number, tipo: EventoGps['tipo'], em = Date.now()): Promise<void> {
-  await anexar(id, { tipo, em })
+export async function registrarEventos(id: number, eventos: EventoGps[]): Promise<void> {
+  await anexar(id, ...eventos)
 }
 
 export function encerrarTeste(id: number, em = Date.now()): Promise<void> {

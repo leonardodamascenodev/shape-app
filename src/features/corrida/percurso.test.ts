@@ -149,3 +149,39 @@ test('diz de quanto em quanto tempo o aparelho entrega um ponto', () => {
   expect(medir(reta(0, 300).filter((_, i) => i % 6 === 0), 300).cadencia).toBe(6000)
   expect(medir([], 100).cadencia).toBeNull()
 })
+
+test('GPS que demora a voltar depois da tela apagada aparece à parte, sem se esconder na falha de propósito', () => {
+  const p = medir([...reta(0, 100), ...reta(200, 260)], 260, [
+    { tipo: 'saiu', em: s(100) },
+    { tipo: 'voltou', em: s(130) },
+  ])
+  expect(p.falhas).toEqual([
+    { de: s(100), ate: s(130), motivo: 'fora' },
+    { de: s(130), ate: s(200), motivo: 'retomada' },
+  ])
+  expect(p.maiorRetomada).toBe(70_000)
+  expect(p.maiorIntervalo).toBe(0)
+})
+
+test('duas saídas na mesma falha: o tempo com o app na frente entre elas também aparece', () => {
+  const p = medir([...reta(0, 100), ...reta(202, 260)], 260, [
+    { tipo: 'saiu', em: s(100) },
+    { tipo: 'voltou', em: s(110) },
+    { tipo: 'saiu', em: s(150) },
+    { tipo: 'voltou', em: s(200) },
+  ])
+  expect(p.falhas).toEqual([
+    { de: s(100), ate: s(110), motivo: 'fora' },
+    { de: s(110), ate: s(150), motivo: 'retomada' },
+    { de: s(150), ate: s(202), motivo: 'fora' },
+  ])
+  expect(p.saidas.vezes).toBe(2)
+})
+
+test('um ponto com horário no futuro não trava os seguintes', () => {
+  const pontos = reta(0, 100)
+  pontos[50] = { ...pontos[50]!, t: s(650) }
+  const p = medir(pontos, 100)
+  expect(p.descartados.horario).toBe(1)
+  expect(p.distancia).toBeCloseTo(300, -1)
+})

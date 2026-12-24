@@ -91,6 +91,7 @@ function Conteudo({ teste, pontos }: { teste: TesteGps; pontos: PontoGps[] }) {
       <h2 className="mt-8 mb-3 text-[22px] font-bold tracking-tight">Sinal</h2>
       <Lista>
         <Linha nome="Maior intervalo sem sinal, com o app na frente">{p.maiorIntervalo ? tempo(p.maiorIntervalo) : 'Nenhum'}</Linha>
+        <Linha nome="GPS demorou a voltar depois de uma saída">{p.maiorRetomada ? tempo(p.maiorRetomada) : 'Não'}</Linha>
         <Linha nome="Precisão média">{p.precisaoMedia === null ? '–' : raio(p.precisaoMedia)}</Linha>
         <Linha nome="Pior precisão">{p.piorPrecisao === null ? '–' : raio(p.piorPrecisao)}</Linha>
         <Linha nome="Um ponto a cada">{p.cadencia === null ? '–' : `${formatar(p.cadencia / 1000)} s`}</Linha>

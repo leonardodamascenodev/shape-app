@@ -65,9 +65,17 @@ export function Gravando({ teste }: { teste: TesteGps }) {
   const [bolso, setBolso] = useState(false)
   const { executar, erro, ocupado } = useAcao()
 
-  if (bolso) return <ModoBolso aoDestravar={() => setBolso(false)} />
-
   const telaRuim = tela === 'negada' || tela === 'caiu' || tela === 'sem-suporte'
+  if (bolso) {
+    const aviso = negada
+      ? 'A localização foi desligada. O teste parou de gravar.'
+      : naoSalvos
+        ? 'Os pontos não estão sendo salvos. Não feche o Shape.'
+        : telaRuim
+          ? 'A tela pode apagar e interromper o teste.'
+          : null
+    return <ModoBolso aviso={aviso} aoDestravar={() => setBolso(false)} />
+  }
   return (
     <main className="mx-auto flex min-h-dvh max-w-xl flex-col px-4 pt-[env(safe-area-inset-top)] pb-[calc(env(safe-area-inset-bottom)+12px)]">
       <Numeros teste={teste} pontos={pontos} agora={agora} />

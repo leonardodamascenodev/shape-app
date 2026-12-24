@@ -4,7 +4,7 @@ import { INICIO, ponto } from '../features/corrida/simulador'
 import { concluirOnboarding } from './acoes'
 import { arquivoDoBackup, lerBackup, montarBackup, restaurarBackup } from './backup'
 import { Banco, banco } from './banco'
-import { anotarTeste, apagarTeste, encerrarTeste, gravarPontos, iniciarTeste, interromper, pontosDe, registrarEvento, retomarTeste } from './gps'
+import { anotarTeste, apagarTeste, encerrarTeste, gravarPontos, iniciarTeste, interromper, pontosDe, registrarEventos, retomarTeste } from './gps'
 import { iniciarTreino } from './sessao'
 import { pessoa } from './teste'
 
@@ -44,7 +44,7 @@ test('com treino em andamento, não começa', async () => {
 test('app fechado: encerrar vale no último registro, e não agora', async () => {
   const id = await iniciarTeste({ bateriaInicio: null }, s(0))
   await gravarPontos(reta(id, 0, 60))
-  await registrarEvento(id, 'saiu', s(61))
+  await registrarEventos(id, [{ tipo: 'saiu', em: s(61) }])
   await interromper(id)
   expect(await teste(id)).toMatchObject({ fim: s(61), eventos: [{ tipo: 'saiu', em: s(61) }, { tipo: 'fechado', em: s(61) }] })
   expect((await teste(id)).resultado!.distancia).toBeCloseTo(180, -1)

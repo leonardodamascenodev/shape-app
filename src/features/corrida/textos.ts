@@ -20,4 +20,5 @@ export const MOTIVOS: Record<MotivoFalha, string> = {
   salto: 'salto impossível',
   fora: 'tela apagada ou app fora da frente',
   fechado: 'app fechado',
+  retomada: 'GPS demorou a voltar depois da saída',
 }

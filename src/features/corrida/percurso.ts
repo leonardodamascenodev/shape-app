@@ -8,6 +8,8 @@ export const PRECISAO_MAXIMA = 30
 const PRECISAO_MINIMA = 5
 const VELOCIDADE_MAXIMA = 10
 const SILENCIO = 10
+/** Folga entre o relógio do GPS e o do aparelho. */
+const ADIANTADO_MS = 60_000
 const PARA_COMECAR = 3
 /** Quantas vezes a precisão é preciso se afastar, em até JANELA segundos, para ser movimento. */
 const AFASTAMENTO = 4
@@ -18,7 +20,7 @@ const TOLERANCIA = 2.8
 const AGORA = 30
 
 export type Motivo = 'horario' | 'precisao' | 'salto' | 'isolado'
-export type MotivoFalha = 'sem-ponto' | 'sinal-ruim' | 'salto' | 'fora' | 'fechado'
+export type MotivoFalha = 'sem-ponto' | 'sinal-ruim' | 'salto' | 'fora' | 'fechado' | 'retomada'
 export type Falha = { de: number; ate: number; motivo: MotivoFalha }
 /** Um pedaço em velocidade constante. */
 type Peca = { de: number; ate: number; metros: number }
@@ -39,6 +41,8 @@ export type Percurso = {
   semSinal: number
   /** Só com o app na frente: tela apagada ou app fechado não é defeito do GPS. */
   maiorIntervalo: number
+  /** O maior tempo que o GPS levou para voltar depois de uma saída do app. */
+  maiorRetomada: number
   saidas: { vezes: number; tempo: number }
   fechamentos: number
   precisaoMedia: number | null
@@ -192,7 +196,7 @@ function separar(pontos: PontoGps[], inicio: number, foras: Ausencia[]) {
     b.t - a.t > SILENCIO * 1000 || foras.some((f) => f.de < b.t && f.ate > a.t)
 
   for (const p of pontos) {
-    if (p.t < inicio || p.t <= relogio) {
+    if (p.t < inicio || p.t <= relogio || p.t > p.em + ADIANTADO_MS) {
       descartados.horario++
       continue
     }
@@ -231,16 +235,32 @@ function separar(pontos: PontoGps[], inicio: number, foras: Ausencia[]) {
   return { trechos, quebras, descartados, resto: quebra }
 }
 
-/** O que houve entre dois pontos bons. O sinal perdido antes de o app sair da frente é uma falha à parte. */
+/**
+ * O que houve entre dois pontos bons. O sinal perdido antes de o app sair da frente é uma falha à parte, e o GPS que
+ * demora a voltar depois também: nenhum dos dois se esconde atrás de uma tela apagada de propósito.
+ */
 function falhasEntre(de: number, ate: number, { salto, ruim }: Quebra, foras: Ausencia[]): Falha[] {
-  const motivo: MotivoFalha = salto ? 'salto' : ruim ? 'sinal-ruim' : 'sem-ponto'
-  const dentro = foras.filter((f) => f.de < ate && f.ate > de)
-  if (!dentro.length) return [{ de, ate, motivo }]
-  const fora: MotivoFalha = dentro.some((f) => f.fechado) ? 'fechado' : 'fora'
-  const saida = dentro[0]!.de
-  return saida - de > SILENCIO * 1000
-    ? [{ de, ate: saida, motivo }, { de: saida, ate, motivo: fora }]
-    : [{ de, ate, motivo: fora }]
+  const falhas: Falha[] = []
+  const longo = (a: number, b: number) => b - a > SILENCIO * 1000
+  let onde = de
+  let motivo: MotivoFalha = salto ? 'salto' : ruim ? 'sinal-ruim' : 'sem-ponto'
+  for (const f of foras) {
+    if (f.de >= ate || f.ate <= de) continue
+    const saida = Math.max(onde, f.de)
+    if (longo(onde, saida)) {
+      falhas.push({ de: onde, ate: saida, motivo })
+      onde = saida
+    }
+    const volta = Math.min(ate, f.ate)
+    falhas.push({ de: onde, ate: volta, motivo: f.fechado ? 'fechado' : 'fora' })
+    onde = volta
+    motivo = 'retomada'
+  }
+  const ultima = falhas.at(-1)
+  // Poucos segundos até o primeiro ponto fazem parte da própria saída.
+  if (ultima && !longo(onde, ate)) ultima.ate = ate
+  else falhas.push({ de: onde, ate, motivo })
+  return falhas
 }
 
 const soma = (numeros: number[]) => numeros.reduce((a, b) => a + b, 0)
@@ -257,6 +277,7 @@ export function calcular(pontos: PontoGps[], { inicio, fim, eventos }: Pick<Test
   const porTrecho = trechos.map(pecasDe)
   const precisoes = pontos.filter((p) => p.t >= inicio).map((p) => p.precisao)
   const saidas = foras.filter((f) => !f.fechado)
+  const maior = (motivos: MotivoFalha[]) => falhas.reduce((n, f) => (motivos.includes(f.motivo) ? Math.max(n, f.ate - f.de) : n), 0)
   const passos = trechos.flatMap((t) => t.slice(1).map((p, i) => p.t - t[i]!.t))
   const comSinal = soma(trechos.map((t) => t.at(-1)!.t - t[0]!.t))
   return {
@@ -271,7 +292,8 @@ export function calcular(pontos: PontoGps[], { inicio, fim, eventos }: Pick<Test
     total: primeiro ? Math.max(0, final - primeiro.t) : 0,
     comSinal,
     semSinal: soma(falhas.map((f) => f.ate - f.de)),
-    maiorIntervalo: Math.max(0, ...falhas.filter((f) => f.motivo !== 'fora' && f.motivo !== 'fechado').map((f) => f.ate - f.de)),
+    maiorIntervalo: maior(['sem-ponto', 'sinal-ruim', 'salto']),
+    maiorRetomada: maior(['retomada']),
     saidas: { vezes: saidas.length, tempo: soma(saidas.map((f) => f.ate - f.de)) },
     fechamentos: eventos.filter((e) => e.tipo === 'fechado').length,
     precisaoMedia: precisoes.length ? soma(precisoes) / precisoes.length : null,

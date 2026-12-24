@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ErroRegistro } from '../../db/acoes'
-import { encerrarTeste, gravarPontos, pontosDe, registrarEvento } from '../../db/gps'
-import type { PontoGps, TesteGps } from '../../db/tipos'
+import { encerrarTeste, gravarPontos, pontosDe, registrarEventos } from '../../db/gps'
+import type { EventoGps, PontoGps, TesteGps } from '../../db/tipos'
 import { useTelaAcesa } from '../../lib/telaAcesa'
 
 /** Sem ponto por esse tempo com o app na frente, o pedido ao GPS é refeito. */
 const RELIGAR_MS = 30_000
+/** O banco pode travar sem devolver erro: depois disso a pessoa precisa saber. */
+const DEMORA_MS = 10_000
 const OPCOES: PositionOptions = { enableHighAccuracy: true, maximumAge: 0 }
 
 /** A gravação começou neste app aberto? Depois de fechar e abrir, não: aí é preciso perguntar. */
@@ -49,33 +51,54 @@ export function useGravacao(teste: TesteGps) {
   const [tentativa, setTentativa] = useState(0)
   const tela = useTelaAcesa(true)
 
-  const fila = useRef<PontoGps[]>([])
+  // O que ainda não chegou ao banco, na ordem em que aconteceu. Só sai daqui depois de gravado.
+  const fila = useRef<{ pontos: PontoGps[]; eventos: EventoGps[] }>({ pontos: [], eventos: [] })
   const salvando = useRef<Promise<void> | null>(null)
   const encerrando = useRef(false)
 
+  const pendente = useCallback(() => fila.current.pontos.length + fila.current.eventos.length > 0, [])
   const salvar = useCallback((): Promise<void> => {
-    salvando.current ??= (async () => {
+    if (salvando.current) return salvando.current
+    if (!pendente()) return Promise.resolve()
+    const { pontos, eventos } = fila.current
+    const gravar = async () => {
       try {
-        while (fila.current.length) {
-          const lote = [...fila.current]
-          await gravarPontos(lote)
-          fila.current.splice(0, lote.length)
+        while (pendente()) {
+          const [novosEventos, novosPontos] = [[...eventos], [...pontos]]
+          if (novosEventos.length) {
+            await registrarEventos(id, novosEventos)
+            eventos.splice(0, novosEventos.length)
+          }
+          if (novosPontos.length) {
+            await gravarPontos(novosPontos)
+            pontos.splice(0, novosPontos.length)
+          }
         }
         setNaoSalvos(false)
       } catch {
-        // Ficam na memória: o próximo ponto, ou o próximo segundo, tenta de novo.
+        // Fica na memória: o próximo ponto, ou o próximo segundo, tenta de novo.
         setNaoSalvos(true)
-      } finally {
-        salvando.current = null
       }
-    })()
+    }
+    salvando.current = gravar().finally(() => {
+      salvando.current = null
+    })
     return salvando.current
-  }, [])
+  }, [id, pendente])
+  const anotar = useCallback(
+    (tipo: EventoGps['tipo']) => {
+      fila.current.eventos.push({ tipo, em: Date.now() })
+      void salvar()
+    },
+    [salvar],
+  )
 
   useEffect(() => {
     let vivo = true
     let desligar = () => {}
     let ultimo = Date.now()
+    let recusada = false
+    let fora = false
     const ligar = () => {
       desligar()
       ultimo = Date.now()
@@ -84,42 +107,34 @@ export function useGravacao(teste: TesteGps) {
           if (encerrando.current) return
           ultimo = Date.now()
           const ponto = lerPosicao(p, id)
-          fila.current.push(ponto)
+          fila.current.pontos.push(ponto)
           setPontos((antes) => [...antes, ponto])
           setAgora(Date.now())
           void salvar()
         },
         () => {
           desligar()
+          recusada = true
           setNegada(true)
         },
       )
     }
-    let saida: { em: number; gravada: Promise<unknown> } | null = null
     const aoMudar = () => {
-      if (document.visibilityState === 'hidden') {
-        if (saida) return
-        const em = Date.now()
-        saida = { em, gravada: registrarEvento(id, 'saiu', em).then(() => true, () => false) }
-        return
-      }
-      const voltou = Date.now()
-      setAgora(voltou)
-      if (!saida) return
-      const { em, gravada } = saida
-      saida = null
-      void (async () => {
-        // O iPhone pode congelar o app antes de a saída ser gravada.
-        if (!(await gravada)) await registrarEvento(id, 'saiu', em)
-        await registrarEvento(id, 'voltou', voltou)
-      })().catch(() => setNaoSalvos(true))
-      ligar()
+      const saiu = document.visibilityState === 'hidden'
+      if (saiu === fora) return
+      fora = saiu
+      setAgora(Date.now())
+      anotar(saiu ? 'saiu' : 'voltou')
+      // Depois de uma recusa, só o toque pede de novo.
+      if (!saiu && !recusada) ligar()
     }
     const relogio = setInterval(() => {
       if (document.visibilityState !== 'visible') return
       setAgora(Date.now())
-      if (fila.current.length) void salvar()
-      if (Date.now() - ultimo > RELIGAR_MS) ligar()
+      if (pendente()) void salvar()
+      const maisAntigo = fila.current.pontos[0] ?? fila.current.eventos[0]
+      if (maisAntigo && Date.now() - maisAntigo.em > DEMORA_MS) setNaoSalvos(true)
+      if (!recusada && Date.now() - ultimo > RELIGAR_MS) ligar()
     }, 1000)
 
     void pontosDe(id)
@@ -133,24 +148,26 @@ export function useGravacao(teste: TesteGps) {
       clearInterval(relogio)
       document.removeEventListener('visibilitychange', aoMudar)
     }
-  }, [id, salvar, tentativa])
+  }, [id, salvar, anotar, pendente, tentativa])
 
   useEffect(() => {
     const tipo = tela === 'caiu' ? 'tela-caiu' : tela === 'negada' || tela === 'sem-suporte' ? 'tela-negada' : null
-    if (tipo) void registrarEvento(id, tipo).catch(() => {})
-  }, [id, tela])
+    if (tipo) anotar(tipo)
+  }, [anotar, tela])
 
   const encerrar = useCallback(async () => {
     encerrando.current = true
     try {
       await salvar()
-      if (fila.current.length) throw new ErroRegistro('Os últimos pontos ainda não foram salvos. Libere espaço no iPhone e tente de novo.')
+      // O que chegou bem no fim da gravação anterior.
+      await salvar()
+      if (pendente()) throw new ErroRegistro('Os últimos pontos ainda não foram salvos. Libere espaço no iPhone e tente de novo.')
       await encerrarTeste(id)
     } catch (e) {
       encerrando.current = false
       throw e
     }
-  }, [id, salvar])
+  }, [id, salvar, pendente])
 
   const pedirDeNovo = useCallback(() => {
     setNegada(false)
