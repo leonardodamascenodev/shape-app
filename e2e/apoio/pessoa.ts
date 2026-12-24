@@ -412,7 +412,9 @@ export class Pessoa {
     await a.tocar('O arquivo está lá')
     await a.page.getByText('Backup salvo.').waitFor()
     await a.conferir('backup salvo')
-    expect(JSON.parse(readFileSync(arquivo, 'utf8')).dados).toEqual(antes)
+    // Tudo entra no backup, menos os percursos do teste de GPS.
+    const { testesGps: _t, pontosGps: _p, ...noBackup } = antes
+    expect(JSON.parse(readFileSync(arquivo, 'utf8')).dados).toEqual(noBackup)
     // Uma mudança depois do backup: a importação precisa desfazê-la.
     await a.ir('#/hoje')
     await a.tocar('Beber 500 ml')
