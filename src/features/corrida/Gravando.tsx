@@ -54,7 +54,7 @@ function Numeros({ teste, pontos, agora }: { teste: TesteGps; pontos: PontoGps[]
           ? 'Esperando sinal bom para começar a contar'
           : semSinal
             ? `Sem sinal há ${calado < 60_000 ? `${Math.floor(calado / 1000)} s` : tempo(calado)}`
-            : percurso.falhas.length > 0 && `Falhas: ${vezes(percurso.falhas.length)}, ${tempo(percurso.semSinal)} no total`}
+            : percurso.falhas.length > 0 && `Sem sinal: ${vezes(percurso.falhas.length)}, ${tempo(percurso.semSinal)} no total`}
       </p>
     </>
   )

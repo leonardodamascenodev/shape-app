@@ -36,6 +36,8 @@ export class Aparelho {
   #pasta = mkdtempSync(join(tmpdir(), 'shape-e2e-'))
   #agora: number
   tema: 'dark' | 'light' = 'dark'
+  /** Roda na página antes do app, a cada abertura. */
+  preparo: (() => void) | null = null
 
   constructor(
     private navegador: Navegador,
@@ -75,6 +77,7 @@ export class Aparelho {
     this.#contexto = c
     await c.clock.install({ time: this.#agora })
     if (this.instalado) await c.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }))
+    if (this.preparo) await c.addInitScript(this.preparo)
     this.page = c.pages()[0] ?? (await c.newPage())
     this.page.setDefaultTimeout(10_000)
     if (process.env.E2E_CONSOLE) this.page.on('console', (m) => console.log('console:', m.text()))

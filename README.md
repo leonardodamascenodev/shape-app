@@ -53,6 +53,24 @@ Toque num exercício, na ficha ou num treino feito. A partir de 3 treinos na mes
 - **Tela acesa:** precisa do iOS 18.4 ou mais novo.
 - **Fechou no meio?** Abra de novo e o treino continua de onde parou.
 
+## Teste de GPS (experimental)
+
+Em Ajustes → **Teste de GPS**. Grava um percurso e diz se o GPS do iPhone serve para uma futura seção de corrida. Ainda não há mapa.
+
+- **A tela precisa ficar acesa.** Com a tela apagada ou outro app na frente, o iPhone não entrega a posição a um app instalado pelo Safari. O **Modo bolso** deixa a tela preta e só destrava arrastando.
+- **Nada é inventado:** onde faltou GPS, o traçado fica tracejado e a distância não conta.
+- **App fechado no meio:** ao abrir, você escolhe continuar ou encerrar. O que foi gravado está salvo.
+- **Os percursos ficam só no aparelho.** Não entram no backup, e apagar o app apaga os percursos. Só o GPX sai, quando você exporta, e ele mostra onde você começou.
+- **Permissão negada:** Ajustes do iPhone → Privacidade e Segurança → Serviços de Localização → Sites do Safari → Durante o Uso, com Localização Precisa. Não apague o ícone sem salvar um backup.
+
+### Roteiro na rua
+
+**Fase 1, 5 minutos.** Desligue o Modo Pouca Energia e comece a gravar num lugar aberto. Ande 1 minuto, fique 1 minuto parado, ande 1 minuto no modo bolso, bloqueie a tela por 30 s de propósito e ande mais 1 minuto. Passa se a tela não apagar sozinha, a distância quase não subir enquanto você está parado e o bloqueio aparecer como falha "tela apagada ou app fora da frente".
+
+**Fase 2, só se a 1 passar.** Dois percursos de 20 a 30 minutos a céu aberto, um deles com o celular no bolso. Pode ser caminhada. Meça a distância antes: no Google Maps, segure o dedo no ponto de partida, toque em **Medir distância** e vá marcando o caminho, ou use uma pista de 400 m na raia 1.
+
+Serve para a corrida se: a distância errar até 3%, nenhum intervalo sem sinal com o app na frente passar de 15 s, a precisão média ficar em até ±10 m, a tela não apagar sozinha e a bateria gastar até 15% em 30 minutos. Falha causada de propósito não conta.
+
 ## Guia do iniciante
 
 Seis cards curtos sobre carga, repetições sobrando, respiração, regras da academia e vergonha. Abre depois das perguntas iniciais e fica em Hoje e em Ajustes.
@@ -106,7 +124,7 @@ Para publicar uma cópia sua:
 
 ## Privacidade
 
-O app não tem servidor. O que você registrar fica só no aparelho, e nenhum dado pessoal deve entrar neste repositório, que é público.
+O app não tem servidor. O que você registrar, inclusive a localização, fica só no aparelho, e nenhum dado pessoal deve entrar neste repositório, que é público.
 
 ## De onde vêm os números
 
