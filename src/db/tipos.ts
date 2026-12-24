@@ -155,6 +155,42 @@ export type RefeicaoFeita = {
 /** Criado pelo rótulo. */
 export type AlimentoProprio = Alimento & { fonte: 'Rótulo' }
 
+// ---- Teste de GPS: fica só neste aparelho, fora do backup. ----
+
+/** Um ponto como o aparelho entregou, sem filtro. Horários em milissegundos. */
+export type PontoGps = {
+  id?: number
+  teste: number
+  /** Quando a posição foi medida. */
+  t: number
+  /** Quando ela chegou ao app. */
+  em: number
+  lat: number
+  lon: number
+  /** Raio de erro informado, em metros. */
+  precisao: number
+  altitude: number | null
+  precisaoAltitude: number | null
+  velocidade: number | null
+  rumo: number | null
+}
+export type EventoGps = {
+  /** "saiu": a tela apagou ou outro app entrou na frente. "fechado": o app foi encerrado; `em` é o último registro. */
+  tipo: 'saiu' | 'voltou' | 'fechado' | 'tela-negada' | 'tela-caiu'
+  em: number
+}
+export type TesteGps = {
+  id?: number
+  inicio: number
+  fim: number | null
+  eventos: EventoGps[]
+  bateriaInicio: number | null
+  bateriaFim: number | null
+  esquentou?: 'nao' | 'pouco' | 'demais'
+  /** A conta feita ao encerrar. Os pontos ficam, para refazer se a regra mudar. */
+  resultado?: { regra: number; distancia: number }
+}
+
 export const LIMITES = {
   idade: [16, 100],
   alturaCm: [130, 220],

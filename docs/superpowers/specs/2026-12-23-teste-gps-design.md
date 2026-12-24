@@ -78,6 +78,7 @@ Ocupa a tela toda, sem abas. Voltar com o gesto da borda não sai da gravação,
 - Pontos gravados, usados e descartados, com o motivo.
 - Espera pelo primeiro sinal, número de falhas com o motivo e tempo somado.
 - Maior intervalo sem sinal **com o app na frente**, que é o que vale no resultado. Falha por tela apagada, troca de app ou app fechado aparece separada: a causada de propósito não conta contra.
+- De quanto em quanto tempo chega um ponto. Com um a cada 6 s, a conta perde cerca de 3% nas esquinas.
 - Precisão média (de todos os pontos recebidos) e a pior.
 - "Tela apagou ou o app saiu da frente": vezes e tempo. "App fechado": vezes, sem contar também como saída. O navegador não separa tela apagada de troca de app, e o relatório diz isso.
 - Se a tela acesa funcionou.
