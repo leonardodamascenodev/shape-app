@@ -361,3 +361,20 @@ test('trocar café, lanche e ceia: de hoje em diante, no máximo 2 de cada', asy
     for (const slot of ['cafe', 'lanche', 'ceia']) expect(new Set((await dias()).map((d) => d.refeicoes.find((r) => r.slot === slot)!.prato)).size, `${n} ${slot}`).toBeLessThanOrEqual(2)
   }
 })
+
+test('comeu a única marmita do preparo: ele deixa de esperar, e volta se desfizer', async () => {
+  await salvarRespostas({ ...respostas, marmita: { ...MARMITA_PADRAO, quantas: 7, dias: [0, 1] } })
+  expect((await abertos())[0]!.dia).toBe(HOJE)
+  await comer(HOJE, 'almoco')
+  expect((await abertos())[0]!.dia).toBe('2026-01-05')
+  await apagarRegistro(`${HOJE}:almoco`)
+  expect((await abertos())[0]!.dia).toBe(HOJE)
+})
+
+test('tirar uma: primeiro sai o pote que o cardápio não usa mais', async () => {
+  await guardarMarmitas(HOJE)
+  await trocarRefeicao('2026-01-05', 'almoco', 'marmita-panela', false)
+  await tirarMarmita(HOJE, 'geladeira')
+  expect(await restam()).toEqual([5, 0])
+  expect((await refeicao('2026-01-06', 'jantar')).marmita).toEqual({ cozinhar: HOJE })
+})

@@ -195,13 +195,14 @@ export async function tirarMarmita(dia: DataLocal, onde: Lugar): Promise<void> {
     const dieta = await dietaAtual()
     const leva = dieta.levas?.find((l) => l.dia === dia)
     const sobram = leva ? cheios(leva, await saidasDasLevas(dieta)).filter((x) => x.onde === onde).sort((a, b) => idDe(a.data, a.slot).localeCompare(idDe(b.data, b.slot))) : []
-    // Primeiro as de dias que já passaram, que o cardápio não espera mais. Depois, a última.
-    const sai = sobram.find((x) => x.data < dataLocal()) ?? sobram.at(-1)
+    // Primeiro a que o cardápio não espera mais: o dia passou, ou a refeição foi trocada. Depois, a última.
+    const plano = new Map((await banco.cardapio.where('data').aboveOrEqual(dataLocal()).toArray()).map((d) => [d.data, d]))
+    const doPlano = (x: Pote) => plano.get(x.data)?.refeicoes.find((r) => r.slot === x.slot && r.marmita?.cozinhar === dia)
+    const sai = sobram.find((x) => !doPlano(x)) ?? sobram.at(-1)
     if (!sai) return
     await banco.dieta.put({ ...dieta, levas: dieta.levas!.map((l) => (l === leva ? { ...l, potes: l.potes.filter((x) => x !== sai) } : l)) })
-    const plano = await banco.cardapio.get(sai.data)
-    const r = plano?.refeicoes.find((x) => x.slot === sai.slot)
-    if (plano && sai.data >= dataLocal() && r?.marmita?.cozinhar === dia) await banco.cardapio.put(comRefeicao(plano, semPote(r, sai.data)))
+    const r = doPlano(sai)
+    if (r) await banco.cardapio.put(comRefeicao(plano.get(sai.data)!, semPote(r, sai.data)))
   })
 }
 

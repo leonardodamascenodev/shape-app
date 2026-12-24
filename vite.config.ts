@@ -44,5 +44,7 @@ export default defineConfig({
     }),
   ],
   // Com a máquina ocupada pelas simulações, uma tela pode passar de 5 s sem estar errada.
-  test: { environment: 'jsdom', setupFiles: ['src/setup.ts'], testTimeout: 20_000 },
+  test: { environment: 'jsdom', setupFiles: ['src/setup.ts'], testTimeout: 60_000,
+    // As semanas de teste ocupam um núcleo cada: sem folga, os testes de tela esperam demais.
+    maxWorkers: process.env.CI ? undefined : '50%' },
 })

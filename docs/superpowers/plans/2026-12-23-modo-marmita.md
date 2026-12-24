@@ -1,6 +1,6 @@
 # Modo Marmita: plano
 
-> **Para agentes:** SUB-SKILL OBRIGATÓRIA: superpowers:executing-plans (execução nativa). Os passos usam `- [ ]`.
+> **Para agentes:** SUB-SKILL OBRIGATÓRIA: superpowers:executing-plans (execução nativa). Os passos usam `- [x]`.
 
 **Goal:** potes iguais a semana toda, com o resto do dia fechando a meta e uma tela só para o dia de cozinhar.
 **Architecture:** `marmita.ts` escolhe, distribui e calcula; `preparo.ts` resume o dia de cozinhar; `src/db/dieta.ts` decide o gerador pelo modo e guarda os potes. O contador é derivado: potes guardados menos os registros. A permissão continua passando só por `cabe`/`permitido`.
@@ -23,16 +23,16 @@
 ### Tarefa 1: regras da marmita
 **Files:** criar `src/features/dieta/{marmita,preparo}.ts`, `marmita.test.ts`, `marmitaSemanas*.test.ts`; mudar `pratos.ts`, `semana.ts`, `trocas.ts`, `alergias.ts`.
 **Produces:** `EscolhaMarmita`, `MARMITA_PADRAO`, `escolhaPossivel(p)`, `opcoesDaEscolha(p)`, `opcoesSimples(tipo, p)`, `gerarMarmitas(inicio, p, alvo, { semente, fixos })`, `reporcionarMarmitas(dias, p, alvo, fixos)`, `preparoDoDia(dias, dia)`, `cruAproximado(id, g)`.
-- [ ] Testes que falham: gramas iguais; múltiplos de 10; até 2 proteínas, legumes, cafés, lanches e ceias; 8 semanas; mudança de meta; peso cru; alergias. Implementar. Commit.
+- [x] Testes que falham: gramas iguais; múltiplos de 10; até 2 proteínas, legumes, cafés, lanches e ceias; 8 semanas; mudança de meta; peso cru; alergias. Implementar. Commit.
 
 ### Tarefa 2: banco, contador e backup
 **Files:** `src/db/{tipos,dieta,backup}.ts` e testes.
 **Produces:** `guardarMarmitas(dia)`, `tirarMarmita(dia, onde)`, `restantes(dieta, feitas)`, `dispensarMarmita()`; `trocarRefeicao` e `trocarUmAlimento` com "sempre" na escolha.
-- [ ] Testes que falham: Review Focus 1 a 5; semana em uso não muda sozinha; formatos 1 a 9. Implementar. Commit.
+- [x] Testes que falham: Review Focus 1 a 5; semana em uso não muda sozinha; formatos 1 a 9. Implementar. Commit.
 
 ### Tarefa 3: telas
 **Files:** `telas/{EscolhaMarmita,DiaDeCozinhar}.tsx` novos; `Perguntas`, `Respostas`, `Dia`, `Semana`, `Refeicao`, `PainelTroca`, `Numeros`, `TelaDieta`; `TelaDieta.marmita.test.tsx`, `e2e/dieta.e2e.ts`.
-- [ ] Testes que falham, pelo app inteiro. Implementar. Conferir em 390 × 844, claro e escuro. Commit.
+- [x] Testes que falham, pelo app inteiro. Implementar. Conferir em 390 × 844, claro e escuro. Commit.
 
 ### Tarefa 4: entrega
-- [ ] README, suíte inteira, revisão independente, correções com teste, merge, push, versão publicada.
+- [x] README, suíte inteira, revisão independente, correções com teste, merge, push, versão publicada.

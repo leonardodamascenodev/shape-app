@@ -88,9 +88,11 @@ export const diasDePreparo = (dias: readonly DiaPlano[]): DataLocal[] => [...new
 export function preparosAbertos(todos: readonly DiaPlano[], hoje: DataLocal, dieta: Pick<Dieta, 'levas'>, feitas: readonly RefeicaoFeita[]): Preparo[] {
   // Quem comeu outra coisa não precisa mais daquele pote.
   const outraCoisa = feitas.filter((f) => f.slot && f.origem !== 'plano').map((f) => f.id)
+  // Se tudo o que ele faria já foi comido, o preparo não espera mais.
+  const comidas = new Set(feitas.map((f) => f.id))
   return diasDePreparo(todos).flatMap((dia) => {
     const guardados = (dieta.levas ?? []).filter((l) => l.dia === dia).flatMap((l) => l.potes.map((x) => chaveDo(x.data, x.slot)))
     // Ficou para trás sem guardar: só conta o que ainda dá para comer.
     return preparoDoDia(dia < hoje ? todos.filter((d) => d.data >= hoje) : todos, dia, new Set([...guardados, ...outraCoisa])) ?? []
-  })
+  }).filter((p) => p.potes.some((x) => !comidas.has(chaveDo(x.data, x.slot))))
 }

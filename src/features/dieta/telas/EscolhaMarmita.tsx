@@ -8,8 +8,8 @@ import { Ficha, Nota } from './partes'
 const QUANTAS: Record<Escolha['quantas'], string> = {
   14: 'Almoço e jantar, todos os dias.',
   10: 'Almoço e jantar, de segunda a sexta. No fim de semana, o mesmo prato, feito na hora.',
-  7: 'Almoço, todos os dias. No jantar, o mesmo prato, feito na hora.',
-  5: 'Almoço, de segunda a sexta. O resto é o mesmo prato, feito na hora.',
+  7: 'Almoço, todos os dias. O jantar leva os mesmos gramas, feito na hora.',
+  5: 'Almoço, de segunda a sexta. O resto leva os mesmos gramas, feito na hora.',
 }
 export const DIAS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado']
 

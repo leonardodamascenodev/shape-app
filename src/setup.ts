@@ -17,4 +17,4 @@ vi.mock('virtual:pwa-register/react', () => ({
 }))
 
 // O tempo que uma tela tem para aparecer, com a máquina ocupada pelas simulações.
-configure({ asyncUtilTimeout: 5_000 })
+configure({ asyncUtilTimeout: 15_000 })

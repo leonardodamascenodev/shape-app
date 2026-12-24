@@ -319,8 +319,8 @@ export function lerBackup(conteudo: string): Backup {
   // Antes do 4 não havia regulagens: a tabela fica de fora, e a importação mantém as do aparelho.
   // Antes do 5 não havia degrau nem teste de carga. Os degraus do aparelho também ficam.
   // Antes do 6 não havia ficha editada: as do arquivo entram sem marca.
-  // Antes do 7 não havia pausa, volta de carga nem as respostas que não voltam a ser perguntadas, que são opcionais.
-  // Antes do 8 não havia dieta: a do aparelho fica, com as alergias.
+  // Antes do 7 não havia pausa no exercício, volta de carga nem as respostas que não voltam a ser perguntadas, que são opcionais.
+  // Antes do 8 não havia dieta nem pausa no treino: a do aparelho fica, com as alergias.
   // Antes do 9 não havia o modo Marmita, que só tem campos opcionais.
   const dados = formato === 1 && objeto(b.dados) ? { ...b.dados, emAndamento: [] } : b.dados
   if (!um(1, 2, 3, 4, 5, 6, 7, 8, FORMATO)(formato) || !instante(b.exportadoEm) || !objeto(dados)) throw danificado
